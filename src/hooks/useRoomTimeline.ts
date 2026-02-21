@@ -25,6 +25,8 @@ export function useRoomTimeline(roomId: string | null) {
     const client = getMatrixClient()
     if (!client) return
 
+    const userId = client.getUserId()
+
     const handleTimeline = (
       event: MatrixEvent,
       room: Room | undefined,
@@ -41,6 +43,10 @@ export function useRoomTimeline(roomId: string | null) {
 
       const eventId = event.getId()
       if (!eventId) return
+
+      // Skip own messages — already shown optimistically via sendMessage.
+      // loadInitialTimeline handles our historical messages on room load.
+      if (event.getSender() === userId) return
 
       // Convert MatrixEvent to DisplayMessage
       const r = client.getRoom(roomId)
