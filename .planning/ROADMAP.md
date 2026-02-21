@@ -30,10 +30,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. User can see list of joined rooms grouped by type (text, forum)
   3. User can click a room to switch active room context
   4. User can log out and session is cleared
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] TBD (to be created during planning)
+- [ ] 01-01-PLAN.md — Project scaffold & core Matrix services (client, auth, stores, hooks)
+- [ ] 01-02-PLAN.md — Authentication UI (terminal login, sync screen, error/edge-case screens)
+- [ ] 01-03-PLAN.md — Room list sidebar, app shell & integration (layout, routing, verification)
 
 ### Phase 2: Text Chat Core
 **Goal**: Users can send and receive messages in real-time
@@ -113,7 +115,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation & Authentication | 0/TBD | Not started | - |
+| 1. Foundation & Authentication | 0/3 | Planned | - |
 | 2. Text Chat Core | 0/TBD | Not started | - |
 | 3. Chat Polish & Presence | 0/TBD | Not started | - |
 | 4. Forum Threading | 0/TBD | Not started | - |
