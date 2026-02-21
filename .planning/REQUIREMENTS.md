@@ -9,9 +9,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Authentication
 
-- [ ] **AUTH-01**: User can log in with username, password, and homeserver URL (default from config, editable)
-- [ ] **AUTH-02**: User session persists across browser refresh via localStorage (access token + device ID)
-- [ ] **AUTH-03**: User can log out, clearing session and returning to login screen
+- [x] **AUTH-01**: User can log in with username, password, and homeserver URL (default from config, editable)
+- [x] **AUTH-02**: User session persists across browser refresh via localStorage (access token + device ID)
+- [x] **AUTH-03**: User can log out, clearing session and returning to login screen
 - [ ] **AUTH-04**: Login screen displays theatrical boot sequence with ASCII art and character-by-character typing animation
 
 ### Room Management
@@ -102,9 +102,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | Phase 1 | Pending |
-| AUTH-02 | Phase 1 | Pending |
-| AUTH-03 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Complete |
+| AUTH-02 | Phase 1 | Complete |
+| AUTH-03 | Phase 1 | Complete |
 | AUTH-04 | Phase 6 | Pending |
 | ROOM-01 | Phase 1 | Pending |
 | ROOM-02 | Phase 1 | Pending |
