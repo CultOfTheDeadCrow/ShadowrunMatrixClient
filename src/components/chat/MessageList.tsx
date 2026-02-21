@@ -7,6 +7,8 @@ import { DateSeparator } from './DateSeparator'
 interface MessageListProps {
   messages: DisplayMessage[]
   onRetry: (tempId: string) => void
+  isLoadingHistory?: boolean
+  canPaginate?: boolean
 }
 
 interface MessageGroupData {
@@ -17,7 +19,7 @@ interface MessageGroupData {
 }
 
 export const MessageList = forwardRef<HTMLDivElement, MessageListProps>(
-  ({ messages, onRetry }, ref) => {
+  ({ messages, onRetry, isLoadingHistory = false, canPaginate = true }, ref) => {
     const scrollContainerRef = useRef<HTMLDivElement>(null)
     const wasAtBottomRef = useRef(true)
 
@@ -130,17 +132,30 @@ export const MessageList = forwardRef<HTMLDivElement, MessageListProps>(
             <span>Channel initialized. Begin transmission.</span>
           </div>
         ) : (
-          groupedItems.map((item) =>
-            item.type === 'separator' ? (
-              <DateSeparator key={item.key} date={item.date!} />
-            ) : (
-              <MessageGroup
-                key={item.key}
-                messages={item.messages!}
-                onRetry={onRetry}
-              />
-            )
-          )
+          <>
+            {/* Pagination loading indicator */}
+            {isLoadingHistory && (
+              <div className="pagination-loading">Loading history...</div>
+            )}
+
+            {/* Timeline start indicator */}
+            {!canPaginate && messages.length > 0 && (
+              <div className="timeline-start">// Beginning of timeline</div>
+            )}
+
+            {/* Message groups */}
+            {groupedItems.map((item) =>
+              item.type === 'separator' ? (
+                <DateSeparator key={item.key} date={item.date!} />
+              ) : (
+                <MessageGroup
+                  key={item.key}
+                  messages={item.messages!}
+                  onRetry={onRetry}
+                />
+              )
+            )}
+          </>
         )}
       </div>
     )
