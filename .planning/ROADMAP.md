@@ -46,10 +46,12 @@ Plans:
   2. User can receive messages from other users in real-time
   3. User can scroll to top of timeline to load older messages
   4. Messages display with markdown formatting, timestamp, and sender name
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] TBD (to be created during planning)
+- [ ] 02-01-PLAN.md — Message data layer (store, timeline hook, messaging helpers, types, dependencies)
+- [ ] 02-02-PLAN.md — Chat UI components (message list, composer, grouping, markdown, typing indicator)
+- [ ] 02-03-PLAN.md — Scroll pagination, auto-scroll management, unread indicators, and verification
 
 ### Phase 3: Chat Polish & Presence
 **Goal**: Users have expected chat features and awareness of others
@@ -116,7 +118,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation & Authentication | 1/3 | In Progress | - |
-| 2. Text Chat Core | 0/TBD | Not started | - |
+| 2. Text Chat Core | 0/3 | Not started | - |
 | 3. Chat Polish & Presence | 0/TBD | Not started | - |
 | 4. Forum Threading | 0/TBD | Not started | - |
 | 5. Voice Chat | 0/TBD | Not started | - |
