@@ -16,9 +16,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Room Management
 
-- [ ] **ROOM-01**: User can see list of joined rooms in a left sidebar
-- [ ] **ROOM-02**: User can click a room to open its message view
-- [ ] **ROOM-03**: Rooms are grouped in sidebar by type (text, forum) via custom `net.shadownet.room_type` state event
+- [x] **ROOM-01**: User can see list of joined rooms in a left sidebar
+- [x] **ROOM-02**: User can click a room to open its message view
+- [x] **ROOM-03**: Rooms are grouped in sidebar by type (text, forum) via custom `net.shadownet.room_type` state event
 - [ ] **ROOM-04**: User can toggle a member list panel showing room members with display names
 
 ### Text Chat
@@ -106,9 +106,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-02 | Phase 1 | Complete |
 | AUTH-03 | Phase 1 | Complete |
 | AUTH-04 | Phase 1 | Complete |
-| ROOM-01 | Phase 1 | Pending |
-| ROOM-02 | Phase 1 | Pending |
-| ROOM-03 | Phase 1 | Pending |
+| ROOM-01 | Phase 1 | Complete |
+| ROOM-02 | Phase 1 | Complete |
+| ROOM-03 | Phase 1 | Complete |
 | ROOM-04 | Phase 3 | Pending |
 | CHAT-01 | Phase 2 | Pending |
 | CHAT-02 | Phase 2 | Pending |
