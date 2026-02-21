@@ -1,0 +1,144 @@
+# Requirements: ShadowrunMatrixClient
+
+**Defined:** 2026-02-21
+**Core Value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface
+
+## v1 Requirements
+
+Requirements for initial release. Each maps to roadmap phases.
+
+### Authentication
+
+- [ ] **AUTH-01**: User can log in with username, password, and homeserver URL (default from config, editable)
+- [ ] **AUTH-02**: User session persists across browser refresh via localStorage (access token + device ID)
+- [ ] **AUTH-03**: User can log out, clearing session and returning to login screen
+- [ ] **AUTH-04**: Login screen displays theatrical boot sequence with ASCII art and character-by-character typing animation
+
+### Room Management
+
+- [ ] **ROOM-01**: User can see list of joined rooms in a left sidebar
+- [ ] **ROOM-02**: User can click a room to open its message view
+- [ ] **ROOM-03**: Rooms are grouped in sidebar by type (text, forum) via custom `net.shadownet.room_type` state event
+- [ ] **ROOM-04**: User can toggle a member list panel showing room members with display names
+
+### Text Chat
+
+- [ ] **CHAT-01**: User can send text messages in a room (Enter to send, Shift+Enter for newline)
+- [ ] **CHAT-02**: User can receive messages in real time via Matrix sync
+- [ ] **CHAT-03**: User can scroll to top of message view to load older messages (backward pagination)
+- [ ] **CHAT-04**: Messages render with markdown support (bold, italic, code blocks, inline code, links)
+- [ ] **CHAT-05**: Each message displays timestamp, sender display name, and message body
+
+### Forum Channels
+
+- [ ] **FORUM-01**: User can view a list of threads (top-level messages) in forum rooms with reply count and last activity
+- [ ] **FORUM-02**: User can click a thread to see the original post and all threaded replies
+- [ ] **FORUM-03**: User can create a new thread by posting a top-level message in a forum room
+- [ ] **FORUM-04**: User can reply to a thread using Matrix `m.thread` relation type
+
+### Voice Chat
+
+- [ ] **VOICE-01**: User can join a voice session in the designated voice room (WebRTC peer-to-peer mesh)
+- [ ] **VOICE-02**: User can mute/unmute their local microphone
+- [ ] **VOICE-03**: User can see list of connected peers with their mute status
+- [ ] **VOICE-04**: User can see visual speaking indicator (pulsing glow) on active peers
+- [ ] **VOICE-05**: User can disconnect from voice session
+- [ ] **VOICE-06**: Persistent voice bar is visible at bottom of screen when in a voice session
+
+### Presence
+
+- [ ] **PRES-01**: User can see online/offline/unavailable status of room members in member list
+- [ ] **PRES-02**: User can set their own presence status via Matrix presence API
+
+### Aesthetic
+
+- [ ] **UI-01**: App uses phosphor green (#00ff41) on near-black (#0a0a0a) color palette consistently
+- [ ] **UI-02**: All typography uses monospace fonts (JetBrains Mono primary, Share Tech Mono fallback, VT323 for display)
+- [ ] **UI-03**: CRT scanline overlay via CSS pseudo-elements and text glow via text-shadow applied globally
+- [ ] **UI-04**: Interactive elements display glitch effect on hover
+- [ ] **UI-05**: System messages render character-by-character with typing animation
+- [ ] **UI-06**: Sound effect hooks stubbed in code for future keyclick/notification implementation
+
+## v2 Requirements
+
+Deferred to future release. Tracked but not in current roadmap.
+
+### Chat Polish
+
+- **CHAT-06**: User can edit own messages (m.replace relation with m.new_content)
+- **CHAT-07**: User can delete own messages (m.room.redaction event)
+- **CHAT-08**: User can see typing indicators ("User is typing...") in current room
+- **CHAT-09**: User can see unread message count/dot indicator on rooms in sidebar
+
+### Room Types
+
+- **ROOM-05**: Announcement rooms enforce read-only for non-admins via Matrix power levels
+
+## Out of Scope
+
+Explicitly excluded. Documented to prevent scope creep.
+
+| Feature | Reason |
+|---------|--------|
+| End-to-end encryption (E2EE) | Massive complexity (libolm/crypto, key verification) — private server lowers threat model |
+| Push notifications | Desktop browser target, users actively engaged when app is open |
+| File/image uploads | Storage/bandwidth complexity — defer to post-MVP |
+| TURN server configuration | MVP assumes same-network peers — document limitation |
+| Mobile layout | Desktop browser only per constraints |
+| Registration / account creation | Accounts pre-created on Conduit server |
+| Emoji reactions | Nice to have, skip for MVP |
+| Spaces/community hierarchy | Small group doesn't need nested organization |
+| Electron wrapper | Browser is sufficient for MVP |
+| Video chat | Audio only — video adds bandwidth/UI complexity without value |
+| Sound effects implementation | Hooks only — actual sounds deferred |
+| Rich text editor (WYSIWYG) | Markdown input is sufficient |
+| Search | Small message volume, defer to post-MVP |
+| OAuth / social login | Email/password sufficient for private group |
+| Multi-device sync | Single session per user assumed |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| AUTH-01 | — | Pending |
+| AUTH-02 | — | Pending |
+| AUTH-03 | — | Pending |
+| AUTH-04 | — | Pending |
+| ROOM-01 | — | Pending |
+| ROOM-02 | — | Pending |
+| ROOM-03 | — | Pending |
+| ROOM-04 | — | Pending |
+| CHAT-01 | — | Pending |
+| CHAT-02 | — | Pending |
+| CHAT-03 | — | Pending |
+| CHAT-04 | — | Pending |
+| CHAT-05 | — | Pending |
+| FORUM-01 | — | Pending |
+| FORUM-02 | — | Pending |
+| FORUM-03 | — | Pending |
+| FORUM-04 | — | Pending |
+| VOICE-01 | — | Pending |
+| VOICE-02 | — | Pending |
+| VOICE-03 | — | Pending |
+| VOICE-04 | — | Pending |
+| VOICE-05 | — | Pending |
+| VOICE-06 | — | Pending |
+| PRES-01 | — | Pending |
+| PRES-02 | — | Pending |
+| UI-01 | — | Pending |
+| UI-02 | — | Pending |
+| UI-03 | — | Pending |
+| UI-04 | — | Pending |
+| UI-05 | — | Pending |
+| UI-06 | — | Pending |
+
+**Coverage:**
+- v1 requirements: 31 total
+- Mapped to phases: 0
+- Unmapped: 31
+
+---
+*Requirements defined: 2026-02-21*
+*Last updated: 2026-02-21 after initial definition*
