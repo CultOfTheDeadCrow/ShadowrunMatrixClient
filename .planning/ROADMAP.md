@@ -61,10 +61,11 @@ Plans:
   1. User can toggle member list panel to see who is in current room
   2. User can see online/offline/unavailable status of room members
   3. User can set their own presence status
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] TBD (to be created during planning)
+- [ ] 03-01-PLAN.md — Presence data layer (types, SDK helpers, Zustand store, glow CSS)
+- [ ] 03-02-PLAN.md — Member panel, presence UI integration, selector, online counts, verification
 
 ### Phase 4: Forum Threading
 **Goal**: Users can organize discussions in threaded forum rooms
@@ -119,7 +120,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Foundation & Authentication | 3/3 | Complete | 2026-02-21 |
 | 2. Text Chat Core | 3/3 | Complete | 2026-02-21 |
-| 3. Chat Polish & Presence | 0/TBD | Not started | - |
+| 3. Chat Polish & Presence | 0/2 | Planning complete | - |
 | 4. Forum Threading | 0/TBD | Not started | - |
 | 5. Voice Chat | 0/TBD | Not started | - |
 | 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |
