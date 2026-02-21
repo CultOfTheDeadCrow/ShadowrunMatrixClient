@@ -11,6 +11,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import '@/styles/terminal.css'
 import '@/styles/rooms.css'
 import '@/styles/layout.css'
+import '@/styles/chat.css'
 
 function App() {
   const { isAuthenticated, userId } = useAuthStore()

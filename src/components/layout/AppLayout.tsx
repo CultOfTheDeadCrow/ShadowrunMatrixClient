@@ -1,6 +1,7 @@
 import { RoomList } from '@/components/rooms/RoomList'
 import { StatusBar } from './StatusBar'
 import { ConnectionOverlay } from '@/components/shared/ConnectionOverlay'
+import { ChatView } from '@/components/chat/ChatView'
 import { useRoomStore } from '@/stores/room-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectionStore } from '@/stores/connection-store'
@@ -41,11 +42,9 @@ export function AppLayout() {
       </aside>
 
       {/* Main content area */}
-      <main className="main-content">
-        {activeRoom ? (
-          <div>
-            <span className="terminal-text">Room: {activeRoom.name}</span>
-          </div>
+      <main className="main-content" style={{ padding: activeRoomId ? 0 : '2rem' }}>
+        {activeRoomId ? (
+          <ChatView roomId={activeRoomId} />
         ) : (
           <div>
             <span className="terminal-dim">// Select a room to begin</span>
