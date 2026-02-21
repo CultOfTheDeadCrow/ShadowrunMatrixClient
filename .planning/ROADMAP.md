@@ -1,0 +1,125 @@
+# Roadmap: ShadowrunMatrixClient
+
+## Overview
+
+This roadmap delivers a cyberpunk-themed Matrix chat client for a small RPG group. Starting from foundation (authentication and Matrix SDK integration), it builds through core text chat, social features (presence, member lists), specialized forum threading, peer-to-peer voice mesh, and finally applies the immersive terminal aesthetic that makes the experience feel like jacking into a corporate network.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Foundation & Authentication** - Matrix SDK integration, login, session persistence, room list
+- [ ] **Phase 2: Text Chat Core** - Real-time messaging, timeline rendering, message composer
+- [ ] **Phase 3: Chat Polish & Presence** - Member list, presence indicators, status control
+- [ ] **Phase 4: Forum Threading** - Thread list view, thread creation, threaded replies
+- [ ] **Phase 5: Voice Chat** - WebRTC mesh, voice UI, peer connections, audio controls
+- [ ] **Phase 6: Cyberpunk Aesthetic** - CRT effects, theatrical login, terminal styling
+
+## Phase Details
+
+### Phase 1: Foundation & Authentication
+**Goal**: Users can securely log in and see their connected rooms
+**Depends on**: Nothing (first phase)
+**Requirements**: AUTH-01, AUTH-02, AUTH-03, ROOM-01, ROOM-02, ROOM-03
+**Success Criteria** (what must be TRUE):
+  1. User can log in with username, password, homeserver URL and session persists across browser refresh
+  2. User can see list of joined rooms grouped by type (text, forum)
+  3. User can click a room to switch active room context
+  4. User can log out and session is cleared
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (to be created during planning)
+
+### Phase 2: Text Chat Core
+**Goal**: Users can send and receive messages in real-time
+**Depends on**: Phase 1
+**Requirements**: CHAT-01, CHAT-02, CHAT-03, CHAT-04, CHAT-05
+**Success Criteria** (what must be TRUE):
+  1. User can type and send text messages in a room with Enter key
+  2. User can receive messages from other users in real-time
+  3. User can scroll to top of timeline to load older messages
+  4. Messages display with markdown formatting, timestamp, and sender name
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (to be created during planning)
+
+### Phase 3: Chat Polish & Presence
+**Goal**: Users have expected chat features and awareness of others
+**Depends on**: Phase 2
+**Requirements**: ROOM-04, PRES-01, PRES-02
+**Success Criteria** (what must be TRUE):
+  1. User can toggle member list panel to see who is in current room
+  2. User can see online/offline/unavailable status of room members
+  3. User can set their own presence status
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (to be created during planning)
+
+### Phase 4: Forum Threading
+**Goal**: Users can organize discussions in threaded forum rooms
+**Depends on**: Phase 3
+**Requirements**: FORUM-01, FORUM-02, FORUM-03, FORUM-04
+**Success Criteria** (what must be TRUE):
+  1. User can view list of threads in forum rooms with reply count and last activity
+  2. User can click a thread to see original post and all replies
+  3. User can create new thread by posting top-level message in forum room
+  4. User can reply to threads using Matrix thread relations
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (to be created during planning)
+
+### Phase 5: Voice Chat
+**Goal**: Users can join voice sessions with peer-to-peer audio
+**Depends on**: Phase 4
+**Requirements**: VOICE-01, VOICE-02, VOICE-03, VOICE-04, VOICE-05, VOICE-06
+**Success Criteria** (what must be TRUE):
+  1. User can join voice session in designated voice room
+  2. User can mute/unmute local microphone
+  3. User can see connected peers with speaking indicators (pulsing glow)
+  4. User can disconnect from voice and persistent voice bar disappears
+  5. Voice bar remains visible at bottom when in session
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (to be created during planning)
+
+### Phase 6: Cyberpunk Aesthetic
+**Goal**: Application delivers immersive cyberpunk terminal experience
+**Depends on**: Phase 5
+**Requirements**: AUTH-04, UI-01, UI-02, UI-03, UI-04, UI-05, UI-06
+**Success Criteria** (what must be TRUE):
+  1. Login screen displays theatrical boot sequence with ASCII art and typing animation
+  2. App consistently uses phosphor green on near-black with monospace fonts
+  3. CRT scanline overlay and text glow effects visible globally
+  4. Interactive elements display glitch effect on hover
+  5. Sound effect hooks stubbed in code for future implementation
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (to be created during planning)
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Foundation & Authentication | 0/TBD | Not started | - |
+| 2. Text Chat Core | 0/TBD | Not started | - |
+| 3. Chat Polish & Presence | 0/TBD | Not started | - |
+| 4. Forum Threading | 0/TBD | Not started | - |
+| 5. Voice Chat | 0/TBD | Not started | - |
+| 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |
+
+---
+*Roadmap created: 2026-02-21*
+*Last updated: 2026-02-21*
