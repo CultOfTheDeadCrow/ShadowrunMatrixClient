@@ -5,7 +5,8 @@ import { getMatrixClient } from '@/lib/matrix/client'
 
 interface MessageState {
   messagesByRoom: Record<string, DisplayMessage[]>
-  optimisticMessages: Map<string, DisplayMessage>
+  // Track event IDs of messages we sent, so timeline echo can be suppressed
+  sentEventIds: Set<string>
 
   // Actions
   loadRoomMessages: (roomId: string) => void
@@ -13,7 +14,6 @@ interface MessageState {
   prependMessages: (roomId: string, msgs: DisplayMessage[]) => void
   sendMessage: (roomId: string, body: string) => Promise<void>
   retryMessage: (roomId: string, tempId: string) => Promise<void>
-  removeOptimistic: (tempId: string) => void
   reset: () => void
 
   // Selector helper
@@ -21,8 +21,8 @@ interface MessageState {
 }
 
 const initialState = {
-  messagesByRoom: {},
-  optimisticMessages: new Map<string, DisplayMessage>(),
+  messagesByRoom: {} as Record<string, DisplayMessage[]>,
+  sentEventIds: new Set<string>(),
 }
 
 export const useMessageStore = create<MessageState>((set, get) => ({
@@ -40,32 +40,13 @@ export const useMessageStore = create<MessageState>((set, get) => ({
 
   addMessage: (roomId: string, msg: DisplayMessage) => {
     set((state) => {
-      // Check if this message matches any optimistic message
-      // If so, remove the optimistic and DON'T add the server event
-      // (the optimistic message was already updated with the real event_id)
-      let shouldAdd = true
-      const optimisticToRemove: string[] = []
-
-      state.optimisticMessages.forEach((optimistic, tempId) => {
-        if (optimistic.id === msg.id) {
-          optimisticToRemove.push(tempId)
-          shouldAdd = false
-        }
-      })
-
-      // Remove matched optimistic messages
-      optimisticToRemove.forEach((tempId) => {
-        state.optimisticMessages.delete(tempId)
-      })
-
-      if (!shouldAdd) {
+      // Skip if this is the echo of a message we sent optimistically
+      if (state.sentEventIds.has(msg.id)) {
         return state
       }
 
-      // Add message to room timeline
+      // Skip duplicates already in the timeline
       const currentMessages = state.messagesByRoom[roomId] || []
-
-      // Check for duplicates by ID
       if (currentMessages.some((m) => m.id === msg.id)) {
         return state
       }
@@ -126,13 +107,9 @@ export const useMessageStore = create<MessageState>((set, get) => ({
 
     // Add optimistic message to state
     set((state) => {
-      const newOptimisticMessages = new Map(state.optimisticMessages)
-      newOptimisticMessages.set(tempId, optimisticMsg)
-
       const currentMessages = state.messagesByRoom[roomId] || []
 
       return {
-        optimisticMessages: newOptimisticMessages,
         messagesByRoom: {
           ...state.messagesByRoom,
           [roomId]: [...currentMessages, optimisticMsg],
@@ -144,8 +121,11 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       // Send message to server
       const result = await sendTextMessage(roomId, body)
 
-      // Update optimistic message with real event_id and 'sent' status
+      // Register the event ID so the timeline echo gets suppressed
       set((state) => {
+        const newSentIds = new Set(state.sentEventIds)
+        newSentIds.add(result.event_id)
+
         const currentMessages = state.messagesByRoom[roomId] || []
         const updatedMessages = currentMessages.map((msg) =>
           msg.id === tempId
@@ -158,21 +138,8 @@ export const useMessageStore = create<MessageState>((set, get) => ({
             : msg
         )
 
-        // Keep in optimistic map temporarily
-        // The RoomEvent.Timeline listener will fire and addMessage will remove it
-        const newOptimisticMessages = new Map(state.optimisticMessages)
-        const optimistic = newOptimisticMessages.get(tempId)
-        if (optimistic) {
-          newOptimisticMessages.set(tempId, {
-            ...optimistic,
-            id: result.event_id,
-            status: 'sent',
-            isOptimistic: false,
-          })
-        }
-
         return {
-          optimisticMessages: newOptimisticMessages,
+          sentEventIds: newSentIds,
           messagesByRoom: {
             ...state.messagesByRoom,
             [roomId]: updatedMessages,
@@ -236,8 +203,11 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       // Retry send
       const result = await sendTextMessage(roomId, failedMessage.body)
 
-      // Update with real event_id
+      // Register the event ID so the timeline echo gets suppressed
       set((state) => {
+        const newSentIds = new Set(state.sentEventIds)
+        newSentIds.add(result.event_id)
+
         const currentMessages = state.messagesByRoom[roomId] || []
         const updatedMessages = currentMessages.map((msg) =>
           msg.id === tempId
@@ -251,6 +221,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
         )
 
         return {
+          sentEventIds: newSentIds,
           messagesByRoom: {
             ...state.messagesByRoom,
             [roomId]: updatedMessages,
@@ -281,18 +252,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
     }
   },
 
-  removeOptimistic: (tempId: string) => {
-    set((state) => {
-      const newOptimisticMessages = new Map(state.optimisticMessages)
-      newOptimisticMessages.delete(tempId)
-
-      return {
-        optimisticMessages: newOptimisticMessages,
-      }
-    })
-  },
-
-  reset: () => set(initialState),
+  reset: () => set({ messagesByRoom: {}, sentEventIds: new Set() }),
 
   getMessagesForRoom: (roomId: string) => {
     const state = get()

@@ -39,13 +39,16 @@ export function useRoomTimeline(roomId: string | null) {
       // Only process message events
       if (event.getType() !== 'm.room.message') return
 
+      const eventId = event.getId()
+      if (!eventId) return
+
       // Convert MatrixEvent to DisplayMessage
       const r = client.getRoom(roomId)
       const sender = event.getSender() || 'Unknown'
       const senderName = r?.getMember(sender)?.name || sender
 
       const msg: DisplayMessage = {
-        id: event.getId() || `temp_${Date.now()}`,
+        id: eventId,
         body: event.getContent().body || '',
         formattedBody: event.getContent().formatted_body,
         sender,
