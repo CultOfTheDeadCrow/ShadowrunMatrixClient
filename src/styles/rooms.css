@@ -40,6 +40,7 @@
   transition: border-color 0.1s, background 0.1s;
   display: flex;
   align-items: center;
+  position: relative;
 }
 
 .room-list-item:hover {
@@ -83,4 +84,20 @@
 .room-list {
   scrollbar-width: thin;
   scrollbar-color: rgba(0, 255, 65, 0.3) #0a0a0a;
+}
+
+/* Unread Indicator */
+.room-unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #00ff41;
+  box-shadow: 0 0 6px #00ff41;
+  margin-right: 0.5rem;
+  flex-shrink: 0;
+}
+
+.room-list-item.has-unread {
+  border-left-color: #00ff41;
+  box-shadow: inset 3px 0 8px -3px #00ff41;
 }

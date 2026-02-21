@@ -12,8 +12,11 @@ interface RoomState {
   rooms: RoomInfo[]
   activeRoomId: string | null
   roomsByType: Record<RoomType, RoomInfo[]>
+  unreadRooms: Set<string>
   loadRooms: (client: MatrixClient) => void
   setActiveRoom: (roomId: string) => void
+  markUnread: (roomId: string) => void
+  markRead: (roomId: string) => void
   reset: () => void
 }
 
@@ -25,6 +28,7 @@ const initialState = {
     forum: [],
     unknown: [],
   } as Record<RoomType, RoomInfo[]>,
+  unreadRooms: new Set<string>(),
 }
 
 export const useRoomStore = create<RoomState>((set) => ({
@@ -75,7 +79,40 @@ export const useRoomStore = create<RoomState>((set) => ({
     set({ rooms, roomsByType })
   },
 
-  setActiveRoom: (roomId: string) => set({ activeRoomId: roomId }),
+  setActiveRoom: (roomId: string) => {
+    set((state) => {
+      // Clear unread status when room becomes active
+      const newUnreadRooms = new Set(state.unreadRooms)
+      newUnreadRooms.delete(roomId)
+
+      return {
+        activeRoomId: roomId,
+        unreadRooms: newUnreadRooms,
+      }
+    })
+  },
+
+  markUnread: (roomId: string) => {
+    set((state) => {
+      const newUnreadRooms = new Set(state.unreadRooms)
+      newUnreadRooms.add(roomId)
+
+      return {
+        unreadRooms: newUnreadRooms,
+      }
+    })
+  },
+
+  markRead: (roomId: string) => {
+    set((state) => {
+      const newUnreadRooms = new Set(state.unreadRooms)
+      newUnreadRooms.delete(roomId)
+
+      return {
+        unreadRooms: newUnreadRooms,
+      }
+    })
+  },
 
   reset: () => set(initialState),
 }))
