@@ -118,7 +118,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation & Authentication | 1/3 | In Progress | - |
-| 2. Text Chat Core | 0/3 | Not started | - |
+| 2. Text Chat Core | 1/3 | In Progress|  |
 | 3. Chat Polish & Presence | 0/TBD | Not started | - |
 | 4. Forum Threading | 0/TBD | Not started | - |
 | 5. Voice Chat | 0/TBD | Not started | - |

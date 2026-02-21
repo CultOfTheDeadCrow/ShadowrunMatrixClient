@@ -5,29 +5,30 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 1: Foundation & Authentication
+**Current focus:** Phase 2: Text Chat Core
 
 ## Current Position
 
-Phase: 1 of 6 (Foundation & Authentication)
-Plan: 3 of 3 in current phase
-Status: Phase Complete
-Last activity: 2026-02-21 — Completed plan 01-03
+Phase: 2 of 6 (Text Chat Core)
+Plan: 1 of 2 in current phase
+Status: In Progress
+Last activity: 2026-02-21 — Completed plan 02-01
 
-Progress: [███░░░░░░░] 15%
+Progress: [███░░░░░░░] 20%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3
-- Average duration: 292 sec
-- Total execution time: 0.24 hours
+- Total plans completed: 4
+- Average duration: 258 sec
+- Total execution time: 0.29 hours
 
 **By Phase:**
 
 | Phase | Plans | Total    | Avg/Plan |
 |-------|-------|----------|----------|
 | 01    | 3     | 877 sec  | 292 sec  |
+| 02    | 1     | 152 sec  | 152 sec  |
 
 **Recent Executions:**
 
@@ -36,10 +37,11 @@ Progress: [███░░░░░░░] 15%
 | Phase 01 P01 | 3 sec    | 2     | 22    |
 | Phase 01 P02 | 181 sec  | 2     | 9     |
 | Phase 01 P03 | 693 sec  | 3     | 11    |
+| Phase 02 P01 | 152 sec  | 2     | 6     |
 
 **Recent Trend:**
-- Last 3 plans: 292 sec avg
-- Trend: Not yet established
+- Last 3 plans: 342 sec avg
+- Trend: Improving velocity
 
 *Updated after each plan completion*
 
@@ -65,6 +67,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Room type grouping via net.shadowrun.room_type custom state event (more robust than naming conventions) (01-03)
 - [Phase 01]: Conditional React rendering for routes instead of react-router (simpler for this app structure) (01-03)
 - [Phase 01]: Connection overlay auto-dismisses when syncState returns to SYNCING (no manual close needed) (01-03)
+- [Phase 02]: Real-time sync via RoomEvent.Timeline listener with proper cleanup
+- [Phase 02]: Optimistic UI for sent messages with temp IDs before server confirmation
+- [Phase 02]: Deterministic user colors using hash-to-HSL for consistent visual identity
 
 ### Pending Todos
 
@@ -76,8 +81,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-21T16:06:48Z
-Stopped at: Completed 01-03-PLAN.md (Room List & App Layout) - Phase 1 Complete
+Last session: 2026-02-21T16:54:04Z
+Stopped at: Completed 02-01-PLAN.md (Message Store & Timeline Data Layer)
 Resume file: None
 
 ---
