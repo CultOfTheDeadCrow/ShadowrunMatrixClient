@@ -12,8 +12,8 @@ This roadmap delivers a cyberpunk-themed Matrix chat client for a small RPG grou
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation & Authentication** - Matrix SDK integration, login, session persistence, room list
-- [ ] **Phase 2: Text Chat Core** - Real-time messaging, timeline rendering, message composer
+- [x] **Phase 1: Foundation & Authentication** - Matrix SDK integration, login, session persistence, room list
+- [x] **Phase 2: Text Chat Core** - Real-time messaging, timeline rendering, message composer
 - [ ] **Phase 3: Chat Polish & Presence** - Member list, presence indicators, status control
 - [ ] **Phase 4: Forum Threading** - Thread list view, thread creation, threaded replies
 - [ ] **Phase 5: Voice Chat** - WebRTC mesh, voice UI, peer connections, audio controls
@@ -34,8 +34,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Plans:
 - [x] 01-01-PLAN.md — Project scaffold & core Matrix services (client, auth, stores, hooks)
-- [ ] 01-02-PLAN.md — Authentication UI (terminal login, sync screen, error/edge-case screens)
-- [ ] 01-03-PLAN.md — Room list sidebar, app shell & integration (layout, routing, verification)
+- [x] 01-02-PLAN.md — Authentication UI (terminal login, sync screen, error/edge-case screens)
+- [x] 01-03-PLAN.md — Room list sidebar, app shell & integration (layout, routing, verification)
 
 ### Phase 2: Text Chat Core
 **Goal**: Users can send and receive messages in real-time
@@ -49,9 +49,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Message data layer (store, timeline hook, messaging helpers, types, dependencies)
-- [ ] 02-02-PLAN.md — Chat UI components (message list, composer, grouping, markdown, typing indicator)
-- [ ] 02-03-PLAN.md — Scroll pagination, auto-scroll management, unread indicators, and verification
+- [x] 02-01-PLAN.md — Message data layer (store, timeline hook, messaging helpers, types, dependencies)
+- [x] 02-02-PLAN.md — Chat UI components (message list, composer, grouping, markdown, typing indicator)
+- [x] 02-03-PLAN.md — Scroll pagination, auto-scroll management, unread indicators, and verification
 
 ### Phase 3: Chat Polish & Presence
 **Goal**: Users have expected chat features and awareness of others
@@ -117,8 +117,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation & Authentication | 1/3 | In Progress | - |
-| 2. Text Chat Core | 1/3 | In Progress|  |
+| 1. Foundation & Authentication | 3/3 | Complete | 2026-02-21 |
+| 2. Text Chat Core | 3/3 | Complete | 2026-02-21 |
 | 3. Chat Polish & Presence | 0/TBD | Not started | - |
 | 4. Forum Threading | 0/TBD | Not started | - |
 | 5. Voice Chat | 0/TBD | Not started | - |
@@ -126,4 +126,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-21*
+*Last updated: 2026-02-21 (Phase 2 complete)*

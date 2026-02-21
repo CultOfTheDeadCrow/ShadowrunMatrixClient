@@ -25,7 +25,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **CHAT-01**: User can send text messages in a room (Enter to send, Shift+Enter for newline)
 - [x] **CHAT-02**: User can receive messages in real time via Matrix sync
-- [ ] **CHAT-03**: User can scroll to top of message view to load older messages (backward pagination)
+- [x] **CHAT-03**: User can scroll to top of message view to load older messages (backward pagination)
 - [x] **CHAT-04**: Messages render with markdown support (bold, italic, code blocks, inline code, links)
 - [x] **CHAT-05**: Each message displays timestamp, sender display name, and message body
 
@@ -112,7 +112,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROOM-04 | Phase 3 | Pending |
 | CHAT-01 | Phase 2 | Complete |
 | CHAT-02 | Phase 2 | Complete |
-| CHAT-03 | Phase 2 | Pending |
+| CHAT-03 | Phase 2 | Complete |
 | CHAT-04 | Phase 2 | Complete |
 | CHAT-05 | Phase 2 | Complete |
 | FORUM-01 | Phase 4 | Pending |

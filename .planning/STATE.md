@@ -5,43 +5,43 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 2: Text Chat Core
+**Current focus:** Phase 3: Chat Polish & Presence
 
 ## Current Position
 
-Phase: 2 of 6 (Text Chat Core)
-Plan: 2 of 3 in current phase
-Status: In Progress
-Last activity: 2026-02-21 — Completed plan 02-02
+Phase: 3 of 6 (Chat Polish & Presence)
+Plan: 0 of TBD in current phase
+Status: Phase 2 Complete — Ready for Phase 3 planning
+Last activity: 2026-02-21 — Completed plan 02-03 (Phase 2 final)
 
-Progress: [███░░░░░░░] 25%
+Progress: [████░░░░░░] 33%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 5
-- Average duration: 241 sec
-- Total execution time: 0.34 hours
+- Total plans completed: 6
+- Average duration: 222 sec
+- Total execution time: 0.37 hours
 
 **By Phase:**
 
 | Phase | Plans | Total    | Avg/Plan |
 |-------|-------|----------|----------|
 | 01    | 3     | 877 sec  | 292 sec  |
-| 02    | 2     | 330 sec  | 165 sec  |
+| 02    | 3     | 1230 sec | 410 sec  |
 
 **Recent Executions:**
 
 | Plan         | Duration | Tasks | Files |
 |--------------|----------|-------|-------|
-| Phase 01 P02 | 181 sec  | 2     | 9     |
 | Phase 01 P03 | 693 sec  | 3     | 11    |
 | Phase 02 P01 | 152 sec  | 2     | 6     |
 | Phase 02 P02 | 178 sec  | 3     | 10    |
+| Phase 02 P03 | 900 sec  | 3     | 12    |
 
 **Recent Trend:**
-- Last 3 plans: 341 sec avg
-- Trend: Improving velocity
+- Last 3 plans: 410 sec avg
+- Trend: Stable (plan 03 included human verification cycle with bug fixes)
 
 *Updated after each plan completion*
 
@@ -54,7 +54,7 @@ Recent decisions affecting current work:
 
 - Custom state event for room types (`net.shadownet.room_type`) — more robust than naming conventions
 - Single voice room (not per-room voice) — simpler signaling, matches group's use case
-- WebRTC mesh with Matrix signaling — avoids external dependencies, works for ≤8 peers
+- WebRTC mesh with Matrix signaling — avoids external dependencies, works for <=8 peers
 - Zustand over React Context — lightweight, less boilerplate for cross-component state
 - Theatrical boot-sequence login — sets the tone immediately, immersion starts at login
 - Module-level singleton for Matrix client — simpler lifecycle, avoids React render cycles (01-01)
@@ -72,6 +72,10 @@ Recent decisions affecting current work:
 - [Phase 02]: Deterministic user colors using hash-to-HSL for consistent visual identity
 - [Phase 02]: Message grouping: same sender + 5min window for visual clarity
 - [Phase 02]: Typing notifications debounced to 3 second intervals to reduce server load
+- [Phase 02]: Scroll-event threshold (100px) for backward pagination instead of IntersectionObserver (02-03)
+- [Phase 02]: Global RoomEvent.Timeline listener for cross-room unread tracking (02-03)
+- [Phase 02]: Unread dot indicator (not count) per user decision (02-03)
+- [Phase 02]: Grid layout for chat area to prevent status bar / composer overlap (02-03)
 
 ### Pending Todos
 
@@ -83,8 +87,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-21T16:56:55Z
-Stopped at: Completed 02-02-PLAN.md (Chat UI Components)
+Last session: 2026-02-21T21:00:00Z
+Stopped at: Completed 02-03-PLAN.md (Scroll Pagination & Unread Indicators) — Phase 2 complete
 Resume file: None
 
 ---
