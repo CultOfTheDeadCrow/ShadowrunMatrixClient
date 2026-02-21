@@ -1,0 +1,99 @@
+/* App Layout */
+.app-layout {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  position: relative;
+}
+
+.app-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  border-right: 1px solid #1a1a1a;
+}
+
+.sidebar-footer {
+  padding: 1rem;
+  border-top: 1px solid #1a1a1a;
+  background: #0a0a0a;
+  display: flex;
+  justify-content: center;
+}
+
+.disconnect-btn {
+  background: none;
+  border: 1px solid #333;
+  color: #00ff41;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.7rem;
+  cursor: pointer;
+  padding: 0.3rem 0.8rem;
+  transition: all 0.2s;
+}
+
+.disconnect-btn:hover {
+  border-color: #00ff41;
+  text-shadow: 0 0 8px #00ff41;
+  box-shadow: 0 0 8px rgba(0, 255, 65, 0.3);
+}
+
+/* Main Content */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 2rem;
+  overflow-y: auto;
+  background: #0a0a0a;
+}
+
+/* Status Bar */
+.status-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 24px;
+  background: #0a0a0a;
+  border-top: 1px solid #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  font-size: 0.7rem;
+  z-index: 100;
+}
+
+.status-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.status-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Connection Overlay */
+.connection-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 10, 0.95);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: all;
+}
+
+.connection-overlay-content {
+  text-align: center;
+  padding: 2rem;
+  border: 1px solid #00ff41;
+  background: #0a0a0a;
+  box-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+}
