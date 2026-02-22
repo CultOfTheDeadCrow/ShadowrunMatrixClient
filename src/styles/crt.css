@@ -1,0 +1,81 @@
+/* CRT monitor atmosphere effects — scanlines, flicker, vignette, phosphor glow */
+
+/* Scanline overlay: dark bands simulating phosphor dot pitch on CRT displays */
+body.crt-enabled::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9998;
+  /* 2px lit + 2px dark per line = 4px repeating scanline pattern */
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%,
+    rgba(0, 0, 0, 0.15) 50%
+  );
+  background-size: 100% 4px;
+}
+
+/* Vignette + occasional flicker: simulates edge darkening and unstable phosphor */
+body.crt-enabled::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9997;
+  /* Edge vignette: darkens corners like a curved CRT tube */
+  background: radial-gradient(
+    ellipse at center,
+    transparent 60%,
+    rgba(0, 0, 0, 0.4) 100%
+  );
+  animation: crt-flicker 12s step-end infinite;
+}
+
+/* Sparse phosphor flicker: two brief pulses per 12s cycle (8-15s effective interval)
+   Simulates the brief brightness instability of an aging CRT tube */
+@keyframes crt-flicker {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  /* First pulse at ~5.4s (45% of 12s) */
+  45% {
+    opacity: 0;
+  }
+
+  45.5% {
+    opacity: 0.08;
+  }
+
+  46% {
+    opacity: 0;
+  }
+
+  /* Second pulse at ~9.4s (78% of 12s) */
+  78% {
+    opacity: 0;
+  }
+
+  78.3% {
+    opacity: 0.06;
+  }
+
+  78.6% {
+    opacity: 0;
+  }
+}
+
+/* Phosphor glow utility: selective application on key UI elements (headers, status
+   indicators, interactive elements). Do NOT apply to body text or input fields. */
+.phosphor-glow {
+  text-shadow:
+    0 0 5px rgba(0, 255, 65, 0.7),
+    0 0 10px rgba(0, 255, 65, 0.4);
+}
