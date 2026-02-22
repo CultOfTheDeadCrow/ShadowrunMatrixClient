@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 4: Forum Threading
+**Current focus:** Phase 5: Voice Chat
 
 ## Current Position
 
 Phase: 4 of 6 (Forum Threading) — Complete
-Plan: 4 of 4 in current phase — 04-04 complete
-Status: Phase 04 Complete — forum threading end-to-end wired (AppLayout routes forum/text rooms, sidebar clears activeThread, forum.css imported)
-Last activity: 2026-02-22 — Completed plan 04-04 app wiring
+Plan: 5 of 5 in current phase — 04-05 complete
+Status: Phase 04 Fully Complete — all FORUM requirements verified, new-thread visibility bug fixed
+Last activity: 2026-02-22 — Completed plan 04-05 human verification + bug fix
 
-Progress: [████████░░] 80%
+Progress: [████████░░] 82%
 
 ## Performance Metrics
 
@@ -30,7 +30,7 @@ Progress: [████████░░] 80%
 | 01    | 3     | 877 sec  | 292 sec  |
 | 02    | 3     | 1230 sec | 410 sec  |
 | 03    | 2     | 278 sec  | 139 sec  |
-| 04    | 4     | 272 sec  | 68 sec   |
+| 04    | 5     | 872 sec  | 174 sec  |
 
 **Recent Executions:**
 
@@ -42,6 +42,7 @@ Progress: [████████░░] 80%
 | Phase 04 P02 | 102 sec  | 2     | 4     |
 | Phase 04 P03 | 71 sec   | 2     | 4     |
 | Phase 04 P04 | 58 sec   | 2     | 3     |
+| Phase 04 P05 | 600 sec  | 2     | 2     |
 
 **Recent Trend:**
 - Last 3 plans: 831 sec avg
@@ -88,7 +89,8 @@ Recent decisions affecting current work:
 - [Phase 03]: subtle PresenceGlow variant for chat timeline — CSS --subtle suffix, 0.25 opacity, preserves awareness without bloom
 - [Phase 03]: Client-level UserEvent.Presence listener in ChatView avoids removeAllListeners clobbering other components
 - [Phase 03]: MemberPanel uses Zustand ownPresence for self (no server ACK delay), SDK presence for others
-- [Phase 04]: key-increment pattern on ThreadList to force refresh after sendNewThread — simpler than imperative callback threading (04-02)
+- [Phase 04]: key-increment pattern on ThreadList to force refresh after sendNewThread — simpler than imperative callback threading (04-02) [SUPERSEDED by 04-05]
+- [Phase 04]: useImperativeHandle ref exposes refresh() on ThreadList — preserves real-time listener continuity during new-thread posting (04-05)
 - [Phase 04]: ThreadList renders forum-header internally so loading state also shows header shell (04-02)
 - [Phase 04]: forum.css import in App.tsx deferred to Plan 04 per plan spec (04-02)
 - [Phase 04]: Direct useForumStore.getState().clearActiveThread() in click handler — avoids no-op when same room re-selected via setActiveRoom (04-04)
@@ -104,9 +106,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T08:15:28Z
-Stopped at: Completed 04-04-PLAN.md — Phase 04 complete, forum threading end-to-end wired
+Last session: 2026-02-22T08:51:53Z
+Stopped at: Completed 04-05-PLAN.md — Phase 04 fully complete, all FORUM requirements verified, new-thread visibility bug fixed
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 08:15:28Z*
+*Last updated: 2026-02-22 08:51:53Z*
