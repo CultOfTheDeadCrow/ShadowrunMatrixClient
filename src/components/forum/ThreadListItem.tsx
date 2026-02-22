@@ -1,5 +1,6 @@
 import { formatDistanceToNow } from 'date-fns'
 import type { ThreadSummary } from '@/lib/matrix/threading'
+import { useGlitchHover } from '@/hooks/useGlitchHover'
 
 interface ThreadListItemProps {
   summary: ThreadSummary
@@ -9,6 +10,7 @@ interface ThreadListItemProps {
 
 export function ThreadListItem({ summary, isUnread, onClick }: ThreadListItemProps) {
   const relativeTime = formatDistanceToNow(new Date(summary.lastActivityTs), { addSuffix: true })
+  const glitch = useGlitchHover(350)
 
   const replyLabel =
     summary.replyCount === 0
@@ -21,6 +23,7 @@ export function ThreadListItem({ summary, isUnread, onClick }: ThreadListItemPro
     <div
       className={`thread-list-item${isUnread ? ' thread-list-item--unread' : ''}`}
       onClick={onClick}
+      {...glitch}
     >
       {isUnread && <div className="thread-unread-dot" />}
       <div style={{ flex: 1, minWidth: 0 }}>
