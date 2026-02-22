@@ -38,11 +38,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Voice Chat
 
-- [ ] **VOICE-01**: User can join a voice session in the designated voice room (WebRTC peer-to-peer mesh)
-- [ ] **VOICE-02**: User can mute/unmute their local microphone
-- [ ] **VOICE-03**: User can see list of connected peers with their mute status
-- [ ] **VOICE-04**: User can see visual speaking indicator (pulsing glow) on active peers
-- [ ] **VOICE-05**: User can disconnect from voice session
+- [x] **VOICE-01**: User can join a voice session in the designated voice room (WebRTC peer-to-peer mesh)
+- [x] **VOICE-02**: User can mute/unmute their local microphone
+- [x] **VOICE-03**: User can see list of connected peers with their mute status
+- [x] **VOICE-04**: User can see visual speaking indicator (pulsing glow) on active peers
+- [x] **VOICE-05**: User can disconnect from voice session
 - [ ] **VOICE-06**: Persistent voice bar is visible at bottom of screen when in a voice session
 
 ### Presence
@@ -119,11 +119,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FORUM-02 | Phase 4 | Complete |
 | FORUM-03 | Phase 4 | Complete |
 | FORUM-04 | Phase 4 | Complete |
-| VOICE-01 | Phase 5 | Pending |
-| VOICE-02 | Phase 5 | Pending |
-| VOICE-03 | Phase 5 | Pending |
-| VOICE-04 | Phase 5 | Pending |
-| VOICE-05 | Phase 5 | Pending |
+| VOICE-01 | Phase 5 | Complete |
+| VOICE-02 | Phase 5 | Complete |
+| VOICE-03 | Phase 5 | Complete |
+| VOICE-04 | Phase 5 | Complete |
+| VOICE-05 | Phase 5 | Complete |
 | VOICE-06 | Phase 5 | Pending |
 | PRES-01 | Phase 3 | Complete |
 | PRES-02 | Phase 3 | Complete |

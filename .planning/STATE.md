@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 5: Voice Chat — Plan 01 complete, Plan 02 (WebRTC) next
+**Current focus:** Phase 5: Voice Chat — Plan 02 complete, Plan 03 (useVoice hook) next
 
 ## Current Position
 
 Phase: 5 of 6 (Voice Chat) — In Progress
-Plan: 1 of 4 in current phase — 05-01 complete
-Status: 05-01 complete — voice data foundation (RoomType, voice-store, room detection)
-Last activity: 2026-02-22 — Completed plan 05-01 voice chat foundation
+Plan: 2 of 4 in current phase — 05-02 complete
+Status: 05-02 complete — WebRTC peer manager, Matrix signaling channel, speaking detector
+Last activity: 2026-02-22 — Completed plan 05-02 voice core libraries
 
 Progress: [████████░░] 85%
 
@@ -44,10 +44,11 @@ Progress: [████████░░] 85%
 | Phase 04 P04 | 58 sec   | 2     | 3     |
 | Phase 04 P05 | 600 sec  | 2     | 2     |
 | Phase 05 P01 | 57 sec   | 3     | 3     |
+| Phase 05 P02 | 81 sec   | 2     | 3     |
 
 **Recent Trend:**
-- Last 3 plans: 831 sec avg
-- Trend: Phase 04 plans running fast — foundation and UI both under 2 min
+- Last 3 plans: 65 sec avg
+- Trend: Phase 05 plans very fast — pure utility modules with no external deps
 
 *Updated after each plan completion*
 
@@ -101,6 +102,10 @@ Recent decisions affecting current work:
 - [Phase 04]: Three-way conditional render in AppLayout (no room / forum room / text room) replaces single ternary for cleaner routing (04-04)
 - [Phase 05]: Store only serializable state in voice Zustand store — RTCPeerConnection objects go in module-level Map in webrtc.ts (Plan 02) (05-01)
 - [Phase 05]: peers stored as Map<string, VoicePeer> keyed by userId; each update creates new Map for immutable Zustand pattern (05-01)
+- [Phase 05-voice-chat]: handleSignal attached as custom property on RTCPeerConnection — keeps negotiation state in closure scope, accessible via single Map lookup
+- [Phase 05-voice-chat]: Perfect negotiation polite role: localUserId < remoteUserId (alphabetical) — deterministic tie-breaking without coordination
+- [Phase 05-voice-chat]: ICE candidates buffered in pendingCandidates until setRemoteDescription completes — prevents addIceCandidate race
+- [Phase 05-voice-chat]: track.enabled=false for muting (reversible), track.stop() only in releaseLocalStream (full disconnect)
 
 ### Pending Todos
 
@@ -112,9 +117,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T10:05:57Z
-Stopped at: Completed 05-01-PLAN.md — voice data foundation (RoomType, voice-store, room-store detection)
+Last session: 2026-02-22T10:09:47Z
+Stopped at: Completed 05-02-PLAN.md — WebRTC peer manager, Matrix signaling channel, speaking detector
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 09:30:00Z*
+*Last updated: 2026-02-22T10:09:47Z*
