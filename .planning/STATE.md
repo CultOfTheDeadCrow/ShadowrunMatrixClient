@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 6: Cyberpunk Aesthetic — ready to begin
+**Current focus:** Phase 6: Cyberpunk Aesthetic — in progress (Plan 2 of 4 complete)
 
 ## Current Position
 
-Phase: 5 of 6 (Voice Chat) — Complete
-Plan: 5 of 5 in current phase — 05-05 complete
-Status: Phase 5 complete — all 9 voice tests verified; Phase 6 (Cyberpunk Aesthetic) next
-Last activity: 2026-02-22 — Completed plan 05-05 voice verification (9/9 tests passed)
+Phase: 6 of 6 (Cyberpunk Aesthetic) — In Progress
+Plan: 2 of 4 in current phase — 06-02 complete
+Status: Phase 6 Plan 2 complete — theatrical boot sequence in LoginScreen; SyncScreen runner-tone boot lines; AUTH-04 satisfied
+Last activity: 2026-02-22 — Completed plan 06-02 (boot sequence theatrics and AUTH-04)
 
-Progress: [█████████░] 98%
+Progress: [█████████░] 99%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14
-- Average duration: 147 sec
-- Total execution time: 0.53 hours
+- Total plans completed: 15
+- Average duration: 141 sec
+- Total execution time: 0.59 hours
 
 **By Phase:**
 
@@ -32,6 +32,7 @@ Progress: [█████████░] 98%
 | 03    | 2     | 278 sec  | 139 sec  |
 | 04    | 5     | 872 sec  | 174 sec  |
 | 05    | 5     | 334 sec  | 67 sec   |
+| 06    | 2     | 240 sec  | 120 sec  |
 
 **Recent Executions:**
 
@@ -43,12 +44,15 @@ Progress: [█████████░] 98%
 | Phase 05 P03 | 72 sec   | 2     | 3     |
 | Phase 05 P04 | 124 sec  | 2     | 5     |
 | Phase 05 P05 | human    | 2     | 2     |
+| Phase 06 P01 | 120 sec  | 2     | 3     |
+| Phase 06 P02 | 89 sec   | 2     | 2     |
 
 **Recent Trend:**
-- Phase 05 fully verified — all 9 end-to-end voice tests passed; 2 bugs found and fixed during human verification
-- Trend: Phase 05 complete; Phase 06 (Cyberpunk Aesthetic) is next
+- Phase 06 Plan 02 complete — theatrical boot sequence (ASCII banner + 5 TypingText boot lines, skip handler) in LoginScreen; runner-tone sync lines; AUTH-04 satisfied
+- Trend: Phase 06 in progress (2/4 plans complete); Plans 03-04 remaining
 
 *Updated after each plan completion*
+| Phase 06 P03 | 113 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -114,6 +118,17 @@ Recent decisions affecting current work:
 - [Phase 05-verify]: Shared AudioContext created in joinVoice (user gesture) — remote ontrack detectors reuse running context instead of creating suspended ones
 - [Phase 05-verify]: Silent gain node (gain=0) to destination required to keep Chrome audio graph active for AnalyserNode
 - [Phase 05-verify]: Synapse rc_message rate limit (default) blocked ICE candidate signaling — raised to 100/s burst 500 for local dev
+- [Phase 06-02]: ASCII banner shown instantly (not typed) — 400+ chars at 25ms/char would take 10s+
+- [Phase 06-02]: bootLineIndex state + onComplete chaining drives sequential TypingText boot lines — simpler than recursive callbacks
+- [Phase 06-02]: { once: true } skip listeners auto-remove on first fire; useEffect cleanup handles early step exit
+- [Phase 06-02]: TypeAnimation removed from LoginScreen — TypingText covers all use cases
+- [Phase 06-01]: CRT scanlines via CSS ::before pseudo-element (position: fixed, pointer-events: none, z-index 9998) — no DOM insertion needed
+- [Phase 06-01]: Z-index hierarchy: glitch-flash (9999) > scanlines (9998) > vignette/flicker (9997) — glitch effects always visible above atmosphere
+- [Phase 06-01]: Sound stubs as plain exported functions in src/lib/audio/sounds.ts — consistent with project functional style
+- [Phase 06-01]: useCRTToggle default ON: stored !== 'false' — unset key means CRT active
+- [Phase 06]: useGlitchHover sets data-text from textContent before adding .glitch-active - compatible with existing glitch.css attr(data-text) pseudo-elements
+- [Phase 06]: VT323 applied only to section group headers, not body text or inputs - preserves readability
+- [Phase 06]: voice-panel-header color changed from #555 gray to #00ff41 with 0.4 opacity - maintains dimmed appearance without breaking palette (UI-01)
 
 ### Pending Todos
 
@@ -126,8 +141,8 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 05-05-PLAN.md — Phase 5 Voice Chat verified end-to-end (9/9 tests passed); ready for Phase 6
+Stopped at: Completed 06-02-PLAN.md — boot sequence theatrics in LoginScreen and SyncScreen; AUTH-04 satisfied
 Resume file: None
 
 ---
-*Last updated: 2026-02-22*
+*Last updated: 2026-02-22 (06-01 complete)*

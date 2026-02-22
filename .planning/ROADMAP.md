@@ -117,7 +117,7 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — CRT atmosphere CSS + sound stubs (crt.css, useCRTToggle, sounds.ts)
+- [x] 06-01-PLAN.md — CRT atmosphere CSS + sound stubs (crt.css, useCRTToggle, sounds.ts)
 - [ ] 06-02-PLAN.md — Theatrical boot sequence overhaul (LoginScreen, SyncScreen)
 - [ ] 06-03-PLAN.md — Glitch hooks + typography/color audit (useGlitchHover, useAmbientGlitch, terminal.css)
 - [ ] 06-04-PLAN.md — App wiring (CRT toggle in StatusBar, glitch on interactive elements, TypingText system messages)
@@ -135,8 +135,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Chat Polish & Presence | 2/2 | Complete   | 2026-02-22 |
 | 4. Forum Threading | 5/5 | Complete   | 2026-02-22 |
 | 5. Voice Chat | 5/5 | Complete   | 2026-02-22 |
-| 6. Cyberpunk Aesthetic | 0/5 | Not started | - |
+| 6. Cyberpunk Aesthetic | 3/5 | In Progress|  |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-22 (Phase 6 planned — 5 plans created)*
+*Last updated: 2026-02-22 (Phase 6 Plan 01 complete — CRT atmosphere CSS, useCRTToggle hook, sound stubs)*
