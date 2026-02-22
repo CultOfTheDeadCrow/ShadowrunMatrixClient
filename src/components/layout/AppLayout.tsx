@@ -3,10 +3,14 @@ import { StatusBar } from './StatusBar'
 import { ConnectionOverlay } from '@/components/shared/ConnectionOverlay'
 import { ChatView } from '@/components/chat/ChatView'
 import { ForumView } from '@/components/forum/ForumView'
+import { VoiceBar } from '@/components/voice/VoiceBar'
+import { VoicePeerPanel } from '@/components/voice/VoicePeerPanel'
 import { useRoomStore } from '@/stores/room-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectionStore } from '@/stores/connection-store'
 import { useForumStore } from '@/stores/forum-store'
+import { useVoiceStore } from '@/stores/voice-store'
+import { useVoiceSession } from '@/hooks/useVoiceSession'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { logoutFromMatrix } from '@/lib/matrix/auth'
 
@@ -16,8 +20,16 @@ export function AppLayout() {
   const resetConnection = useConnectionStore((state) => state.reset)
   const resetRooms = useRoomStore((state) => state.reset)
   const resetForum = useForumStore((state) => state.reset)
+  const resetVoice = useVoiceStore((state) => state.reset)
+  const isInSession = useVoiceStore((state) => state.isInSession)
+
+  const { disconnectVoice, toggleMute } = useVoiceSession()
 
   const handleLogout = async () => {
+    // Disconnect voice session if active
+    if (isInSession) {
+      await disconnectVoice()
+    }
     const client = getMatrixClient()
     if (client) {
       await logoutFromMatrix(client)
@@ -26,6 +38,7 @@ export function AppLayout() {
     resetConnection()
     resetRooms()
     resetForum()
+    resetVoice()
   }
 
   // Find the active room name
@@ -59,6 +72,12 @@ export function AppLayout() {
           <ChatView roomId={activeRoomId} />
         )}
       </main>
+
+      {/* Voice peer panel (right sidebar, fixed position, visible when in voice session) */}
+      {isInSession && <VoicePeerPanel />}
+
+      {/* Persistent voice bar (hidden via CSS when not in session) */}
+      <VoiceBar onDisconnect={disconnectVoice} onToggleMute={toggleMute} />
 
       {/* Status bar at bottom */}
       <StatusBar />

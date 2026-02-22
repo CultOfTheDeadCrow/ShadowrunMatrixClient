@@ -33,6 +33,16 @@ export function RoomList() {
         activeRoomId={activeRoomId}
         onRoomClick={setActiveRoom}
       />
+
+      {/* Voice channels group */}
+      {roomsByType.voice && roomsByType.voice.length > 0 && (
+        <RoomGroup
+          title="VOICE"
+          rooms={roomsByType.voice}
+          activeRoomId={activeRoomId}
+          onRoomClick={setActiveRoom}
+        />
+      )}
     </div>
   )
 }
