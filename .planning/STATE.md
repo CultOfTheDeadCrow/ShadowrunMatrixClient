@@ -91,6 +91,9 @@ Recent decisions affecting current work:
 - [Phase 03]: MemberPanel uses Zustand ownPresence for self (no server ACK delay), SDK presence for others
 - [Phase 04]: key-increment pattern on ThreadList to force refresh after sendNewThread — simpler than imperative callback threading (04-02) [SUPERSEDED by 04-05]
 - [Phase 04]: useImperativeHandle ref exposes refresh() on ThreadList — preserves real-time listener continuity during new-thread posting (04-05)
+- [Phase 04]: Load forum threads from room timeline (not SDK Thread API) — threads visible with zero replies; SDK getThreads() only returns roots with >=1 reply (04-05 fix)
+- [Phase 04]: RoomEvent.Timeline on client replaces ThreadEvent.New/NewReply — fires for all messages including new thread roots with zero replies (04-05 fix)
+- [Phase 04]: net.shadownet.thread_title content field stores thread title in event for recovery when building ThreadSummary from raw timeline events (04-05 fix)
 - [Phase 04]: ThreadList renders forum-header internally so loading state also shows header shell (04-02)
 - [Phase 04]: forum.css import in App.tsx deferred to Plan 04 per plan spec (04-02)
 - [Phase 04]: Direct useForumStore.getState().clearActiveThread() in click handler — avoids no-op when same room re-selected via setActiveRoom (04-04)
@@ -106,9 +109,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T08:51:53Z
-Stopped at: Completed 04-05-PLAN.md — Phase 04 fully complete, all FORUM requirements verified, new-thread visibility bug fixed
+Last session: 2026-02-22T09:30:00Z
+Stopped at: 04-05 fundamental threading fix — switched to room timeline API, threads with zero replies now visible
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 08:51:53Z*
+*Last updated: 2026-02-22 09:30:00Z*
