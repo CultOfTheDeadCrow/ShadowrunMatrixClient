@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 3: Chat Polish & Presence
+**Current focus:** Phase 4: Voice Chat (next phase)
 
 ## Current Position
 
-Phase: 3 of 6 (Chat Polish & Presence)
-Plan: 2 of 2 in current phase (checkpoint: awaiting human verify)
-Status: Phase 3 In Progress — Plan 03-02 tasks complete, checkpoint Task 3 pending
-Last activity: 2026-02-22 — Completed plan 03-02 tasks 1-2 (Presence UI Components)
+Phase: 3 of 6 (Chat Polish & Presence) — COMPLETE
+Plan: 2 of 2 in current phase — all plans complete
+Status: Phase 3 Complete — all presence features verified and bug fixes committed
+Last activity: 2026-02-22 — Completed plan 03-02 with 5 post-checkpoint bug fixes
 
-Progress: [█████░░░░░] 43%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -38,11 +38,11 @@ Progress: [█████░░░░░] 43%
 | Phase 02 P02 | 178 sec  | 3     | 10    |
 | Phase 02 P03 | 900 sec  | 3     | 12    |
 | Phase 03 P01 | 114 sec  | 2     | 5     |
-| Phase 03 P02 | 164 sec  | 2     | 10    |
+| Phase 03 P02 | 2280 sec | 3     | 11    |
 
 **Recent Trend:**
-- Last 3 plans: 393 sec avg
-- Trend: Plan 03-02 was fast (all component creation, no external deps)
+- Last 3 plans: 1119 sec avg
+- Trend: Plan 03-02 extended due to human verification + 5 bug fix round
 
 *Updated after each plan completion*
 
@@ -82,6 +82,9 @@ Recent decisions affecting current work:
 - [Phase 03]: Optimistic presence update — set store immediately, then async SDK sync (03-01)
 - [Phase 03]: System messages stored as local state in ChatView (not message store) — avoids modifying Matrix event pipeline
 - [Phase 03]: PresenceGlow wraps sender names in MessageItem for live presence awareness in conversation thread
+- [Phase 03]: subtle PresenceGlow variant for chat timeline — CSS --subtle suffix, 0.25 opacity, preserves awareness without bloom
+- [Phase 03]: Client-level UserEvent.Presence listener in ChatView avoids removeAllListeners clobbering other components
+- [Phase 03]: MemberPanel uses Zustand ownPresence for self (no server ACK delay), SDK presence for others
 
 ### Pending Todos
 
@@ -93,9 +96,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T07:04:43Z
-Stopped at: Checkpoint (03-02 Task 3) — human verify presence UI, member panel, and online counts
+Last session: 2026-02-22T08:00:00Z
+Stopped at: Completed 03-02-PLAN.md — Phase 3 fully done, ready for Phase 4
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 07:04:43Z*
+*Last updated: 2026-02-22 08:00:00Z*
