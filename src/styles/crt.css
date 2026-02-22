@@ -1,6 +1,8 @@
 /* CRT monitor atmosphere effects — scanlines, flicker, vignette, phosphor glow */
 
-/* Scanline overlay: dark bands simulating phosphor dot pitch on CRT displays */
+/* Scanline overlay + flicker: the ::before element handles both effects.
+   Normally renders scanlines; during flicker keyframes it briefly adds a dark
+   semi-transparent overlay to simulate phosphor instability brightness dips. */
 body.crt-enabled::before {
   content: '';
   position: fixed;
@@ -10,15 +12,19 @@ body.crt-enabled::before {
   height: 100%;
   pointer-events: none;
   z-index: 9998;
-  /* 2px lit + 2px dark per line = 4px repeating scanline pattern */
-  background: linear-gradient(
-    rgba(18, 16, 16, 0) 50%,
-    rgba(0, 0, 0, 0.15) 50%
+  /* Default: scanlines only */
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 1px,
+    rgba(0, 0, 0, 0.4) 1px,
+    rgba(0, 0, 0, 0.4) 2px
   );
-  background-size: 100% 4px;
+  background-size: 100% 2px;
+  animation: crt-flicker 8s step-end infinite;
 }
 
-/* Vignette + occasional flicker: simulates edge darkening and unstable phosphor */
+/* Vignette: always-on edge darkening — opacity 1, no animation, always visible */
 body.crt-enabled::after {
   content: '';
   position: fixed;
@@ -28,47 +34,64 @@ body.crt-enabled::after {
   height: 100%;
   pointer-events: none;
   z-index: 9997;
-  /* Edge vignette: darkens corners like a curved CRT tube */
   background: radial-gradient(
     ellipse at center,
-    transparent 60%,
-    rgba(0, 0, 0, 0.4) 100%
+    transparent 50%,
+    rgba(0, 0, 0, 0.55) 100%
   );
-  animation: crt-flicker 12s step-end infinite;
 }
 
-/* Sparse phosphor flicker: two brief pulses per 12s cycle (8-15s effective interval)
-   Simulates the brief brightness instability of an aging CRT tube */
+/* Flicker: during dip frames the background switches to an almost-black overlay
+   (with step-end timing = instant snap, no interpolation — looks like a monitor blink).
+   Between dips: normal scanline pattern. */
 @keyframes crt-flicker {
+  /* Normal scanlines — 99% of the time */
   0%,
   100% {
-    opacity: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 1px,
+      rgba(0, 0, 0, 0.4) 1px,
+      rgba(0, 0, 0, 0.4) 2px
+    );
+    background-size: 100% 2px;
   }
 
-  /* First pulse at ~5.4s (45% of 12s) */
-  45% {
-    opacity: 0;
+  /* First dip at 40%: hard flash to heavily darkened screen */
+  41% {
+    background: rgba(0, 0, 0, 0.55);
+    background-size: 100% 100%;
   }
 
-  45.5% {
-    opacity: 0.08;
+  /* Recovery — back to scanlines */
+  42% {
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 1px,
+      rgba(0, 0, 0, 0.4) 1px,
+      rgba(0, 0, 0, 0.4) 2px
+    );
+    background-size: 100% 2px;
   }
 
-  46% {
-    opacity: 0;
+  /* Second dip at 80% */
+  80.5% {
+    background: rgba(0, 0, 0, 0.45);
+    background-size: 100% 100%;
   }
 
-  /* Second pulse at ~9.4s (78% of 12s) */
-  78% {
-    opacity: 0;
-  }
-
-  78.3% {
-    opacity: 0.06;
-  }
-
-  78.6% {
-    opacity: 0;
+  /* Recovery */
+  81% {
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 1px,
+      rgba(0, 0, 0, 0.4) 1px,
+      rgba(0, 0, 0, 0.4) 2px
+    );
+    background-size: 100% 2px;
   }
 }
 
