@@ -47,8 +47,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Presence
 
-- [ ] **PRES-01**: User can see online/offline/unavailable status of room members in member list
-- [ ] **PRES-02**: User can set their own presence status via Matrix presence API
+- [x] **PRES-01**: User can see online/offline/unavailable status of room members in member list
+- [x] **PRES-02**: User can set their own presence status via Matrix presence API
 
 ### Aesthetic
 
@@ -125,8 +125,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VOICE-04 | Phase 5 | Pending |
 | VOICE-05 | Phase 5 | Pending |
 | VOICE-06 | Phase 5 | Pending |
-| PRES-01 | Phase 3 | Pending |
-| PRES-02 | Phase 3 | Pending |
+| PRES-01 | Phase 3 | Complete |
+| PRES-02 | Phase 3 | Complete |
 | UI-01 | Phase 6 | Pending |
 | UI-02 | Phase 6 | Pending |
 | UI-03 | Phase 6 | Pending |

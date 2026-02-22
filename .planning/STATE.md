@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-21)
 ## Current Position
 
 Phase: 3 of 6 (Chat Polish & Presence)
-Plan: 0 of TBD in current phase
-Status: Phase 2 Complete — Ready for Phase 3 planning
-Last activity: 2026-02-21 — Completed plan 02-03 (Phase 2 final)
+Plan: 1 of 2 in current phase
+Status: Phase 3 In Progress — Plan 03-01 complete
+Last activity: 2026-02-22 — Completed plan 03-01 (Presence Foundation)
 
-Progress: [████░░░░░░] 33%
+Progress: [████░░░░░░] 37%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
-- Average duration: 222 sec
-- Total execution time: 0.37 hours
+- Total plans completed: 7
+- Average duration: 199 sec
+- Total execution time: 0.39 hours
 
 **By Phase:**
 
@@ -29,19 +29,20 @@ Progress: [████░░░░░░] 33%
 |-------|-------|----------|----------|
 | 01    | 3     | 877 sec  | 292 sec  |
 | 02    | 3     | 1230 sec | 410 sec  |
+| 03    | 1     | 114 sec  | 114 sec  |
 
 **Recent Executions:**
 
 | Plan         | Duration | Tasks | Files |
 |--------------|----------|-------|-------|
-| Phase 01 P03 | 693 sec  | 3     | 11    |
 | Phase 02 P01 | 152 sec  | 2     | 6     |
 | Phase 02 P02 | 178 sec  | 3     | 10    |
 | Phase 02 P03 | 900 sec  | 3     | 12    |
+| Phase 03 P01 | 114 sec  | 2     | 5     |
 
 **Recent Trend:**
-- Last 3 plans: 410 sec avg
-- Trend: Stable (plan 03 included human verification cycle with bug fixes)
+- Last 3 plans: 397 sec avg
+- Trend: Plan 03-01 was fastest to date (pure foundation files, no UI)
 
 *Updated after each plan completion*
 
@@ -76,6 +77,9 @@ Recent decisions affecting current work:
 - [Phase 02]: Global RoomEvent.Timeline listener for cross-room unread tracking (02-03)
 - [Phase 02]: Unread dot indicator (not count) per user decision (02-03)
 - [Phase 02]: Grid layout for chat area to prevent status bar / composer overlap (02-03)
+- [Phase 03]: Map 'busy' to SetPresence.Unavailable for Matrix SDK — track locally as distinct red-glow state (03-01)
+- [Phase 03]: Glow effects applied to member names via text-shadow, not indicator dots (03-01)
+- [Phase 03]: Optimistic presence update — set store immediately, then async SDK sync (03-01)
 
 ### Pending Todos
 
@@ -87,9 +91,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-21T21:00:00Z
-Stopped at: Completed 02-03-PLAN.md (Scroll Pagination & Unread Indicators) — Phase 2 complete
+Last session: 2026-02-22T06:59:06Z
+Stopped at: Completed 03-01-PLAN.md (Presence Foundation) — Plan 03-01 complete
 Resume file: None
 
 ---
-*Last updated: 2026-02-21*
+*Last updated: 2026-02-22*
