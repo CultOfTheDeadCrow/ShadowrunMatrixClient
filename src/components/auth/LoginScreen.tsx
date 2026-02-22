@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { TypeAnimation } from 'react-type-animation'
 import { loginWithPassword } from '@/lib/matrix/auth'
 import { useAuthStore } from '@/stores/auth-store'
 import { env } from '@/lib/utils/env'
@@ -10,8 +9,17 @@ import '@/styles/terminal.css'
 
 type Step = 'banner' | 'username' | 'password' | 'connecting' | 'error' | 'retry'
 
+const BOOT_LINES = [
+  '> SHADOWNET OS v7.3.1',
+  '> INITIALIZING SECURE CHANNEL...',
+  '> ENCRYPTION STACK: ACTIVE',
+  '> RUNNER IDENT MODULE LOADED',
+  '> AWAITING RUNNER IDENT...',
+]
+
 export function LoginScreen() {
   const [step, setStep] = useState<Step>('banner')
+  const [bootLineIndex, setBootLineIndex] = useState(0)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [homeserverUrl, setHomeserverUrl] = useState(env.homeserverUrl)
@@ -22,6 +30,18 @@ export function LoginScreen() {
   const [retryAttempts, setRetryAttempts] = useState(0)
 
   const setAuth = useAuthStore((state) => state.setAuth)
+
+  // Skip handler — registered only during banner step, auto-removes on first fire
+  useEffect(() => {
+    if (step !== 'banner') return
+    const skip = () => setStep('username')
+    document.addEventListener('keydown', skip, { once: true })
+    document.addEventListener('click', skip, { once: true })
+    return () => {
+      document.removeEventListener('keydown', skip)
+      document.removeEventListener('click', skip)
+    }
+  }, [step])
 
   // Auto-retry logic for unreachable homeserver
   useEffect(() => {
@@ -81,6 +101,7 @@ export function LoginScreen() {
           setUsername('')
           setPassword('')
           setError('')
+          setBootLineIndex(0)
         }, 2000)
       }
     }
@@ -111,35 +132,44 @@ export function LoginScreen() {
   return (
     <GlitchEffect active={glitchActive}>
       <div className="terminal-screen">
-        {/* Banner step */}
+        {/* Banner step — ASCII art shown instantly, boot lines typed sequentially */}
         {step === 'banner' && (
           <div>
-            <TypeAnimation
-              sequence={[
-                `
+            <pre className="terminal-text" style={{ fontSize: '0.7rem', lineHeight: '1.2' }}>
+{`
 ███████╗██╗  ██╗ █████╗ ██████╗  ██████╗ ██╗    ██╗███╗   ██╗███████╗████████╗
 ██╔════╝██║  ██║██╔══██╗██╔══██╗██╔═══██╗██║    ██║████╗  ██║██╔════╝╚══██╔══╝
 ███████╗███████║███████║██║  ██║██║   ██║██║ █╗ ██║██╔██╗ ██║█████╗     ██║
 ╚════██║██╔══██║██╔══██║██║  ██║██║   ██║██║███╗██║██║╚██╗██║██╔══╝     ██║
 ███████║██║  ██║██║  ██║██████╔╝╚██████╔╝╚███╔███╔╝██║ ╚████║███████╗   ██║
 ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝  ╚═════╝  ╚══╝╚══╝ ╚═╝  ╚═══╝╚══════╝   ╚═╝
+`}
+            </pre>
 
-[ MATRIX TERMINAL v2.1.4 ]
-[ SECURE UPLINK ESTABLISHED ]
+            {/* Completed boot lines shown as static text */}
+            {BOOT_LINES.slice(0, bootLineIndex).map((line, i) => (
+              <div key={i} className="terminal-text">{line}</div>
+            ))}
 
-`,
-                () => setStep('username'),
-              ]}
-              wrapper="pre"
-              cursor={false}
-              speed={80}
-              className="terminal-text"
-              style={{ fontSize: '0.7rem', lineHeight: '1.2' }}
-            />
+            {/* Current boot line being typed */}
+            {bootLineIndex < BOOT_LINES.length && (
+              <TypingText
+                text={BOOT_LINES[bootLineIndex]}
+                speed={25}
+                showCursor={true}
+                onComplete={() => {
+                  if (bootLineIndex < BOOT_LINES.length - 1) {
+                    setBootLineIndex((i) => i + 1)
+                  } else {
+                    setStep('username')
+                  }
+                }}
+              />
+            )}
           </div>
         )}
 
-        {/* Show banner as static after it completes */}
+        {/* Show banner as static after boot completes */}
         {step !== 'banner' && (
           <pre className="terminal-text" style={{ fontSize: '0.7rem', lineHeight: '1.2' }}>
 {`
@@ -149,9 +179,6 @@ export function LoginScreen() {
 ╚════██║██╔══██║██╔══██║██║  ██║██║   ██║██║███╗██║██║╚██╗██║██╔══╝     ██║
 ███████║██║  ██║██║  ██║██████╔╝╚██████╔╝╚███╔███╔╝██║ ╚████║███████╗   ██║
 ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝  ╚═════╝  ╚══╝╚══╝ ╚═╝  ╚═══╝╚══════╝   ╚═╝
-
-[ MATRIX TERMINAL v2.1.4 ]
-[ SECURE UPLINK ESTABLISHED ]
 `}
           </pre>
         )}
