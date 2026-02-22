@@ -33,7 +33,7 @@ export function useAmbientGlitch(enabled = true) {
 
     const scheduleNext = () => {
       if (cancelled) return
-      const delay = 30000 + Math.random() * 30000  // 30-60 seconds
+      const delay = 15000 + Math.random() * 15000  // 15-30 seconds
       timerRef.current = setTimeout(() => {
         if (!cancelled) {
           triggerGlitch()
