@@ -78,7 +78,7 @@ Each task was committed atomically:
 1. **Task 1: CRT scanline overlay CSS and toggle hook** - `680eae3` (feat)
 2. **Task 2: Sound effect stubs module** - `824b8b0` (feat)
 
-**Plan metadata:** (docs commit follows)
+**Plan metadata:** `1f5b5f9` (docs: complete CRT atmosphere foundation plan)
 
 ## Files Created/Modified
 
