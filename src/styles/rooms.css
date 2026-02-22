@@ -15,6 +15,7 @@
   font-size: 0.7rem;
   border-bottom: 1px solid #1a1a1a;
   margin-bottom: 0.5rem;
+  text-shadow: 0 0 5px rgba(0, 255, 65, 0.7), 0 0 10px rgba(0, 255, 65, 0.4);
 }
 
 /* Room Groups */
