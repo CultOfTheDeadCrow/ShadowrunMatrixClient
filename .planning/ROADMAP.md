@@ -98,7 +98,7 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — Voice data layer (RoomType extension, voice Zustand store, room-store 'voice' detection)
+- [x] 05-01-PLAN.md — Voice data layer (RoomType extension, voice Zustand store, room-store 'voice' detection)
 - [ ] 05-02-PLAN.md — WebRTC libs (peer connection manager, Matrix signaling, speaking detector)
 - [ ] 05-03-PLAN.md — Voice UI components (VoiceBar, VoicePeerPanel, voice.css)
 - [ ] 05-04-PLAN.md — Integration wiring (useVoiceSession hook, AppLayout, RoomList sidebar, CSS import)
@@ -130,9 +130,9 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Text Chat Core | 3/3 | Complete | 2026-02-21 |
 | 3. Chat Polish & Presence | 2/2 | Complete   | 2026-02-22 |
 | 4. Forum Threading | 5/5 | Complete   | 2026-02-22 |
-| 5. Voice Chat | 0/5 | Not started | - |
+| 5. Voice Chat | 1/5 | In Progress | - |
 | 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-22 (Phase 5 planned)*
+*Last updated: 2026-02-22 (Phase 5 Plan 01 complete — voice data foundation)*

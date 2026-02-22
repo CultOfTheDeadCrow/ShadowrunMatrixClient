@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 5: Voice Chat
+**Current focus:** Phase 5: Voice Chat — Plan 01 complete, Plan 02 (WebRTC) next
 
 ## Current Position
 
-Phase: 4 of 6 (Forum Threading) — Complete
-Plan: 5 of 5 in current phase — 04-05 complete
-Status: Phase 04 Fully Complete — all FORUM requirements verified, new-thread visibility bug fixed
-Last activity: 2026-02-22 — Completed plan 04-05 human verification + bug fix
+Phase: 5 of 6 (Voice Chat) — In Progress
+Plan: 1 of 4 in current phase — 05-01 complete
+Status: 05-01 complete — voice data foundation (RoomType, voice-store, room detection)
+Last activity: 2026-02-22 — Completed plan 05-01 voice chat foundation
 
-Progress: [████████░░] 82%
+Progress: [████████░░] 85%
 
 ## Performance Metrics
 
@@ -43,6 +43,7 @@ Progress: [████████░░] 82%
 | Phase 04 P03 | 71 sec   | 2     | 4     |
 | Phase 04 P04 | 58 sec   | 2     | 3     |
 | Phase 04 P05 | 600 sec  | 2     | 2     |
+| Phase 05 P01 | 57 sec   | 3     | 3     |
 
 **Recent Trend:**
 - Last 3 plans: 831 sec avg
@@ -98,6 +99,8 @@ Recent decisions affecting current work:
 - [Phase 04]: forum.css import in App.tsx deferred to Plan 04 per plan spec (04-02)
 - [Phase 04]: Direct useForumStore.getState().clearActiveThread() in click handler — avoids no-op when same room re-selected via setActiveRoom (04-04)
 - [Phase 04]: Three-way conditional render in AppLayout (no room / forum room / text room) replaces single ternary for cleaner routing (04-04)
+- [Phase 05]: Store only serializable state in voice Zustand store — RTCPeerConnection objects go in module-level Map in webrtc.ts (Plan 02) (05-01)
+- [Phase 05]: peers stored as Map<string, VoicePeer> keyed by userId; each update creates new Map for immutable Zustand pattern (05-01)
 
 ### Pending Todos
 
@@ -109,8 +112,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T09:30:00Z
-Stopped at: 04-05 fundamental threading fix — switched to room timeline API, threads with zero replies now visible
+Last session: 2026-02-22T10:05:57Z
+Stopped at: Completed 05-01-PLAN.md — voice data foundation (RoomType, voice-store, room-store detection)
 Resume file: None
 
 ---
