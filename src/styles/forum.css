@@ -1,0 +1,337 @@
+/* Forum View — terminal-style thread list and thread view styles */
+/* Phosphor green on near-black, monospace, consistent with chat.css / presence.css */
+
+/* ============================================================
+   FORUM LAYOUT
+   ============================================================ */
+
+.forum-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background: #0a0a0a;
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+}
+
+.forum-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+  background: #0a0a0a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  position: relative;
+  z-index: 20;
+}
+
+.forum-header-title {
+  font-size: 0.85rem;
+  color: #00ff41;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ============================================================
+   THREAD LIST
+   ============================================================ */
+
+.thread-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 255, 65, 0.3) #0a0a0a;
+}
+
+.thread-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.thread-list::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+
+.thread-list::-webkit-scrollbar-thumb {
+  background: rgba(0, 255, 65, 0.3);
+  border-radius: 4px;
+}
+
+.thread-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 255, 65, 0.5);
+}
+
+.thread-list-empty {
+  padding: 2rem 1rem;
+  font-size: 0.85rem;
+  color: #00ff41;
+  opacity: 0.4;
+  text-align: center;
+}
+
+/* ============================================================
+   THREAD LIST ITEM
+   ============================================================ */
+
+.thread-list-item {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  transition: background 0.1s;
+}
+
+.thread-list-item:hover {
+  background: rgba(0, 255, 65, 0.05);
+}
+
+.thread-list-item--unread .thread-title {
+  font-weight: bold;
+  text-shadow: 0 0 8px rgba(0, 255, 65, 0.5);
+}
+
+.thread-title {
+  font-size: 0.9rem;
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.thread-meta {
+  font-size: 0.72rem;
+  color: #00ff41;
+  opacity: 0.45;
+  margin-top: 0.2rem;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+}
+
+.thread-unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #00ff41;
+  box-shadow: 0 0 6px #00ff41;
+  flex-shrink: 0;
+  margin-top: 0.35rem;
+}
+
+/* ============================================================
+   THREAD VIEW
+   ============================================================ */
+
+.thread-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+}
+
+.thread-view-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+  background: #0a0a0a;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  position: relative;
+  z-index: 20;
+}
+
+.thread-back-btn {
+  background: transparent;
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, text-shadow 0.2s;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.thread-back-btn:hover {
+  border-color: #00ff41;
+  text-shadow: 0 0 5px rgba(0, 255, 65, 0.5);
+}
+
+.thread-original-post {
+  padding: 1rem;
+  border-left: 2px solid #00ff41;
+  margin: 0.75rem 1rem;
+  background: rgba(0, 255, 65, 0.03);
+}
+
+.thread-op-meta {
+  font-size: 0.72rem;
+  color: #00ff41;
+  opacity: 0.55;
+  margin-bottom: 0.5rem;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+}
+
+.thread-op-body {
+  font-size: 0.9rem;
+  color: #00ff41;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.thread-replies {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 1rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 255, 65, 0.3) #0a0a0a;
+}
+
+.thread-replies::-webkit-scrollbar {
+  width: 8px;
+}
+
+.thread-replies::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+
+.thread-replies::-webkit-scrollbar-thumb {
+  background: rgba(0, 255, 65, 0.3);
+  border-radius: 4px;
+}
+
+.thread-reply {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid rgba(0, 255, 65, 0.1);
+}
+
+.thread-reply:last-child {
+  border-bottom: none;
+}
+
+.thread-reply-meta {
+  font-size: 0.72rem;
+  color: #00ff41;
+  opacity: 0.45;
+  margin-bottom: 0.25rem;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+}
+
+.thread-reply-body {
+  font-size: 0.85rem;
+  color: #00ff41;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.thread-composer {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid rgba(0, 255, 65, 0.2);
+  background: #0a0a0a;
+}
+
+/* ============================================================
+   NEW THREAD FORM
+   ============================================================ */
+
+.new-thread-form {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(10, 10, 10, 0.97);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem;
+  z-index: 30;
+  border: 1px solid rgba(0, 255, 65, 0.25);
+}
+
+.new-thread-title-input {
+  background: #0d0d0d;
+  border: 1px solid rgba(0, 255, 65, 0.25);
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+  font-size: 0.85rem;
+  padding: 0.5rem 0.75rem;
+  outline: none;
+  caret-color: #00ff41;
+  transition: border-color 0.2s;
+}
+
+.new-thread-title-input:focus {
+  border-color: rgba(0, 255, 65, 0.6);
+}
+
+.new-thread-title-input::placeholder {
+  color: rgba(0, 255, 65, 0.3);
+}
+
+.new-thread-body-input {
+  background: #0d0d0d;
+  border: 1px solid rgba(0, 255, 65, 0.25);
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+  font-size: 0.85rem;
+  padding: 0.5rem 0.75rem;
+  outline: none;
+  caret-color: #00ff41;
+  resize: vertical;
+  min-height: 6rem;
+  flex: 1;
+  transition: border-color 0.2s;
+}
+
+.new-thread-body-input:focus {
+  border-color: rgba(0, 255, 65, 0.6);
+}
+
+.new-thread-body-input::placeholder {
+  color: rgba(0, 255, 65, 0.3);
+}
+
+.new-thread-submit {
+  background: transparent;
+  border: 1px solid rgba(0, 255, 65, 0.5);
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+  font-size: 0.8rem;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  transition: border-color 0.2s, text-shadow 0.2s;
+  align-self: flex-start;
+}
+
+.new-thread-submit:hover {
+  border-color: #00ff41;
+  text-shadow: 0 0 6px rgba(0, 255, 65, 0.5);
+}
+
+.new-thread-btn {
+  background: transparent;
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', 'Courier New', monospace;
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+  transition: border-color 0.2s, text-shadow 0.2s;
+}
+
+.new-thread-btn:hover {
+  border-color: #00ff41;
+  text-shadow: 0 0 5px rgba(0, 255, 65, 0.5);
+}
