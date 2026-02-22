@@ -13,6 +13,7 @@ import '@/styles/rooms.css'
 import '@/styles/layout.css'
 import '@/styles/chat.css'
 import '@/styles/presence.css'
+import '@/styles/forum.css'
 
 function App() {
   const { isAuthenticated, userId } = useAuthStore()
