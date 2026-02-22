@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useForumStore } from '@/stores/forum-store'
 import { sendNewThread } from '@/lib/matrix/threading'
 import { ThreadList } from './ThreadList'
+import type { ThreadListHandle } from './ThreadList'
 import { ThreadView } from './ThreadView'
 
 interface ForumViewProps {
@@ -16,8 +17,9 @@ export function ForumView({ roomId }: ForumViewProps) {
   const [showNewThread, setShowNewThread] = useState(false)
   const [threadTitle, setThreadTitle] = useState('')
   const [threadBody, setThreadBody] = useState('')
-  // Increment to trigger thread list refresh after posting
-  const [refreshKey, setRefreshKey] = useState(0)
+
+  // Ref to call ThreadList.refresh() after posting without remounting the component
+  const threadListRef = useRef<ThreadListHandle>(null)
 
   const handlePostThread = async () => {
     const body = threadTitle.trim()
@@ -31,7 +33,9 @@ export function ForumView({ roomId }: ForumViewProps) {
       setThreadTitle('')
       setThreadBody('')
       setShowNewThread(false)
-      setRefreshKey((k) => k + 1)
+      // Refresh the thread list in-place so the real-time listener stays alive
+      // and the new thread appears immediately without waiting for ThreadEvent.New
+      await threadListRef.current?.refresh()
     } catch (err) {
       console.error('[ForumView] Failed to send new thread:', err)
     }
@@ -56,7 +60,7 @@ export function ForumView({ roomId }: ForumViewProps) {
   return (
     <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column' }}>
       <ThreadList
-        key={refreshKey}
+        ref={threadListRef}
         roomId={roomId}
         onSelectThread={setActiveThread}
         onNewThread={() => setShowNewThread(true)}
