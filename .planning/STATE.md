@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 5: Voice Chat — Plan 04 complete, Phase 5 DONE — ready for Phase 6
+**Current focus:** Phase 6: Cyberpunk Aesthetic — ready to begin
 
 ## Current Position
 
 Phase: 5 of 6 (Voice Chat) — Complete
-Plan: 4 of 4 in current phase — 05-04 complete
-Status: 05-04 complete — useVoiceSession hook, AppLayout integration, voice layout grid, RoomList voice group
-Last activity: 2026-02-22 — Completed plan 05-04 voice integration
+Plan: 5 of 5 in current phase — 05-05 complete
+Status: Phase 5 complete — all 9 voice tests verified; Phase 6 (Cyberpunk Aesthetic) next
+Last activity: 2026-02-22 — Completed plan 05-05 voice verification (9/9 tests passed)
 
-Progress: [█████████░] 96%
+Progress: [█████████░] 98%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
+- Total plans completed: 14
 - Average duration: 147 sec
 - Total execution time: 0.53 hours
 
@@ -31,23 +31,22 @@ Progress: [█████████░] 96%
 | 02    | 3     | 1230 sec | 410 sec  |
 | 03    | 2     | 278 sec  | 139 sec  |
 | 04    | 5     | 872 sec  | 174 sec  |
-| 05    | 4     | 334 sec  | 84 sec   |
+| 05    | 5     | 334 sec  | 67 sec   |
 
 **Recent Executions:**
 
 | Plan         | Duration | Tasks | Files |
 |--------------|----------|-------|-------|
-| Phase 04 P03 | 71 sec   | 2     | 4     |
-| Phase 04 P04 | 58 sec   | 2     | 3     |
 | Phase 04 P05 | 600 sec  | 2     | 2     |
 | Phase 05 P01 | 57 sec   | 3     | 3     |
 | Phase 05 P02 | 81 sec   | 2     | 3     |
 | Phase 05 P03 | 72 sec   | 2     | 3     |
 | Phase 05 P04 | 124 sec  | 2     | 5     |
+| Phase 05 P05 | human    | 2     | 2     |
 
 **Recent Trend:**
-- Last 3 plans: 92 sec avg
-- Trend: Phase 05 complete — integration plan slightly longer but still very fast; pure hook + layout wiring
+- Phase 05 fully verified — all 9 end-to-end voice tests passed; 2 bugs found and fixed during human verification
+- Trend: Phase 05 complete; Phase 06 (Cyberpunk Aesthetic) is next
 
 *Updated after each plan completion*
 
@@ -112,6 +111,9 @@ Recent decisions affecting current work:
 - [Phase 05-04]: VoicePeerPanel rendered as conditional sibling in AppLayout grid; position:fixed in voice.css provides layout isolation without grid column changes
 - [Phase 05-04]: Auto-join triggered by useEffect in useVoiceSession watching activeRoomId — hook lives in AppLayout so persists across room navigation
 - [Phase 05-04]: Logout flow awaits disconnectVoice before Matrix logout to ensure disconnect signal is broadcast to peers
+- [Phase 05-verify]: Shared AudioContext created in joinVoice (user gesture) — remote ontrack detectors reuse running context instead of creating suspended ones
+- [Phase 05-verify]: Silent gain node (gain=0) to destination required to keep Chrome audio graph active for AnalyserNode
+- [Phase 05-verify]: Synapse rc_message rate limit (default) blocked ICE candidate signaling — raised to 100/s burst 500 for local dev
 
 ### Pending Todos
 
@@ -123,9 +125,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T09:58:04Z
-Stopped at: Completed 05-04-PLAN.md — useVoiceSession hook, AppLayout integration, voice layout grid, RoomList voice group
+Last session: 2026-02-22
+Stopped at: Completed 05-05-PLAN.md — Phase 5 Voice Chat verified end-to-end (9/9 tests passed); ready for Phase 6
 Resume file: None
 
 ---
-*Last updated: 2026-02-22T09:58:04Z*
+*Last updated: 2026-02-22*

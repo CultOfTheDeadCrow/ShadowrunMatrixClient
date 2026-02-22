@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Text Chat Core** - Real-time messaging, timeline rendering, message composer
 - [x] **Phase 3: Chat Polish & Presence** - Member list, presence indicators, status control (completed 2026-02-22)
 - [x] **Phase 4: Forum Threading** - Thread list view, thread creation, threaded replies (completed 2026-02-22)
-- [ ] **Phase 5: Voice Chat** - WebRTC mesh, voice UI, peer connections, audio controls
+- [x] **Phase 5: Voice Chat** - WebRTC mesh, voice UI, peer connections, audio controls (completed 2026-02-22)
 - [ ] **Phase 6: Cyberpunk Aesthetic** - CRT effects, theatrical login, terminal styling
 
 ## Phase Details
@@ -99,10 +99,10 @@ Plans:
 
 Plans:
 - [x] 05-01-PLAN.md — Voice data layer (RoomType extension, voice Zustand store, room-store 'voice' detection)
-- [ ] 05-02-PLAN.md — WebRTC libs (peer connection manager, Matrix signaling, speaking detector)
-- [ ] 05-03-PLAN.md — Voice UI components (VoiceBar, VoicePeerPanel, voice.css)
-- [ ] 05-04-PLAN.md — Integration wiring (useVoiceSession hook, AppLayout, RoomList sidebar, CSS import)
-- [ ] 05-05-PLAN.md — Build verification and human end-to-end voice testing
+- [x] 05-02-PLAN.md — WebRTC libs (peer connection manager, Matrix signaling, speaking detector)
+- [x] 05-03-PLAN.md — Voice UI components (VoiceBar, VoicePeerPanel, voice.css)
+- [x] 05-04-PLAN.md — Integration wiring (useVoiceSession hook, AppLayout, RoomList sidebar, CSS import)
+- [x] 05-05-PLAN.md — Build verification and human end-to-end voice testing
 
 ### Phase 6: Cyberpunk Aesthetic
 **Goal**: Application delivers immersive cyberpunk terminal experience
@@ -130,9 +130,9 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Text Chat Core | 3/3 | Complete | 2026-02-21 |
 | 3. Chat Polish & Presence | 2/2 | Complete   | 2026-02-22 |
 | 4. Forum Threading | 5/5 | Complete   | 2026-02-22 |
-| 5. Voice Chat | 4/5 | In Progress|  |
+| 5. Voice Chat | 5/5 | Complete   | 2026-02-22 |
 | 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-22 (Phase 5 Plan 01 complete — voice data foundation)*
+*Last updated: 2026-02-22 (Phase 5 complete — all 5 plans done, voice chat verified end-to-end)*
