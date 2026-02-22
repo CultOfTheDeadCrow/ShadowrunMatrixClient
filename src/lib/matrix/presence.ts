@@ -100,12 +100,29 @@ export function getRoomMembersWithPresence(roomId: string): MemberWithPresence[]
 }
 
 /**
- * Counts online-equivalent members (online + busy) in a room.
+ * Counts actively-online members in a room (presence === 'online' only).
+ * Excludes the current user from the count (self-presence shown separately in status bar).
+ * Only counts members whose presence was explicitly reported by the server.
  * Used for the room sidebar count display.
  */
 export function getOnlineMemberCount(roomId: string): number {
-  const members = getRoomMembersWithPresence(roomId)
-  return members.filter(
-    (m) => m.presence === 'online' || m.presence === 'busy'
-  ).length
+  const client = getMatrixClient()
+  if (!client) return 0
+
+  const room = client.getRoom(roomId)
+  if (!room) return 0
+
+  const selfId = client.getUserId()
+  const joinedMembers = room.getJoinedMembers()
+
+  return joinedMembers.filter((member) => {
+    // Exclude self — own presence is shown in the status bar
+    if (member.userId === selfId) return false
+
+    const user = client.getUser(member.userId)
+    // Only count members whose presence was explicitly reported by the server
+    if (!user || !user.presence) return false
+
+    return mapSdkPresence(user.presence) === 'online'
+  }).length
 }

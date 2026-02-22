@@ -3,6 +3,7 @@
 /* ============================================================
    GLOW EFFECT CLASSES
    Applied to member names (not dots or labels).
+   Full intensity — used in member panel.
    ============================================================ */
 
 .glow-online {
@@ -37,6 +38,31 @@
   opacity: 0.3;
   text-shadow: none;
   transition: text-shadow 0.5s ease, color 0.5s ease, opacity 0.5s ease;
+}
+
+/* ============================================================
+   SUBTLE GLOW — used in chat timeline sender names.
+   Color tint only, no heavy text-shadow bloom.
+   ============================================================ */
+
+.glow-online--subtle {
+  text-shadow: 0 0 4px rgba(0, 255, 65, 0.25);
+  transition: text-shadow 0.5s ease;
+}
+
+.glow-busy--subtle {
+  text-shadow: 0 0 4px rgba(255, 68, 68, 0.25);
+  transition: text-shadow 0.5s ease;
+}
+
+.glow-unavailable--subtle {
+  text-shadow: 0 0 4px rgba(255, 170, 0, 0.25);
+  transition: text-shadow 0.5s ease;
+}
+
+.glow-offline--subtle {
+  text-shadow: none;
+  transition: text-shadow 0.5s ease;
 }
 
 /* ============================================================

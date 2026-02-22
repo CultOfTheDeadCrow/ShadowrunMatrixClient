@@ -23,15 +23,25 @@ type GroupedMembers = Partial<Record<PresenceState, MemberWithPresence[]>>
  */
 export function MemberPanel({ roomId }: MemberPanelProps) {
   const isMemberPanelVisible = usePresenceStore((s) => s.isMemberPanelVisible)
+  // Read own presence from store so it reflects immediately without waiting for server ACK
+  const ownPresence = usePresenceStore((s) => s.ownPresence)
   const [members, setMembers] = useState<MemberWithPresence[]>([])
   // Counter used to force re-render when presence events fire
   const [presenceTick, setPresenceTick] = useState(0)
 
   // Load members whenever roomId changes or presence ticks
   useEffect(() => {
+    const client = getMatrixClient()
+    const selfId = client?.getUserId() ?? null
     const loaded = getRoomMembersWithPresence(roomId)
-    setMembers(loaded)
-  }, [roomId, presenceTick])
+
+    // Override own presence with store value so glow updates immediately
+    // when the user changes their status (no need to wait for server round-trip)
+    const withOwnPresence = loaded.map((m) =>
+      m.userId === selfId ? { ...m, presence: ownPresence } : m
+    )
+    setMembers(withOwnPresence)
+  }, [roomId, presenceTick, ownPresence])
 
   // Set up presence and membership event listeners
   useEffect(() => {

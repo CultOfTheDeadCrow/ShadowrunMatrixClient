@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
-import { RoomEvent, UserEvent, type MatrixEvent, type Room } from 'matrix-js-sdk'
+import { RoomEvent, UserEvent, type MatrixEvent, type Room, type User } from 'matrix-js-sdk'
 import { useRoomTimeline } from '@/hooks/useRoomTimeline'
 import { useScrollPagination } from '@/hooks/useScrollPagination'
 import { useAutoScroll } from '@/hooks/useAutoScroll'
@@ -82,7 +82,7 @@ export function ChatView({ roomId }: ChatViewProps) {
     return () => client.off(RoomEvent.Timeline, handleGlobalTimeline)
   }, [])
 
-  // Presence system messages — listen for member presence changes in the active room
+  // Presence system messages — listen for client-level presence changes for active room members
   useEffect(() => {
     const client = getMatrixClient()
     if (!client) return
@@ -93,7 +93,7 @@ export function ChatView({ roomId }: ChatViewProps) {
     // Track previous presence states to detect transitions
     const prevPresence: Map<string, string> = new Map()
 
-    // Initialize with current presence states
+    // Initialize with current presence states for room members
     const joinedMembers = matrixRoom.getJoinedMembers()
     joinedMembers.forEach((member) => {
       const user = client.getUser(member.userId)
@@ -104,23 +104,24 @@ export function ChatView({ roomId }: ChatViewProps) {
 
     const selfId = client.getUserId()
 
-    const handlePresenceChange = (userId: string) => {
+    // Listen on the client object — it re-emits User presence events for all users,
+    // which avoids: (1) per-user listener management, (2) missing new members,
+    // and (3) the removeAllListeners bug that would clobber other components' handlers.
+    const handlePresenceChange = (event: MatrixEvent | undefined, user: User) => {
+      const userId = user.userId
+
       // Don't show system messages for self
       if (userId === selfId) return
 
-      const user = client.getUser(userId)
-      if (!user) return
+      // Only show messages for members of the active room
+      const memberInRoom = matrixRoom.getMember(userId)
+      if (!memberInRoom || memberInRoom.membership !== 'join') return
 
       const newPresence = user.presence || 'offline'
       const prev = prevPresence.get(userId) || 'offline'
 
       if (newPresence === prev) return
-
       prevPresence.set(userId, newPresence)
-
-      // Check if this user is in the active room
-      const memberInRoom = matrixRoom.getMember(userId)
-      if (!memberInRoom || memberInRoom.membership !== 'join') return
 
       const displayName = memberInRoom.name || userId
 
@@ -139,31 +140,10 @@ export function ChatView({ roomId }: ChatViewProps) {
       }
     }
 
-    // Attach listeners to each member's User object
-    const listeningUsers: Set<string> = new Set()
-
-    const attachListeners = () => {
-      const members = matrixRoom.getJoinedMembers()
-      members.forEach((member) => {
-        if (listeningUsers.has(member.userId)) return
-        const user = client.getUser(member.userId)
-        if (user) {
-          user.on(UserEvent.Presence, () => handlePresenceChange(member.userId))
-          listeningUsers.add(member.userId)
-        }
-      })
-    }
-
-    attachListeners()
+    client.on(UserEvent.Presence, handlePresenceChange)
 
     return () => {
-      listeningUsers.forEach((userId) => {
-        const user = client.getUser(userId)
-        if (user) {
-          // Remove all listeners (we added one per user)
-          user.removeAllListeners(UserEvent.Presence)
-        }
-      })
+      client.off(UserEvent.Presence, handlePresenceChange)
     }
   }, [roomId])
 

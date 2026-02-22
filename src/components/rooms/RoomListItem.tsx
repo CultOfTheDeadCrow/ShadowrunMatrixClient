@@ -67,7 +67,9 @@ export function RoomListItem({ room, isActive, onClick }: RoomListItemProps) {
       {hasUnread && <span className="room-unread-dot" />}
       <span className="room-glyph">{glyph}</span>
       <span>{room.name}</span>
-      <span className="room-online-count">{onlineCount} online</span>
+      {onlineCount > 0 && (
+        <span className="room-online-count">{onlineCount} online</span>
+      )}
     </div>
   )
 }

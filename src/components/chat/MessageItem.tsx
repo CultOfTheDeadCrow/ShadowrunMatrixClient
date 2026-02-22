@@ -48,7 +48,7 @@ export function MessageItem({ message, showSender, onRetry }: MessageItemProps) 
     >
       {showSender && (
         <div className="message-header">
-          <PresenceGlow presence={senderPresence} className="message-sender">
+          <PresenceGlow presence={senderPresence} className="message-sender" subtle>
             <span style={{ color: senderColor }}>{message.senderName}</span>
           </PresenceGlow>
           <span className="message-timestamp">{timeString}</span>
