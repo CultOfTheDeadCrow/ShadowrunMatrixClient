@@ -52,12 +52,12 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Aesthetic
 
-- [ ] **UI-01**: App uses phosphor green (#00ff41) on near-black (#0a0a0a) color palette consistently
-- [ ] **UI-02**: All typography uses monospace fonts (JetBrains Mono primary, Share Tech Mono fallback, VT323 for display)
-- [ ] **UI-03**: CRT scanline overlay via CSS pseudo-elements and text glow via text-shadow applied globally
-- [ ] **UI-04**: Interactive elements display glitch effect on hover
+- [x] **UI-01**: App uses phosphor green (#00ff41) on near-black (#0a0a0a) color palette consistently
+- [x] **UI-02**: All typography uses monospace fonts (JetBrains Mono primary, Share Tech Mono fallback, VT323 for display)
+- [x] **UI-03**: CRT scanline overlay via CSS pseudo-elements and text glow via text-shadow applied globally
+- [x] **UI-04**: Interactive elements display glitch effect on hover
 - [ ] **UI-05**: System messages render character-by-character with typing animation
-- [ ] **UI-06**: Sound effect hooks stubbed in code for future keyclick/notification implementation
+- [x] **UI-06**: Sound effect hooks stubbed in code for future keyclick/notification implementation
 
 ## v2 Requirements
 
@@ -127,12 +127,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VOICE-06 | Phase 5 | Complete |
 | PRES-01 | Phase 3 | Complete |
 | PRES-02 | Phase 3 | Complete |
-| UI-01 | Phase 6 | Pending |
-| UI-02 | Phase 6 | Pending |
-| UI-03 | Phase 6 | Pending |
-| UI-04 | Phase 6 | Pending |
+| UI-01 | Phase 6 | Complete |
+| UI-02 | Phase 6 | Complete |
+| UI-03 | Phase 6 | Complete |
+| UI-04 | Phase 6 | Complete |
 | UI-05 | Phase 6 | Pending |
-| UI-06 | Phase 6 | Pending |
+| UI-06 | Phase 6 | Complete |
 
 **Coverage:**
 - v1 requirements: 31 total
@@ -141,4 +141,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-21*
-*Last updated: 2026-02-21 after roadmap creation*
+*Last updated: 2026-02-22 (UI-03 and UI-06 complete via Phase 6 Plan 01)*
