@@ -1,9 +1,13 @@
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectionStore } from '@/stores/connection-store'
+import { usePresenceStore } from '@/stores/presence-store'
+import { PresenceGlow } from '@/components/presence/PresenceGlow'
+import { PresenceSelector } from '@/components/presence/PresenceSelector'
 
 export function StatusBar() {
   const { homeserverUrl, userId } = useAuthStore()
   const { syncState } = useConnectionStore()
+  const ownPresence = usePresenceStore((s) => s.ownPresence)
 
   const isReconnecting = syncState === 'RECONNECTING' || syncState === 'ERROR'
 
@@ -17,7 +21,10 @@ export function StatusBar() {
         )}
       </div>
       <div className="status-bar-right">
-        <span className="terminal-dim">{userId}</span>
+        <PresenceSelector />
+        <PresenceGlow presence={ownPresence}>
+          <span className="terminal-dim">{userId}</span>
+        </PresenceGlow>
       </div>
     </div>
   )

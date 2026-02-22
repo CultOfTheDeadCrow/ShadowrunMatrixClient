@@ -2,6 +2,8 @@ import { format } from 'date-fns'
 import Markdown from 'react-markdown'
 import type { DisplayMessage } from '@/types/matrix'
 import { getUserColor } from '@/lib/utils/colors'
+import { getUserPresence } from '@/lib/matrix/presence'
+import { PresenceGlow } from '@/components/presence/PresenceGlow'
 
 interface MessageItemProps {
   message: DisplayMessage
@@ -11,6 +13,7 @@ interface MessageItemProps {
 
 export function MessageItem({ message, showSender, onRetry }: MessageItemProps) {
   const senderColor = getUserColor(message.sender)
+  const senderPresence = getUserPresence(message.sender)
   const timeString = format(new Date(message.timestamp), 'HH:mm')
 
   // Custom markdown components for terminal aesthetic
@@ -45,9 +48,9 @@ export function MessageItem({ message, showSender, onRetry }: MessageItemProps) 
     >
       {showSender && (
         <div className="message-header">
-          <span className="message-sender" style={{ color: senderColor }}>
-            {message.senderName}
-          </span>
+          <PresenceGlow presence={senderPresence} className="message-sender">
+            <span style={{ color: senderColor }}>{message.senderName}</span>
+          </PresenceGlow>
           <span className="message-timestamp">{timeString}</span>
         </div>
       )}

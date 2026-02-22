@@ -193,3 +193,22 @@
   opacity: 0.3;
   margin-left: auto;
 }
+
+/* ============================================================
+   STATUS BAR PRESENCE — right side layout
+   ============================================================ */
+
+.status-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ============================================================
+   SYSTEM EVENTS CONTAINER
+   Rendered below message list, above typing indicator.
+   ============================================================ */
+
+.system-events {
+  padding: 0 1rem;
+}

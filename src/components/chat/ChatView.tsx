@@ -1,15 +1,24 @@
-import { useRef, useEffect } from 'react'
-import { RoomEvent, type MatrixEvent, type Room } from 'matrix-js-sdk'
+import { useRef, useEffect, useState } from 'react'
+import { RoomEvent, UserEvent, type MatrixEvent, type Room } from 'matrix-js-sdk'
 import { useRoomTimeline } from '@/hooks/useRoomTimeline'
 import { useScrollPagination } from '@/hooks/useScrollPagination'
 import { useAutoScroll } from '@/hooks/useAutoScroll'
 import { useMessageStore } from '@/stores/message-store'
 import { useRoomStore } from '@/stores/room-store'
+import { usePresenceStore } from '@/stores/presence-store'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { MessageList } from './MessageList'
 import { MessageComposer } from './MessageComposer'
 import { TypingIndicator } from './TypingIndicator'
 import { NewMessagesIndicator } from './NewMessagesIndicator'
+import { MemberPanel } from './MemberPanel'
+import { SystemMessage } from '@/components/presence/SystemMessage'
+
+interface SystemEvent {
+  id: string
+  message: string
+  timestamp: number
+}
 
 interface ChatViewProps {
   roomId: string
@@ -17,6 +26,7 @@ interface ChatViewProps {
 
 export function ChatView({ roomId }: ChatViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [systemEvents, setSystemEvents] = useState<SystemEvent[]>([])
 
   // Subscribe to real-time timeline events
   useRoomTimeline(roomId)
@@ -41,9 +51,12 @@ export function ChatView({ roomId }: ChatViewProps) {
   // Get room info
   const rooms = useRoomStore((s) => s.rooms)
   const activeRoomId = useRoomStore((s) => s.activeRoomId)
-  const markUnread = useRoomStore((s) => s.markUnread)
   const room = rooms.find((r) => r.roomId === roomId)
   const roomName = room?.name || 'Unknown Room'
+
+  // Member panel toggle
+  const isMemberPanelVisible = usePresenceStore((s) => s.isMemberPanelVisible)
+  const toggleMemberPanel = usePresenceStore((s) => s.toggleMemberPanel)
 
   // Global unread listener for non-active rooms
   useEffect(() => {
@@ -69,6 +82,91 @@ export function ChatView({ roomId }: ChatViewProps) {
     return () => client.off(RoomEvent.Timeline, handleGlobalTimeline)
   }, [])
 
+  // Presence system messages — listen for member presence changes in the active room
+  useEffect(() => {
+    const client = getMatrixClient()
+    if (!client) return
+
+    const matrixRoom = client.getRoom(roomId)
+    if (!matrixRoom) return
+
+    // Track previous presence states to detect transitions
+    const prevPresence: Map<string, string> = new Map()
+
+    // Initialize with current presence states
+    const joinedMembers = matrixRoom.getJoinedMembers()
+    joinedMembers.forEach((member) => {
+      const user = client.getUser(member.userId)
+      if (user?.presence) {
+        prevPresence.set(member.userId, user.presence)
+      }
+    })
+
+    const selfId = client.getUserId()
+
+    const handlePresenceChange = (userId: string) => {
+      // Don't show system messages for self
+      if (userId === selfId) return
+
+      const user = client.getUser(userId)
+      if (!user) return
+
+      const newPresence = user.presence || 'offline'
+      const prev = prevPresence.get(userId) || 'offline'
+
+      if (newPresence === prev) return
+
+      prevPresence.set(userId, newPresence)
+
+      // Check if this user is in the active room
+      const memberInRoom = matrixRoom.getMember(userId)
+      if (!memberInRoom || memberInRoom.membership !== 'join') return
+
+      const displayName = memberInRoom.name || userId
+
+      let msg: string | null = null
+      if (newPresence === 'offline' && prev !== 'offline') {
+        msg = `${displayName} disconnected`
+      } else if (newPresence !== 'offline' && prev === 'offline') {
+        msg = `${displayName} connected`
+      }
+
+      if (msg) {
+        setSystemEvents((prev) => [
+          ...prev.slice(-9), // Keep last 10 events to avoid unbounded growth
+          { id: `${userId}-${Date.now()}`, message: msg!, timestamp: Date.now() },
+        ])
+      }
+    }
+
+    // Attach listeners to each member's User object
+    const listeningUsers: Set<string> = new Set()
+
+    const attachListeners = () => {
+      const members = matrixRoom.getJoinedMembers()
+      members.forEach((member) => {
+        if (listeningUsers.has(member.userId)) return
+        const user = client.getUser(member.userId)
+        if (user) {
+          user.on(UserEvent.Presence, () => handlePresenceChange(member.userId))
+          listeningUsers.add(member.userId)
+        }
+      })
+    }
+
+    attachListeners()
+
+    return () => {
+      listeningUsers.forEach((userId) => {
+        const user = client.getUser(userId)
+        if (user) {
+          // Remove all listeners (we added one per user)
+          user.removeAllListeners(UserEvent.Presence)
+        }
+      })
+    }
+  }, [roomId])
+
   const handleSend = (text: string) => {
     sendMessage(roomId, text)
   }
@@ -83,10 +181,17 @@ export function ChatView({ roomId }: ChatViewProps) {
   }
 
   return (
-    <div className="chat-view">
+    <div className="chat-view" style={{ position: 'relative' }}>
       {/* Room header */}
       <div className="chat-header">
         <span className="terminal-dim">//</span> {roomName}
+        <button
+          className={`member-toggle-btn ${isMemberPanelVisible ? 'member-toggle-btn--active' : ''}`}
+          onClick={toggleMemberPanel}
+          title="Toggle member list"
+        >
+          [MEMBERS]
+        </button>
       </div>
 
       {/* Message list */}
@@ -97,6 +202,15 @@ export function ChatView({ roomId }: ChatViewProps) {
         isLoadingHistory={isLoadingHistory}
         canPaginate={canPaginate}
       />
+
+      {/* System messages (connect/disconnect events) */}
+      {systemEvents.length > 0 && (
+        <div className="system-events">
+          {systemEvents.map((ev) => (
+            <SystemMessage key={ev.id} message={ev.message} />
+          ))}
+        </div>
+      )}
 
       {/* New messages indicator */}
       <NewMessagesIndicator
@@ -109,6 +223,9 @@ export function ChatView({ roomId }: ChatViewProps) {
 
       {/* Message composer */}
       <MessageComposer onSend={handleSend} roomId={roomId} />
+
+      {/* Member panel overlay */}
+      <MemberPanel roomId={roomId} />
     </div>
   )
 }
