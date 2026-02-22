@@ -15,10 +15,10 @@ export function SyncScreen({ onReady }: SyncScreenProps) {
   const [completedSteps, setCompletedSteps] = useState<Set<BootStep>>(new Set())
 
   const bootLines = [
-    { step: 1 as BootStep, text: '> Establishing uplink...' },
-    { step: 2 as BootStep, text: '> Negotiating session parameters...' },
-    { step: 3 as BootStep, text: '> Syncing room data...' },
-    { step: 4 as BootStep, text: '> Connection established.' },
+    { step: 1 as BootStep, text: '> AUTHENTICATING RUNNER CREDENTIALS...' },
+    { step: 2 as BootStep, text: '> ESTABLISHING ENCRYPTED UPLINK...' },
+    { step: 3 as BootStep, text: '> LOADING NET TOPOLOGY...' },
+    { step: 4 as BootStep, text: '> SYNC COMPLETE — WELCOME BACK, RUNNER' },
   ]
 
   // Advance to next step when current line completes typing
