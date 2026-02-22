@@ -76,10 +76,14 @@ Plans:
   2. User can click a thread to see original post and all replies
   3. User can create new thread by posting top-level message in forum room
   4. User can reply to threads using Matrix thread relations
-**Plans**: TBD
+**Plans**: 5 plans
 
 Plans:
-- [ ] TBD (to be created during planning)
+- [ ] 04-01-PLAN.md — SDK thread enablement, forum Zustand store, and threading data helpers
+- [ ] 04-02-PLAN.md — Thread list UI (ForumView, ThreadList, ThreadListItem, forum.css)
+- [ ] 04-03-PLAN.md — Thread view UI (ThreadView, ThreadPost, ThreadReply, reply composer)
+- [ ] 04-04-PLAN.md — App wiring (AppLayout routing, sidebar fix, ThreadView integration, CSS import)
+- [ ] 04-05-PLAN.md — Final build checks and human verification
 
 ### Phase 5: Voice Chat
 **Goal**: Users can join voice sessions with peer-to-peer audio
@@ -121,10 +125,10 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Foundation & Authentication | 3/3 | Complete | 2026-02-21 |
 | 2. Text Chat Core | 3/3 | Complete | 2026-02-21 |
 | 3. Chat Polish & Presence | 2/2 | Complete   | 2026-02-22 |
-| 4. Forum Threading | 0/TBD | Not started | - |
+| 4. Forum Threading | 0/5 | Not started | - |
 | 5. Voice Chat | 0/TBD | Not started | - |
 | 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-21 (Phase 2 complete)*
+*Last updated: 2026-02-22 (Phase 4 planned)*
