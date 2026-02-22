@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 6: Cyberpunk Aesthetic — in progress (Plan 4 of 5 complete)
+**Current focus:** Phase 6: Cyberpunk Aesthetic — COMPLETE (all 5 of 5 plans done)
 
 ## Current Position
 
-Phase: 6 of 6 (Cyberpunk Aesthetic) — In Progress
-Plan: 4 of 5 in current phase — 06-04 complete
-Status: Phase 6 Plan 4 complete — all cyberpunk effects wired (CRT global, ambient glitch, hover glitch on interactive elements, TypingText system messages, phosphor glow on headers); UI-01/UI-04/UI-05 satisfied
-Last activity: 2026-02-22 — Completed plan 06-04 (app wiring — connecting Phase 6 infrastructure to live app)
+Phase: 6 of 6 (Cyberpunk Aesthetic) — COMPLETE
+Plan: 5 of 5 in current phase — 06-05 complete
+Status: All phases complete — v1 shipped. Phase 6 verified by human inspection. All 7 UI requirements confirmed.
+Last activity: 2026-02-22 — Completed plan 06-05 (human verification + 4 post-checkpoint fixes)
 
-Progress: [█████████░] 99%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [█████████░] 99%
 *Updated after each plan completion*
 | Phase 06 P03 | 113 | 2 tasks | 6 files |
 | Phase 06 P04 | 238 | 2 tasks | 9 files |
+| Phase 06 P05 | human+fixes | 5 commits | 6 files |
 
 ## Accumulated Context
 
@@ -132,6 +133,10 @@ Recent decisions affecting current work:
 - [Phase 06]: voice-panel-header color changed from #555 gray to #00ff41 with 0.4 opacity - maintains dimmed appearance without breaking palette (UI-01)
 - [Phase 06]: [Phase 06-04]: crt.css imported in App.tsx (global CSS entry) not src/index.css which does not exist
 - [Phase 06]: [Phase 06-04]: SystemMessage.tsx modified to embed TypingText internally — ChatView.tsx call site unchanged, minimal-change approach
+- [Phase 06-05]: CRT flicker via step-end background-swap on ::before — hard monitor-blink; original opacity:0.06-0.08 approach was imperceptible
+- [Phase 06-05]: Vignette separated to ::after at opacity:1 always-on — was at base opacity:0, so vignette was never visible
+- [Phase 06-05]: Auto-dismiss in SystemMessage component (dual useEffect timers) with onDismiss prop — dismiss logic co-located with component
+- [Phase 06-05]: Forum thread glitch via useGlitchHover(350) on ThreadListItem root div — same pattern as RoomListItem
 
 ### Pending Todos
 
@@ -144,7 +149,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 06-04-PLAN.md — all Phase 6 cyberpunk effects wired (CRT global, ambient glitch, hover glitch, TypingText system messages, phosphor glow); Plan 05 (human verification) next
+Stopped at: Completed 06-05-PLAN.md — human verification + 4 post-checkpoint fixes (CRT visibility, ambient glitch interval, forum thread glitch, system message auto-dismiss); Phase 6 complete, v1 shipped
 Resume file: None
 
 ---
