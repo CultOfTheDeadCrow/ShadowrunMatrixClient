@@ -27,6 +27,11 @@ export function useVoiceSession() {
   // Map of userId -> speaking detector cleanup functions
   const speakingCleanups = useRef<Map<string, () => void>>(new Map())
 
+  // Single AudioContext created during the user gesture in joinVoice.
+  // Shared across all speaking detectors so remote-stream detectors reuse
+  // the already-running context rather than creating new suspended ones.
+  const audioCtxRef = useRef<AudioContext | null>(null)
+
   // Store the Matrix signaling listener reference for cleanup
   const signalingListenerRef = useRef<((...args: unknown[]) => void) | null>(null)
 
@@ -62,7 +67,7 @@ export function useVoiceSession() {
 
     const cleanup = createSpeakingDetector(stream, (speaking) => {
       useVoiceStore.getState().updatePeerSpeaking(userId, speaking)
-    })
+    }, audioCtxRef.current)
     speakingCleanups.current.set(userId, cleanup)
   }, [])
 
@@ -179,6 +184,12 @@ export function useVoiceSession() {
       voiceRoomIdRef.current = roomId
       useVoiceStore.getState().startSession(roomId)
 
+      // Create shared AudioContext inside the user gesture — it starts in 'running'
+      // state here, and all subsequent detectors (including remote streams) reuse it.
+      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+        audioCtxRef.current = new AudioContext()
+      }
+
       // Attach local speaking detection — use 'local' as userId key
       attachSpeakingDetection('local', stream)
 
@@ -258,6 +269,12 @@ export function useVoiceSession() {
     // Close all peer connections and release microphone
     closeAllPeers()
     releaseLocalStream()
+
+    // Close shared AudioContext
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {})
+      audioCtxRef.current = null
+    }
 
     voiceRoomIdRef.current = null
     useVoiceStore.getState().endSession()

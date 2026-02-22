@@ -4,6 +4,7 @@
  *
  * @param stream - Local mic or remote peer MediaStream
  * @param onSpeakingChange - Called with true (speaking) or false (silent)
+ * @param sharedCtx - Pre-created AudioContext from a user gesture (avoids autoplay suspension)
  * @param threshold - RMS level 0–1 above which audio is considered speech (default 0.02)
  * @param onDelay - Ms of speech before marking as speaking (default 200)
  * @param offDelay - Ms of silence before marking as not-speaking (default 500)
@@ -12,13 +13,18 @@
 export function createSpeakingDetector(
   stream: MediaStream,
   onSpeakingChange: (speaking: boolean) => void,
+  sharedCtx: AudioContext | null = null,
   threshold = 0.02,
   onDelay = 200,
   offDelay = 500,
 ): () => void {
+  // Use shared context if provided (already running from user gesture).
+  // Creating a new AudioContext outside a user gesture starts it suspended
+  // and ctx.resume() silently fails, so remote-stream detectors would never run.
+  const ownsCtx = sharedCtx === null
   let ctx: AudioContext
   try {
-    ctx = new AudioContext()
+    ctx = sharedCtx ?? new AudioContext()
   } catch (err) {
     console.error('[speaking] AudioContext creation failed:', err)
     return () => {}
@@ -32,7 +38,15 @@ export function createSpeakingDetector(
   const source = ctx.createMediaStreamSource(stream)
   const analyser = ctx.createAnalyser()
   analyser.fftSize = 512
+
+  // Route through a silent gain node to the destination.
+  // Without an output, Chrome may suspend the audio graph and stop processing,
+  // causing getByteTimeDomainData to return silence regardless of input.
+  const silentGain = ctx.createGain()
+  silentGain.gain.value = 0
   source.connect(analyser)
+  analyser.connect(silentGain)
+  silentGain.connect(ctx.destination)
 
   const buffer = new Uint8Array(analyser.frequencyBinCount)
   let isSpeaking = false
@@ -90,7 +104,10 @@ export function createSpeakingDetector(
     if (offTimer) clearTimeout(offTimer)
     try {
       source.disconnect()
-      ctx.close()
+      silentGain.disconnect()
+      // Only close the AudioContext if we created it — shared contexts are
+      // closed by the caller (useVoiceSession) on disconnect.
+      if (ownsCtx) ctx.close()
     } catch (err) {
       console.warn('[speaking] cleanup error:', err)
     }

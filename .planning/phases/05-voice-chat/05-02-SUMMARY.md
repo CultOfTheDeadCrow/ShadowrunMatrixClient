@@ -81,7 +81,7 @@ Each task was committed atomically:
 1. **Task 1: WebRTC peer connection manager** - `f02e3f1` (feat)
 2. **Task 2: Matrix signaling channel + speaking detector** - `381dd4c` (feat)
 
-**Plan metadata:** (docs commit pending)
+**Plan metadata:** `c62d2b0` (docs)
 
 ## Files Created/Modified
 
@@ -114,6 +114,16 @@ None - no external service configuration required.
 - Plan 03 can import `sendVoiceSignal`, `VoiceSignal`, `SIGNAL_EVENT_TYPE` from signaling.ts
 - Plan 03 can import `createSpeakingDetector` from speaking.ts
 - No blockers
+
+## Self-Check: PASSED
+
+- FOUND: src/lib/voice/webrtc.ts
+- FOUND: src/lib/voice/signaling.ts
+- FOUND: src/lib/voice/speaking.ts
+- FOUND: .planning/phases/05-voice-chat/05-02-SUMMARY.md
+- FOUND commit: f02e3f1 (Task 1)
+- FOUND commit: 381dd4c (Task 2)
+- FOUND commit: c62d2b0 (metadata)
 
 ---
 *Phase: 05-voice-chat*

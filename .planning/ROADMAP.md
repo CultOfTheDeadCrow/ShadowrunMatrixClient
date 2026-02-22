@@ -114,10 +114,14 @@ Plans:
   3. CRT scanline overlay and text glow effects visible globally
   4. Interactive elements display glitch effect on hover
   5. Sound effect hooks stubbed in code for future implementation
-**Plans**: TBD
+**Plans**: 5 plans
 
 Plans:
-- [ ] TBD (to be created during planning)
+- [ ] 06-01-PLAN.md — CRT atmosphere CSS + sound stubs (crt.css, useCRTToggle, sounds.ts)
+- [ ] 06-02-PLAN.md — Theatrical boot sequence overhaul (LoginScreen, SyncScreen)
+- [ ] 06-03-PLAN.md — Glitch hooks + typography/color audit (useGlitchHover, useAmbientGlitch, terminal.css)
+- [ ] 06-04-PLAN.md — App wiring (CRT toggle in StatusBar, glitch on interactive elements, TypingText system messages)
+- [ ] 06-05-PLAN.md — Build verification and human end-to-end aesthetic verification
 
 ## Progress
 
@@ -131,8 +135,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Chat Polish & Presence | 2/2 | Complete   | 2026-02-22 |
 | 4. Forum Threading | 5/5 | Complete   | 2026-02-22 |
 | 5. Voice Chat | 5/5 | Complete   | 2026-02-22 |
-| 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |
+| 6. Cyberpunk Aesthetic | 0/5 | Not started | - |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-22 (Phase 5 complete — all 5 plans done, voice chat verified end-to-end)*
+*Last updated: 2026-02-22 (Phase 6 planned — 5 plans created)*
