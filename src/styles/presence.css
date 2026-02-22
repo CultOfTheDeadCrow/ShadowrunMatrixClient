@@ -206,6 +206,11 @@
   color: #00ff41;
   opacity: 0.4;
   font-style: italic;
+  transition: opacity 0.5s ease-out;
+}
+
+.system-message--dismissing {
+  opacity: 0;
 }
 
 /* ============================================================

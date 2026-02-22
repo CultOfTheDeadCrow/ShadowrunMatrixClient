@@ -187,7 +187,13 @@ export function ChatView({ roomId }: ChatViewProps) {
       {systemEvents.length > 0 && (
         <div className="system-events">
           {systemEvents.map((ev) => (
-            <SystemMessage key={ev.id} message={ev.message} />
+            <SystemMessage
+              key={ev.id}
+              message={ev.message}
+              onDismiss={() =>
+                setSystemEvents((prev) => prev.filter((e) => e.id !== ev.id))
+              }
+            />
           ))}
         </div>
       )}
