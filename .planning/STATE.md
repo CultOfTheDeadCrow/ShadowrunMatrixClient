@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 5: Voice Chat — Plan 03 complete, Plan 04 (useVoiceSession hook) next
+**Current focus:** Phase 5: Voice Chat — Plan 04 complete, Phase 5 DONE — ready for Phase 6
 
 ## Current Position
 
-Phase: 5 of 6 (Voice Chat) — In Progress
-Plan: 3 of 4 in current phase — 05-03 complete
-Status: 05-03 complete — VoiceBar, VoicePeerPanel, voice.css
-Last activity: 2026-02-22 — Completed plan 05-03 voice UI components
+Phase: 5 of 6 (Voice Chat) — Complete
+Plan: 4 of 4 in current phase — 05-04 complete
+Status: 05-04 complete — useVoiceSession hook, AppLayout integration, voice layout grid, RoomList voice group
+Last activity: 2026-02-22 — Completed plan 05-04 voice integration
 
-Progress: [████████░░] 87%
+Progress: [█████████░] 96%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
-- Average duration: 174 sec
-- Total execution time: 0.43 hours
+- Total plans completed: 13
+- Average duration: 147 sec
+- Total execution time: 0.53 hours
 
 **By Phase:**
 
@@ -31,25 +31,23 @@ Progress: [████████░░] 87%
 | 02    | 3     | 1230 sec | 410 sec  |
 | 03    | 2     | 278 sec  | 139 sec  |
 | 04    | 5     | 872 sec  | 174 sec  |
+| 05    | 4     | 334 sec  | 84 sec   |
 
 **Recent Executions:**
 
 | Plan         | Duration | Tasks | Files |
 |--------------|----------|-------|-------|
-| Phase 03 P01 | 114 sec  | 2     | 5     |
-| Phase 03 P02 | 2280 sec | 3     | 11    |
-| Phase 04 P01 | 112 sec  | 3     | 3     |
-| Phase 04 P02 | 102 sec  | 2     | 4     |
 | Phase 04 P03 | 71 sec   | 2     | 4     |
 | Phase 04 P04 | 58 sec   | 2     | 3     |
 | Phase 04 P05 | 600 sec  | 2     | 2     |
 | Phase 05 P01 | 57 sec   | 3     | 3     |
 | Phase 05 P02 | 81 sec   | 2     | 3     |
 | Phase 05 P03 | 72 sec   | 2     | 3     |
+| Phase 05 P04 | 124 sec  | 2     | 5     |
 
 **Recent Trend:**
-- Last 3 plans: 70 sec avg
-- Trend: Phase 05 plans very fast — pure utility modules and UI components with no external deps
+- Last 3 plans: 92 sec avg
+- Trend: Phase 05 complete — integration plan slightly longer but still very fast; pure hook + layout wiring
 
 *Updated after each plan completion*
 
@@ -110,6 +108,10 @@ Recent decisions affecting current work:
 - [Phase 05-03]: VoiceBar accepts onDisconnect/onToggleMute as props — callbacks owned by AppLayout, not the component
 - [Phase 05-03]: voice-bar display:none default with --active class toggle avoids layout shift when not in session
 - [Phase 05-03]: PeerAvatar handles both img (avatarUrl) and initials (getUserColor) — no external avatar library needed
+- [Phase 05-04]: Signaling listener filters: to==='*' OR to===localUserId — broadcast join/disconnect/mute signals use to='*', directed WebRTC signals use userId
+- [Phase 05-04]: VoicePeerPanel rendered as conditional sibling in AppLayout grid; position:fixed in voice.css provides layout isolation without grid column changes
+- [Phase 05-04]: Auto-join triggered by useEffect in useVoiceSession watching activeRoomId — hook lives in AppLayout so persists across room navigation
+- [Phase 05-04]: Logout flow awaits disconnectVoice before Matrix logout to ensure disconnect signal is broadcast to peers
 
 ### Pending Todos
 
@@ -121,9 +123,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T09:53:19Z
-Stopped at: Completed 05-03-PLAN.md — VoiceBar, VoicePeerPanel, voice.css
+Last session: 2026-02-22T09:58:04Z
+Stopped at: Completed 05-04-PLAN.md — useVoiceSession hook, AppLayout integration, voice layout grid, RoomList voice group
 Resume file: None
 
 ---
-*Last updated: 2026-02-22T09:53:19Z*
+*Last updated: 2026-02-22T09:58:04Z*
