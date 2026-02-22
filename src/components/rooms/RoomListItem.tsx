@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { UserEvent } from 'matrix-js-sdk'
 import type { RoomInfo } from '@/stores/room-store'
 import { useRoomStore } from '@/stores/room-store'
+import { useForumStore } from '@/stores/forum-store'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { getOnlineMemberCount } from '@/lib/matrix/presence'
 
@@ -62,7 +63,10 @@ export function RoomListItem({ room, isActive, onClick }: RoomListItemProps) {
   return (
     <div
       className={`room-list-item ${isActive ? 'room-list-item--active' : ''} ${hasUnread ? 'has-unread' : ''}`}
-      onClick={onClick}
+      onClick={() => {
+        useForumStore.getState().clearActiveThread()
+        onClick()
+      }}
     >
       {hasUnread && <span className="room-unread-dot" />}
       <span className="room-glyph">{glyph}</span>
