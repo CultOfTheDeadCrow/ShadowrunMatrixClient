@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useImperativeHandle, forwardRef } from 'react'
-import { ThreadEvent } from 'matrix-js-sdk'
+import { RoomEvent } from 'matrix-js-sdk'
+import type { MatrixEvent, Room } from 'matrix-js-sdk'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { loadThreadsForRoom } from '@/lib/matrix/threading'
 import type { ThreadSummary } from '@/lib/matrix/threading'
@@ -53,29 +54,36 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
       }
     }, [roomId])
 
-    // Real-time thread updates
+    // Real-time thread updates via RoomEvent.Timeline — fires for every new
+    // message including brand-new thread roots with zero replies
     useEffect(() => {
       const client = getMatrixClient()
       if (!client) return
 
-      const room = client.getRoom(roomId)
-      if (!room) return
+      const handleTimeline = (
+        event: MatrixEvent,
+        room: Room | undefined,
+        _toStartOfTimeline: boolean | undefined,
+        _removed: boolean
+      ) => {
+        // Only react to events in this room
+        if (!room || room.roomId !== roomId) return
+        // Only react to m.room.message events
+        if (event.getType() !== 'm.room.message') return
 
-      const handleNewThread = async () => {
-        await refreshThreads()
+        // Check if this event is a reply — if so, mark the thread unread
+        const rel = event.getContent()['m.relates_to']
+        if (rel?.rel_type === 'm.thread' && rel?.event_id) {
+          markThreadUnread(roomId, rel.event_id as string)
+        }
+
+        refreshThreads()
       }
 
-      const handleNewReply = async (thread: { id: string }) => {
-        markThreadUnread(roomId, thread.id)
-        await refreshThreads()
-      }
-
-      room.on(ThreadEvent.New, handleNewThread)
-      room.on(ThreadEvent.NewReply, handleNewReply)
+      client.on(RoomEvent.Timeline, handleTimeline)
 
       return () => {
-        room.off(ThreadEvent.New, handleNewThread)
-        room.off(ThreadEvent.NewReply, handleNewReply)
+        client.off(RoomEvent.Timeline, handleTimeline)
       }
     }, [roomId, refreshThreads, markThreadUnread])
 

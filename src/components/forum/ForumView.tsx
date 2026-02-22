@@ -29,7 +29,7 @@ export function ForumView({ roomId }: ForumViewProps) {
     if (!body.trim()) return
 
     try {
-      await sendNewThread(roomId, body)
+      await sendNewThread(roomId, body, threadTitle.trim() || undefined)
       setThreadTitle('')
       setThreadBody('')
       setShowNewThread(false)

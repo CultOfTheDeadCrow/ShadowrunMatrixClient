@@ -1,7 +1,7 @@
 import { useEffect, useState, KeyboardEvent } from 'react'
-import { ThreadEvent } from 'matrix-js-sdk'
-import type { MatrixEvent } from 'matrix-js-sdk'
-import { getThread, ensureThreadEventsLoaded, sendThreadReply } from '@/lib/matrix/threading'
+import { RoomEvent } from 'matrix-js-sdk'
+import type { MatrixEvent, Room } from 'matrix-js-sdk'
+import { getThreadRootEvent, getThreadReplies, sendThreadReply } from '@/lib/matrix/threading'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { useForumStore } from '@/stores/forum-store'
 import { ThreadPost } from './ThreadPost'
@@ -18,27 +18,25 @@ function getRoomMemberDisplayName(roomId: string, userId: string): string {
 }
 
 export function ThreadView({ roomId, threadId, onBack }: ThreadViewProps) {
+  const [rootEvent, setRootEvent] = useState<MatrixEvent | null>(null)
   const [replies, setReplies] = useState<MatrixEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [replyText, setReplyText] = useState('')
   const [sending, setSending] = useState(false)
 
+  // Load root event and replies from room timeline on mount and when threadId changes
   useEffect(() => {
     let cancelled = false
 
-    async function load() {
+    function load() {
       setLoading(true)
 
-      await ensureThreadEventsLoaded(roomId, threadId)
-
-      const thread = getThread(roomId, threadId)
-      if (!thread) {
-        if (!cancelled) setLoading(false)
-        return
-      }
+      const root = getThreadRootEvent(roomId, threadId)
+      const replyEvents = getThreadReplies(roomId, threadId)
 
       if (!cancelled) {
-        setReplies([...thread.events])
+        setRootEvent(root)
+        setReplies(replyEvents)
         setLoading(false)
       }
 
@@ -48,43 +46,45 @@ export function ThreadView({ roomId, threadId, onBack }: ThreadViewProps) {
 
     load()
 
-    // Real-time reply updates
-    const client = getMatrixClient()
-    const room = client?.getRoom(roomId)
-
-    const handleNewReply = () => {
-      const thread = getThread(roomId, threadId)
-      if (thread) {
-        setReplies([...thread.events])
-      }
-    }
-
-    if (room) {
-      room.on(ThreadEvent.NewReply, handleNewReply)
-    }
-
     return () => {
       cancelled = true
-      if (room) {
-        room.off(ThreadEvent.NewReply, handleNewReply)
-      }
     }
   }, [roomId, threadId])
 
-  const thread = getThread(roomId, threadId)
-  const rootEvent = thread?.rootEvent
+  // Real-time reply updates — listen to RoomEvent.Timeline on the client
+  useEffect(() => {
+    const client = getMatrixClient()
+    if (!client) return
+
+    const handleTimeline = (
+      event: MatrixEvent,
+      room: Room | undefined,
+      _toStartOfTimeline: boolean | undefined,
+      _removed: boolean
+    ) => {
+      if (!room || room.roomId !== roomId) return
+      if (event.getType() !== 'm.room.message') return
+
+      const rel = event.getContent()['m.relates_to']
+      // Only refresh if this event is a reply to our thread
+      if (rel?.rel_type === 'm.thread' && rel?.event_id === threadId) {
+        setReplies(getThreadReplies(roomId, threadId))
+      }
+    }
+
+    client.on(RoomEvent.Timeline, handleTimeline)
+
+    return () => {
+      client.off(RoomEvent.Timeline, handleTimeline)
+    }
+  }, [roomId, threadId])
+
   const rootBody = rootEvent?.getContent()?.body ?? ''
   const rootAuthor = getRoomMemberDisplayName(roomId, rootEvent?.getSender() ?? '')
   const rootTs = rootEvent?.getTs() ?? 0
 
   // First line of root body for header title
   const firstLineOfRootBody = rootBody.split('\n')[0] || threadId
-
-  // Filter out the root event from the reply list
-  const rootEventId = rootEvent?.getId()
-  const replyEvents = replies.filter(
-    (event) => event.getId() !== rootEventId && (event.getContent()?.body ?? '') !== ''
-  )
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -124,10 +124,10 @@ export function ThreadView({ roomId, threadId, onBack }: ThreadViewProps) {
       {/* Replies scrollable area */}
       <div className="thread-replies">
         {loading && <div className="terminal-dim">// loading replies...</div>}
-        {!loading && replyEvents.length === 0 && (
+        {!loading && replies.length === 0 && (
           <div className="terminal-dim">// no replies yet</div>
         )}
-        {replyEvents.map((event) => (
+        {replies.map((event) => (
           <ThreadReply
             key={event.getId()}
             author={
