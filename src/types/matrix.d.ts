@@ -14,7 +14,7 @@ export type SyncStatus =
   | 'ERROR'
   | 'STOPPED'
 
-export type RoomType = 'text' | 'forum' | 'unknown'
+export type RoomType = 'text' | 'forum' | 'voice' | 'unknown'
 
 export type MessageStatus = 'sending' | 'sent' | 'failed'
 
