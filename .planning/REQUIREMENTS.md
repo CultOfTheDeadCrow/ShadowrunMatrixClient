@@ -43,7 +43,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **VOICE-03**: User can see list of connected peers with their mute status
 - [x] **VOICE-04**: User can see visual speaking indicator (pulsing glow) on active peers
 - [x] **VOICE-05**: User can disconnect from voice session
-- [ ] **VOICE-06**: Persistent voice bar is visible at bottom of screen when in a voice session
+- [x] **VOICE-06**: Persistent voice bar is visible at bottom of screen when in a voice session
 
 ### Presence
 
@@ -124,7 +124,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VOICE-03 | Phase 5 | Complete |
 | VOICE-04 | Phase 5 | Complete |
 | VOICE-05 | Phase 5 | Complete |
-| VOICE-06 | Phase 5 | Pending |
+| VOICE-06 | Phase 5 | Complete |
 | PRES-01 | Phase 3 | Complete |
 | PRES-02 | Phase 3 | Complete |
 | UI-01 | Phase 6 | Pending |
