@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 4: Voice Chat (next phase)
+**Current focus:** Phase 4: Forum Threading
 
 ## Current Position
 
-Phase: 3 of 6 (Chat Polish & Presence) — COMPLETE
-Plan: 2 of 2 in current phase — all plans complete
-Status: Phase 3 Complete — all presence features verified and bug fixes committed
-Last activity: 2026-02-22 — Completed plan 03-02 with 5 post-checkpoint bug fixes
+Phase: 4 of 6 (Forum Threading) — In Progress
+Plan: 2 of 4 in current phase — 04-02 complete
+Status: Plan 04-02 Complete — thread list UI built (ForumView, ThreadList, ThreadListItem, forum.css)
+Last activity: 2026-02-22 — Completed plan 04-02 thread list components
 
-Progress: [█████░░░░░] 50%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
-- Average duration: 199 sec
-- Total execution time: 0.39 hours
+- Total plans completed: 9
+- Average duration: 174 sec
+- Total execution time: 0.43 hours
 
 **By Phase:**
 
@@ -30,19 +30,20 @@ Progress: [█████░░░░░] 50%
 | 01    | 3     | 877 sec  | 292 sec  |
 | 02    | 3     | 1230 sec | 410 sec  |
 | 03    | 2     | 278 sec  | 139 sec  |
+| 04    | 2     | 214 sec  | 107 sec  |
 
 **Recent Executions:**
 
 | Plan         | Duration | Tasks | Files |
 |--------------|----------|-------|-------|
-| Phase 02 P02 | 178 sec  | 3     | 10    |
-| Phase 02 P03 | 900 sec  | 3     | 12    |
 | Phase 03 P01 | 114 sec  | 2     | 5     |
 | Phase 03 P02 | 2280 sec | 3     | 11    |
+| Phase 04 P01 | 112 sec  | 3     | 3     |
+| Phase 04 P02 | 102 sec  | 2     | 4     |
 
 **Recent Trend:**
-- Last 3 plans: 1119 sec avg
-- Trend: Plan 03-02 extended due to human verification + 5 bug fix round
+- Last 3 plans: 831 sec avg
+- Trend: Phase 04 plans running fast — foundation and UI both under 2 min
 
 *Updated after each plan completion*
 
@@ -85,6 +86,9 @@ Recent decisions affecting current work:
 - [Phase 03]: subtle PresenceGlow variant for chat timeline — CSS --subtle suffix, 0.25 opacity, preserves awareness without bloom
 - [Phase 03]: Client-level UserEvent.Presence listener in ChatView avoids removeAllListeners clobbering other components
 - [Phase 03]: MemberPanel uses Zustand ownPresence for self (no server ACK delay), SDK presence for others
+- [Phase 04]: key-increment pattern on ThreadList to force refresh after sendNewThread — simpler than imperative callback threading (04-02)
+- [Phase 04]: ThreadList renders forum-header internally so loading state also shows header shell (04-02)
+- [Phase 04]: forum.css import in App.tsx deferred to Plan 04 per plan spec (04-02)
 
 ### Pending Todos
 
@@ -96,9 +100,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T08:00:00Z
-Stopped at: Completed 03-02-PLAN.md — Phase 3 fully done, ready for Phase 4
+Last session: 2026-02-22T10:09:00Z
+Stopped at: Completed 04-02-PLAN.md — thread list UI built, ready for Plan 03 (ThreadView)
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 08:00:00Z*
+*Last updated: 2026-02-22 10:09:00Z*

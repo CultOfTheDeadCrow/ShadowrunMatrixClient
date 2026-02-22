@@ -31,7 +31,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Forum Channels
 
-- [ ] **FORUM-01**: User can view a list of threads (top-level messages) in forum rooms with reply count and last activity
+- [x] **FORUM-01**: User can view a list of threads (top-level messages) in forum rooms with reply count and last activity
 - [ ] **FORUM-02**: User can click a thread to see the original post and all threaded replies
 - [ ] **FORUM-03**: User can create a new thread by posting a top-level message in a forum room
 - [ ] **FORUM-04**: User can reply to a thread using Matrix `m.thread` relation type
@@ -115,7 +115,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CHAT-03 | Phase 2 | Complete |
 | CHAT-04 | Phase 2 | Complete |
 | CHAT-05 | Phase 2 | Complete |
-| FORUM-01 | Phase 4 | Pending |
+| FORUM-01 | Phase 4 | Complete |
 | FORUM-02 | Phase 4 | Pending |
 | FORUM-03 | Phase 4 | Pending |
 | FORUM-04 | Phase 4 | Pending |
