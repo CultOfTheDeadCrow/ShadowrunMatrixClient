@@ -58,7 +58,7 @@
   opacity: 0.7;
   margin-right: 0.5rem;
   font-weight: bold;
-  font-family: monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
 }
 
 /* Scrollbar styling for room list */

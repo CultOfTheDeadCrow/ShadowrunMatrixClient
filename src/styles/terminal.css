@@ -100,6 +100,16 @@ body {
   }
 }
 
+/* phosphor-glow utility defined in crt.css */
+
+/* VT323 display font for section headers — chunky retro terminal aesthetic */
+.room-group-header,
+.forum-header-title,
+.thread-section-label {
+  font-family: 'VT323', 'Share Tech Mono', monospace;
+  letter-spacing: 0.05em;
+}
+
 /* Scrollbar styling for terminal aesthetic */
 .terminal-screen::-webkit-scrollbar {
   width: 8px;
