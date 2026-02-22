@@ -17,6 +17,7 @@ export function createMatrixClient(config: MatrixSessionData): MatrixClient {
     accessToken: config.accessToken,
     userId: config.userId,
     deviceId: config.deviceId,
+    threadSupport: true,
   })
 
   return matrixClient
