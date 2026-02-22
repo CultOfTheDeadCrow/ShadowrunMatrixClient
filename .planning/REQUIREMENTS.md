@@ -56,7 +56,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **UI-02**: All typography uses monospace fonts (JetBrains Mono primary, Share Tech Mono fallback, VT323 for display)
 - [x] **UI-03**: CRT scanline overlay via CSS pseudo-elements and text glow via text-shadow applied globally
 - [x] **UI-04**: Interactive elements display glitch effect on hover
-- [ ] **UI-05**: System messages render character-by-character with typing animation
+- [x] **UI-05**: System messages render character-by-character with typing animation
 - [x] **UI-06**: Sound effect hooks stubbed in code for future keyclick/notification implementation
 
 ## v2 Requirements
@@ -131,7 +131,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-02 | Phase 6 | Complete |
 | UI-03 | Phase 6 | Complete |
 | UI-04 | Phase 6 | Complete |
-| UI-05 | Phase 6 | Pending |
+| UI-05 | Phase 6 | Complete |
 | UI-06 | Phase 6 | Complete |
 
 **Coverage:**

@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-21)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Phase 6: Cyberpunk Aesthetic — in progress (Plan 3 of 5 complete)
+**Current focus:** Phase 6: Cyberpunk Aesthetic — in progress (Plan 4 of 5 complete)
 
 ## Current Position
 
 Phase: 6 of 6 (Cyberpunk Aesthetic) — In Progress
-Plan: 3 of 5 in current phase — 06-03 complete
-Status: Phase 6 Plan 3 complete — glitch hooks (useGlitchHover, useAmbientGlitch) created; CSS audit done (VT323 headers, phosphor palette, monospace fonts); UI-01/UI-02/UI-04 satisfied
-Last activity: 2026-02-22 — Completed plan 06-03 (glitch interaction hooks and typography/color audit)
+Plan: 4 of 5 in current phase — 06-04 complete
+Status: Phase 6 Plan 4 complete — all cyberpunk effects wired (CRT global, ambient glitch, hover glitch on interactive elements, TypingText system messages, phosphor glow on headers); UI-01/UI-04/UI-05 satisfied
+Last activity: 2026-02-22 — Completed plan 06-04 (app wiring — connecting Phase 6 infrastructure to live app)
 
 Progress: [█████████░] 99%
 
@@ -53,6 +53,7 @@ Progress: [█████████░] 99%
 
 *Updated after each plan completion*
 | Phase 06 P03 | 113 | 2 tasks | 6 files |
+| Phase 06 P04 | 238 | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -129,6 +130,8 @@ Recent decisions affecting current work:
 - [Phase 06]: useGlitchHover sets data-text from textContent before adding .glitch-active - compatible with existing glitch.css attr(data-text) pseudo-elements
 - [Phase 06]: VT323 applied only to section group headers, not body text or inputs - preserves readability
 - [Phase 06]: voice-panel-header color changed from #555 gray to #00ff41 with 0.4 opacity - maintains dimmed appearance without breaking palette (UI-01)
+- [Phase 06]: [Phase 06-04]: crt.css imported in App.tsx (global CSS entry) not src/index.css which does not exist
+- [Phase 06]: [Phase 06-04]: SystemMessage.tsx modified to embed TypingText internally — ChatView.tsx call site unchanged, minimal-change approach
 
 ### Pending Todos
 
@@ -141,8 +144,8 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 06-03-PLAN.md — glitch hooks (useGlitchHover, useAmbientGlitch) and CSS audit complete; Plan 04 (app wiring) next
+Stopped at: Completed 06-04-PLAN.md — all Phase 6 cyberpunk effects wired (CRT global, ambient glitch, hover glitch, TypingText system messages, phosphor glow); Plan 05 (human verification) next
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 (06-03 complete)*
+*Last updated: 2026-02-22 (06-04 complete)*
