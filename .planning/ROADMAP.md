@@ -125,7 +125,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Foundation & Authentication | 3/3 | Complete | 2026-02-21 |
 | 2. Text Chat Core | 3/3 | Complete | 2026-02-21 |
 | 3. Chat Polish & Presence | 2/2 | Complete   | 2026-02-22 |
-| 4. Forum Threading | 3/5 | In Progress|  |
+| 4. Forum Threading | 4/5 | In Progress|  |
 | 5. Voice Chat | 0/TBD | Not started | - |
 | 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |
 

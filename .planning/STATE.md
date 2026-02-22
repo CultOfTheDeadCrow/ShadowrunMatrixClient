@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-21)
 
 ## Current Position
 
-Phase: 4 of 6 (Forum Threading) — In Progress
-Plan: 3 of 4 in current phase — 04-03 complete
-Status: Plan 04-03 Complete — thread view built (ThreadView, ThreadPost, ThreadReply, ForumView updated)
-Last activity: 2026-02-22 — Completed plan 04-03 thread view components
+Phase: 4 of 6 (Forum Threading) — Complete
+Plan: 4 of 4 in current phase — 04-04 complete
+Status: Phase 04 Complete — forum threading end-to-end wired (AppLayout routes forum/text rooms, sidebar clears activeThread, forum.css imported)
+Last activity: 2026-02-22 — Completed plan 04-04 app wiring
 
-Progress: [███████░░░] 70%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -30,7 +30,7 @@ Progress: [███████░░░] 70%
 | 01    | 3     | 877 sec  | 292 sec  |
 | 02    | 3     | 1230 sec | 410 sec  |
 | 03    | 2     | 278 sec  | 139 sec  |
-| 04    | 2     | 214 sec  | 107 sec  |
+| 04    | 4     | 272 sec  | 68 sec   |
 
 **Recent Executions:**
 
@@ -41,6 +41,7 @@ Progress: [███████░░░] 70%
 | Phase 04 P01 | 112 sec  | 3     | 3     |
 | Phase 04 P02 | 102 sec  | 2     | 4     |
 | Phase 04 P03 | 71 sec   | 2     | 4     |
+| Phase 04 P04 | 58 sec   | 2     | 3     |
 
 **Recent Trend:**
 - Last 3 plans: 831 sec avg
@@ -90,6 +91,8 @@ Recent decisions affecting current work:
 - [Phase 04]: key-increment pattern on ThreadList to force refresh after sendNewThread — simpler than imperative callback threading (04-02)
 - [Phase 04]: ThreadList renders forum-header internally so loading state also shows header shell (04-02)
 - [Phase 04]: forum.css import in App.tsx deferred to Plan 04 per plan spec (04-02)
+- [Phase 04]: Direct useForumStore.getState().clearActiveThread() in click handler — avoids no-op when same room re-selected via setActiveRoom (04-04)
+- [Phase 04]: Three-way conditional render in AppLayout (no room / forum room / text room) replaces single ternary for cleaner routing (04-04)
 
 ### Pending Todos
 
@@ -101,9 +104,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T11:13:36Z
-Stopped at: Completed 04-03-PLAN.md — thread view built (ThreadView, ThreadPost, ThreadReply), ready for Plan 04
+Last session: 2026-02-22T08:15:28Z
+Stopped at: Completed 04-04-PLAN.md — Phase 04 complete, forum threading end-to-end wired
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 11:13:36Z*
+*Last updated: 2026-02-22 08:15:28Z*
