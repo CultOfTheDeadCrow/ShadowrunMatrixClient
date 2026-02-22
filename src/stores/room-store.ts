@@ -26,6 +26,7 @@ const initialState = {
   roomsByType: {
     text: [],
     forum: [],
+    voice: [],
     unknown: [],
   } as Record<RoomType, RoomInfo[]>,
   unreadRooms: new Set<string>(),
@@ -57,7 +58,7 @@ export const useRoomStore = create<RoomState>((set) => ({
 
       if (typeEvent) {
         const content = typeEvent.getContent()
-        if (content.type === 'text' || content.type === 'forum') {
+        if (content.type === 'text' || content.type === 'forum' || content.type === 'voice') {
           roomType = content.type
         }
       }
@@ -69,6 +70,7 @@ export const useRoomStore = create<RoomState>((set) => ({
     const roomsByType: Record<RoomType, RoomInfo[]> = {
       text: [],
       forum: [],
+      voice: [],
       unknown: [],
     }
 
