@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation & Authentication** - Matrix SDK integration, login, session persistence, room list
 - [x] **Phase 2: Text Chat Core** - Real-time messaging, timeline rendering, message composer
-- [ ] **Phase 3: Chat Polish & Presence** - Member list, presence indicators, status control
+- [x] **Phase 3: Chat Polish & Presence** - Member list, presence indicators, status control (completed 2026-02-22)
 - [ ] **Phase 4: Forum Threading** - Thread list view, thread creation, threaded replies
 - [ ] **Phase 5: Voice Chat** - WebRTC mesh, voice UI, peer connections, audio controls
 - [ ] **Phase 6: Cyberpunk Aesthetic** - CRT effects, theatrical login, terminal styling
@@ -120,7 +120,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Foundation & Authentication | 3/3 | Complete | 2026-02-21 |
 | 2. Text Chat Core | 3/3 | Complete | 2026-02-21 |
-| 3. Chat Polish & Presence | 1/2 | In Progress|  |
+| 3. Chat Polish & Presence | 2/2 | Complete   | 2026-02-22 |
 | 4. Forum Threading | 0/TBD | Not started | - |
 | 5. Voice Chat | 0/TBD | Not started | - |
 | 6. Cyberpunk Aesthetic | 0/TBD | Not started | - |

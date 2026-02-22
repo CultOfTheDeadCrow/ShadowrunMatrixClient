@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-21)
 ## Current Position
 
 Phase: 3 of 6 (Chat Polish & Presence)
-Plan: 1 of 2 in current phase
-Status: Phase 3 In Progress — Plan 03-01 complete
-Last activity: 2026-02-22 — Completed plan 03-01 (Presence Foundation)
+Plan: 2 of 2 in current phase (checkpoint: awaiting human verify)
+Status: Phase 3 In Progress — Plan 03-02 tasks complete, checkpoint Task 3 pending
+Last activity: 2026-02-22 — Completed plan 03-02 tasks 1-2 (Presence UI Components)
 
-Progress: [████░░░░░░] 37%
+Progress: [█████░░░░░] 43%
 
 ## Performance Metrics
 
@@ -29,20 +29,20 @@ Progress: [████░░░░░░] 37%
 |-------|-------|----------|----------|
 | 01    | 3     | 877 sec  | 292 sec  |
 | 02    | 3     | 1230 sec | 410 sec  |
-| 03    | 1     | 114 sec  | 114 sec  |
+| 03    | 2     | 278 sec  | 139 sec  |
 
 **Recent Executions:**
 
 | Plan         | Duration | Tasks | Files |
 |--------------|----------|-------|-------|
-| Phase 02 P01 | 152 sec  | 2     | 6     |
 | Phase 02 P02 | 178 sec  | 3     | 10    |
 | Phase 02 P03 | 900 sec  | 3     | 12    |
 | Phase 03 P01 | 114 sec  | 2     | 5     |
+| Phase 03 P02 | 164 sec  | 2     | 10    |
 
 **Recent Trend:**
-- Last 3 plans: 397 sec avg
-- Trend: Plan 03-01 was fastest to date (pure foundation files, no UI)
+- Last 3 plans: 393 sec avg
+- Trend: Plan 03-02 was fast (all component creation, no external deps)
 
 *Updated after each plan completion*
 
@@ -80,6 +80,8 @@ Recent decisions affecting current work:
 - [Phase 03]: Map 'busy' to SetPresence.Unavailable for Matrix SDK — track locally as distinct red-glow state (03-01)
 - [Phase 03]: Glow effects applied to member names via text-shadow, not indicator dots (03-01)
 - [Phase 03]: Optimistic presence update — set store immediately, then async SDK sync (03-01)
+- [Phase 03]: System messages stored as local state in ChatView (not message store) — avoids modifying Matrix event pipeline
+- [Phase 03]: PresenceGlow wraps sender names in MessageItem for live presence awareness in conversation thread
 
 ### Pending Todos
 
@@ -91,9 +93,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22T06:59:06Z
-Stopped at: Completed 03-01-PLAN.md (Presence Foundation) — Plan 03-01 complete
+Last session: 2026-02-22T07:04:43Z
+Stopped at: Checkpoint (03-02 Task 3) — human verify presence UI, member panel, and online counts
 Resume file: None
 
 ---
-*Last updated: 2026-02-22*
+*Last updated: 2026-02-22 07:04:43Z*
