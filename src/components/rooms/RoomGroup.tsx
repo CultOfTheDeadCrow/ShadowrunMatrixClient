@@ -1,5 +1,6 @@
 import type { RoomInfo } from '@/stores/room-store'
 import { RoomListItem } from './RoomListItem'
+import { useGlitchHover } from '@/hooks/useGlitchHover'
 
 interface RoomGroupProps {
   title: string
@@ -14,6 +15,8 @@ export function RoomGroup({
   activeRoomId,
   onRoomClick,
 }: RoomGroupProps) {
+  const glitch = useGlitchHover(350)
+
   // Don't render if no rooms
   if (rooms.length === 0) {
     return null
@@ -21,7 +24,7 @@ export function RoomGroup({
 
   return (
     <div className="room-group">
-      <div className="room-group-header">// {title}</div>
+      <div className="room-group-header" {...glitch}>// {title}</div>
       {rooms.map((room) => (
         <RoomListItem
           key={room.roomId}

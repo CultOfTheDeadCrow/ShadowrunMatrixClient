@@ -30,6 +30,9 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-weight: bold;
+  position: relative;
+  text-shadow: 0 0 5px rgba(0, 255, 65, 0.7), 0 0 10px rgba(0, 255, 65, 0.4);
+  cursor: default;
 }
 
 /* Room Items */

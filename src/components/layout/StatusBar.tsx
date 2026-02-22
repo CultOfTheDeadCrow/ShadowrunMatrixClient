@@ -3,11 +3,13 @@ import { useConnectionStore } from '@/stores/connection-store'
 import { usePresenceStore } from '@/stores/presence-store'
 import { PresenceGlow } from '@/components/presence/PresenceGlow'
 import { PresenceSelector } from '@/components/presence/PresenceSelector'
+import { useCRTToggle } from '@/hooks/useCRTToggle'
 
 export function StatusBar() {
   const { homeserverUrl, userId } = useAuthStore()
   const { syncState } = useConnectionStore()
   const ownPresence = usePresenceStore((s) => s.ownPresence)
+  const { crtEnabled, toggleCRT } = useCRTToggle()
 
   const isReconnecting = syncState === 'RECONNECTING' || syncState === 'ERROR'
 
@@ -21,6 +23,13 @@ export function StatusBar() {
         )}
       </div>
       <div className="status-bar-right">
+        <button
+          className="crt-toggle-btn"
+          onClick={toggleCRT}
+          title="Toggle CRT scanline effect"
+        >
+          [CRT {crtEnabled ? 'ON' : 'OFF'}]
+        </button>
         <PresenceSelector />
         <PresenceGlow presence={ownPresence}>
           <span className="terminal-dim">{userId}</span>

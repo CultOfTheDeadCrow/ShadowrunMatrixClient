@@ -5,6 +5,7 @@ import { useRoomStore } from '@/stores/room-store'
 import { useForumStore } from '@/stores/forum-store'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { getOnlineMemberCount } from '@/lib/matrix/presence'
+import { useGlitchHover } from '@/hooks/useGlitchHover'
 
 interface RoomListItemProps {
   room: RoomInfo
@@ -15,6 +16,7 @@ interface RoomListItemProps {
 export function RoomListItem({ room, isActive, onClick }: RoomListItemProps) {
   const unreadRooms = useRoomStore((s) => s.unreadRooms)
   const [onlineCount, setOnlineCount] = useState(0)
+  const glitch = useGlitchHover(350)
 
   // Choose glyph based on room type
   const glyph = room.roomType === 'forum' ? '::' : '#'
@@ -67,6 +69,7 @@ export function RoomListItem({ room, isActive, onClick }: RoomListItemProps) {
         useForumStore.getState().clearActiveThread()
         onClick()
       }}
+      {...glitch}
     >
       {hasUnread && <span className="room-unread-dot" />}
       <span className="room-glyph">{glyph}</span>
