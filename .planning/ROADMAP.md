@@ -21,7 +21,7 @@
 
 ### v1.1 Content, Profiles & Admin
 
-- [ ] **Phase 7: Media Foundation** — Upload and display images and files in chat; authenticated MXC URL utility
+- [x] **Phase 7: Media Foundation** — Upload and display images and files in chat; authenticated MXC URL utility (completed 2026-02-23)
 - [ ] **Phase 8: Message Management** — Inline editing with (edited) label; tombstone deletion; admin delete
 - [ ] **Phase 9: Runner Dossier** — Display name, avatar, and custom in-world profile fields; dossier panel
 - [ ] **Phase 10: Admin Dashboard** — `/admin` route with auth guard; room and user management via Synapse API
@@ -46,10 +46,10 @@
 **Plans**: 4 plans
 
 Plans:
-- [ ] 07-01-PLAN.md — Media primitive (media.ts) and DisplayMessage type extensions
-- [ ] 07-02-PLAN.md — Timeline rendering: MediaAttachment components, event mapping pipeline
-- [ ] 07-03-PLAN.md — Composer upload: file picker, paste, drag-drop, progress UI
-- [ ] 07-04-PLAN.md — Human verification: end-to-end media feature sign-off
+- [x] 07-01-PLAN.md — Media primitive (media.ts) and DisplayMessage type extensions
+- [x] 07-02-PLAN.md — Timeline rendering: MediaAttachment components, event mapping pipeline
+- [x] 07-03-PLAN.md — Composer upload: file picker, paste, drag-drop, progress UI
+- [x] 07-04-PLAN.md — Human verification: end-to-end media feature sign-off
 
 ---
 
@@ -119,11 +119,11 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Media Foundation | 3/4 | In Progress|  |
+| 7. Media Foundation | 4/4 | Complete   | 2026-02-23 |
 | 8. Message Management | 0/TBD | Not started | — |
 | 9. Runner Dossier | 0/TBD | Not started | — |
 | 10. Admin Dashboard | 0/TBD | Not started | — |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-23 (Phase 7 planned — 4 plans in 3 waves)*
+*Last updated: 2026-02-23 (Phase 7 complete — all 4 plans done, MEDIA-01 through MEDIA-05 satisfied)*

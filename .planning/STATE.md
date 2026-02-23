@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 7 — Media Foundation
-Plan: 03 complete (next: 04)
-Status: In progress
-Last activity: 2026-02-23 — Completed 07-03 media upload composer
+Plan: 04 complete (phase complete)
+Status: Phase complete
+Last activity: 2026-02-23 — Completed 07-04 end-to-end media verification
 
-Progress: [███░░░░░░░] 30% (v1.1)
+Progress: [████░░░░░░] 40% (v1.1)
 
 ## Performance Metrics
 
@@ -137,6 +137,9 @@ Recent decisions affecting current work:
 - [Phase 07-03]: sendAttachment() calls onSend(captionText) first (separate m.text event), then sends media event — correct Matrix pattern
 - [Phase 07-03]: User-initiated abort transitions to idle (not error); only server/network failures show [RETRY]
 - [Phase 07-03]: setAttachment functional update in progress callback guards against stale prev.phase after abort
+- [Phase 07-04]: Own m.image/m.file events bypass sender filter — sender filter is for text dedup only; media events always pass through
+- [Phase 07-04]: Authenticated blob URL pattern: fetch(mxcHttpUrl, { headers: { Authorization } }) then URL.createObjectURL() — required for Synapse 1.146+ media endpoints
+- [Phase 07-04]: Download URL fallback when mediaInfo.w/h absent — skips aspect-ratio CSS to prevent layout glitch
 
 ### v1.1 Pre-Phase Context
 
@@ -175,8 +178,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 07-03 — MessageComposer attachment state machine, upload flow, and media.css attachment styles
-Resume file: .planning/phases/07-media-foundation/07-03-SUMMARY.md
+Stopped at: Completed 07-04 — End-to-end media verification (human sign-off, 3 auth/rendering bug fixes)
+Resume file: .planning/phases/07-media-foundation/07-04-SUMMARY.md
 
 ---
-*Last updated: 2026-02-23 (07-03 complete — full media send lifecycle: file picker, paste, drag-drop, progress bar, abort/retry)*
+*Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
