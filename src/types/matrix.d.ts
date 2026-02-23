@@ -18,6 +18,8 @@ export type RoomType = 'text' | 'forum' | 'voice' | 'unknown'
 
 export type MessageStatus = 'sending' | 'sent' | 'failed'
 
+export type MessageType = 'm.text' | 'm.image' | 'm.file' | 'm.notice'
+
 export interface DisplayMessage {
   id: string             // event_id or temp_id for optimistic
   body: string           // plaintext message body
@@ -28,4 +30,14 @@ export interface DisplayMessage {
   status: MessageStatus  // sending/sent/failed
   isOptimistic: boolean  // true for optimistic messages not yet confirmed
   error?: string         // error message if status === 'failed'
+  // Phase 7: media fields (populated for m.image and m.file events)
+  msgtype?: MessageType        // undefined treated as 'm.text' by renderers
+  mediaUrl?: string            // mxc:// URI — must be resolved via mxcToHttp() before use in DOM
+  mediaInfo?: {
+    w?: number
+    h?: number
+    size?: number
+    mimetype?: string
+  }
+  fileName?: string            // original filename for m.file display (body field of the event)
 }
