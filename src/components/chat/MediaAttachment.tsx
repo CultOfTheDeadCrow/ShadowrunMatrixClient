@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import ReactDOM from 'react-dom'
-import { mxcToHttp } from '@/lib/matrix/media'
+import { mxcToHttp, useAuthenticatedBlobUrl } from '@/lib/matrix/media'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 import type { DisplayMessage } from '@/types/matrix'
 
@@ -45,6 +45,7 @@ export function MediaImage({ mediaUrl, mediaInfo, body }: MediaImageProps) {
   const glitch = useGlitchHover(350)
 
   const httpUrl = mxcToHttp(mediaUrl)
+  const [blobUrl] = useAuthenticatedBlobUrl(httpUrl)
 
   // Aspect ratio for placeholder — prevents layout jump
   const placeholderWidth = Math.min(mediaInfo?.w ?? 300, 300)
@@ -56,7 +57,7 @@ export function MediaImage({ mediaUrl, mediaInfo, body }: MediaImageProps) {
       <div
         className="media-image-wrapper"
         data-text="[VIEW]"
-        onClick={() => httpUrl && setLightboxOpen(true)}
+        onClick={() => blobUrl && setLightboxOpen(true)}
         onMouseEnter={glitch.onMouseEnter}
         onMouseLeave={glitch.onMouseLeave}
       >
@@ -66,20 +67,23 @@ export function MediaImage({ mediaUrl, mediaInfo, body }: MediaImageProps) {
             style={{ width: placeholderWidth, aspectRatio }}
           />
         )}
-        {httpUrl ? (
+        {blobUrl ? (
           <img
-            src={httpUrl}
+            src={blobUrl}
             className={`media-image${loaded ? ' media-image--loaded' : ''}`}
             style={{ maxWidth: '300px', display: loaded ? 'block' : 'none' }}
             onLoad={() => setLoaded(true)}
             alt={body || ''}
           />
         ) : (
-          <span className="media-error">[IMAGE UNAVAILABLE]</span>
+          <div
+            className="media-image-placeholder"
+            style={{ width: placeholderWidth, aspectRatio }}
+          />
         )}
       </div>
-      {lightboxOpen && httpUrl && (
-        <Lightbox src={httpUrl} onClose={() => setLightboxOpen(false)} />
+      {lightboxOpen && blobUrl && (
+        <Lightbox src={blobUrl} onClose={() => setLightboxOpen(false)} />
       )}
     </>
   )
@@ -95,20 +99,36 @@ interface MediaFileProps {
 
 export function MediaFile({ mediaUrl, fileName, mediaInfo }: MediaFileProps) {
   const httpUrl = mxcToHttp(mediaUrl)
+  const [blobUrl] = useAuthenticatedBlobUrl(httpUrl)
   const sizeStr = mediaInfo?.size ? formatFileSize(mediaInfo.size) : ''
   const displayName = fileName || 'file'
 
+  // Programmatic download via blob URL — required because the media endpoint
+  // needs Authorization header which <a href> cannot send.
+  const handleDownload = useCallback(() => {
+    if (!blobUrl) return
+    const a = document.createElement('a')
+    a.href = blobUrl
+    a.download = displayName
+    a.click()
+  }, [blobUrl, displayName])
+
   return (
     <div className="media-file-block">
-      {httpUrl ? (
-        <a href={httpUrl} download={displayName} className="media-file-download">
+      {blobUrl ? (
+        <button onClick={handleDownload} className="media-file-download">
           {'[ ▶ '}
           {displayName}
           {sizeStr ? `  ${sizeStr}` : ''}
           {'  DOWNLOAD ]'}
-        </a>
+        </button>
       ) : (
-        <span className="media-error">[ FILE UNAVAILABLE ]</span>
+        <span className="media-file-download media-file-loading">
+          {'[ ▶ '}
+          {displayName}
+          {sizeStr ? `  ${sizeStr}` : ''}
+          {'  LOADING... ]'}
+        </span>
       )}
     </div>
   )

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { getMatrixClient } from '@/lib/matrix/client'
 
 export const MAX_UPLOAD_SIZE_BYTES = 50 * 1024 * 1024 // 50 MB
@@ -49,6 +50,61 @@ export function mxcToHttp(
     true,  // allowRedirects
     true   // useAuthentication — CRITICAL
   )
+}
+
+/**
+ * Fetches an authenticated Matrix media URL and returns a blob URL safe to use
+ * in <img src> and <a href>. The authenticated media endpoint requires an
+ * Authorization header which browsers cannot send via img/anchor tags directly.
+ *
+ * Returns: [blobUrl | null, loading]
+ * The blob URL is revoked automatically on component unmount.
+ */
+export function useAuthenticatedBlobUrl(
+  httpUrl: string | null
+): [string | null, boolean] {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!httpUrl) return
+
+    let revoked = false
+    let objectUrl: string | null = null
+
+    setLoading(true)
+    setBlobUrl(null)
+
+    const client = getMatrixClient()
+    const token = client?.getAccessToken() ?? null
+
+    const headers: HeadersInit = {}
+    if (token) headers['Authorization'] = `Bearer ${token}`
+
+    fetch(httpUrl, { headers })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Media fetch ${res.status}`)
+        return res.blob()
+      })
+      .then((blob) => {
+        if (revoked) return
+        objectUrl = URL.createObjectURL(blob)
+        setBlobUrl(objectUrl)
+      })
+      .catch(() => {
+        if (!revoked) setBlobUrl(null)
+      })
+      .finally(() => {
+        if (!revoked) setLoading(false)
+      })
+
+    return () => {
+      revoked = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [httpUrl])
+
+  return [blobUrl, loading]
 }
 
 export async function getImageInfo(
