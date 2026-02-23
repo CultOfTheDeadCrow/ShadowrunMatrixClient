@@ -5,25 +5,25 @@
 See: .planning/PROJECT.md (updated 2026-02-23)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Milestone v1.1 — Content, Profiles & Admin (defining requirements)
+**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 7: Media Foundation)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 7 — Media Foundation
 Plan: —
-Status: Defining requirements for v1.1
-Last activity: 2026-02-23 — Milestone v1.1 started
+Status: Not started
+Last activity: 2026-02-23 — Roadmap created for v1.1 milestone
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [░░░░░░░░░░] 0% (v1.1)
 
 ## Performance Metrics
 
-**Velocity:**
-- Total plans completed: 15
+**Velocity (v1.0 baseline):**
+- Total plans completed: 23
 - Average duration: 141 sec
 - Total execution time: 0.59 hours
 
-**By Phase:**
+**By Phase (v1.0):**
 
 | Phase | Plans | Total    | Avg/Plan |
 |-------|-------|----------|----------|
@@ -34,26 +34,12 @@ Progress: [░░░░░░░░░░] 0%
 | 05    | 5     | 334 sec  | 67 sec   |
 | 06    | 2     | 240 sec  | 120 sec  |
 
-**Recent Executions:**
+**Recent Executions (v1.0):**
 
 | Plan         | Duration | Tasks | Files |
 |--------------|----------|-------|-------|
-| Phase 04 P05 | 600 sec  | 2     | 2     |
-| Phase 05 P01 | 57 sec   | 3     | 3     |
-| Phase 05 P02 | 81 sec   | 2     | 3     |
-| Phase 05 P03 | 72 sec   | 2     | 3     |
-| Phase 05 P04 | 124 sec  | 2     | 5     |
-| Phase 05 P05 | human    | 2     | 2     |
-| Phase 06 P01 | 120 sec  | 2     | 3     |
-| Phase 06 P02 | 89 sec   | 2     | 2     |
-
-**Recent Trend:**
-- Phase 06 Plan 02 complete — theatrical boot sequence (ASCII banner + 5 TypingText boot lines, skip handler) in LoginScreen; runner-tone sync lines; AUTH-04 satisfied
-- Trend: Phase 06 in progress (2/4 plans complete); Plans 03-04 remaining
-
-*Updated after each plan completion*
-| Phase 06 P03 | 113 | 2 tasks | 6 files |
-| Phase 06 P04 | 238 | 2 tasks | 9 files |
+| Phase 06 P03 | 113 sec  | 2     | 6     |
+| Phase 06 P04 | 238 sec  | 2     | 9     |
 | Phase 06 P05 | human+fixes | 5 commits | 6 files |
 
 ## Accumulated Context
@@ -63,7 +49,7 @@ Progress: [░░░░░░░░░░] 0%
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
-- Custom state event for room types (`net.shadownet.room_type`) — more robust than naming conventions
+- Custom state event for room types (`net.shadowrun.room_type`) — more robust than naming conventions
 - Single voice room (not per-room voice) — simpler signaling, matches group's use case
 - WebRTC mesh with Matrix signaling — avoids external dependencies, works for <=8 peers
 - Zustand over React Context — lightweight, less boilerplate for cross-component state
@@ -138,19 +124,45 @@ Recent decisions affecting current work:
 - [Phase 06-05]: Auto-dismiss in SystemMessage component (dual useEffect timers) with onDismiss prop — dismiss logic co-located with component
 - [Phase 06-05]: Forum thread glitch via useGlitchHover(350) on ThreadListItem root div — same pattern as RoomListItem
 
+### v1.1 Pre-Phase Context
+
+**Critical patterns for Phase 7 (Media Foundation):**
+- All `mxcUrlToHttp()` calls MUST pass `useAuthentication: true` — Synapse 1.146+ enforces authenticated media; omitting it silently produces broken images
+- Create `lib/matrix/media.ts` with `uploadMedia()` and `mxcToHttp()` as shared primitives before any MXC URI is rendered anywhere
+- `uploadContent()` returns `{ content_uri }` — validate it starts with `mxc://` before constructing event content
+- `m.image` events need full `info` object (mimetype, size, w, h) or some clients won't render inline
+
+**Critical patterns for Phase 8 (Message Management):**
+- `useRoomTimeline` sender filter (`if event.getSender() === userId return`) silently drops own `m.replace` and redaction events — check `m.relates_to.rel_type` BEFORE the sender filter
+- Edit events (`m.replace`) must be routed to `applyEdit()` not `addMessage()` — both in `useRoomTimeline` and `loadInitialTimeline`
+- `RoomEvent.Redaction` is a separate event from `RoomEvent.Timeline` — must add dedicated listener in `useRoomTimeline` effect with cleanup
+- Tombstone: set `isRedacted: true`, replace body with `[message deleted]` — do NOT remove the event (preserves message grouping)
+
+**Critical patterns for Phase 9 (Runner Dossier):**
+- `setAccountData` TypeScript generic blocks custom namespaces — use raw fetch for `setRunnerDossier` writes; documented type cast pattern for reads
+- Use namespace `net.shadowrun.runner_dossier` for account data — no collision risk
+- Profile changes (`setDisplayName`) not reflected in existing `senderName` snapshots — resolve own display name live from SDK at render time
+- Install `react-router@^7` (unified package) for Phase 10 — NOT `react-router-dom@^6`
+
+**Critical patterns for Phase 10 (Admin Dashboard):**
+- Synapse CORS covers `/_matrix/*` but NOT `/_synapse/*` — verify browser CORS access to `/_synapse/admin/v1/server_version` BEFORE any UI work
+- Admin API returns 403 if token is not server admin — check at `AdminLayout` mount and redirect to `/` if not admin
+- Room deletion is asynchronous — returns `delete_id`; poll `delete_status` before refreshing list and showing success
+- Use raw `fetch()` for Synapse Admin API (not `client.http.authedRequest` — wrong path prefix)
+
 ### Pending Todos
 
-None yet.
+None.
 
 ### Blockers/Concerns
 
-None yet.
+None.
 
 ## Session Continuity
 
-Last session: 2026-02-22
-Stopped at: Completed 06-05-PLAN.md — human verification + 4 post-checkpoint fixes (CRT visibility, ambient glitch interval, forum thread glitch, system message auto-dismiss); Phase 6 complete, v1 shipped
+Last session: 2026-02-23
+Stopped at: v1.1 roadmap created (Phases 7–10); requirements defined; ready to plan Phase 7
 Resume file: None
 
 ---
-*Last updated: 2026-02-22 (06-04 complete)*
+*Last updated: 2026-02-23 (v1.1 roadmap created — Phase 7 is next)*

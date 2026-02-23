@@ -63,37 +63,37 @@ Requirements for v1.1 milestone: Content, Profiles & Admin.
 
 ## Traceability
 
-Which phases cover which requirements. Populated during roadmap creation.
+Which phases cover which requirements.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MEDIA-01 | — | Pending |
-| MEDIA-02 | — | Pending |
-| MEDIA-03 | — | Pending |
-| MEDIA-04 | — | Pending |
-| MEDIA-05 | — | Pending |
-| MSG-01 | — | Pending |
-| MSG-02 | — | Pending |
-| MSG-03 | — | Pending |
-| MSG-04 | — | Pending |
-| MSG-05 | — | Pending |
-| PROF-01 | — | Pending |
-| PROF-02 | — | Pending |
-| PROF-03 | — | Pending |
-| PROF-04 | — | Pending |
-| ADMIN-01 | — | Pending |
-| ADMIN-02 | — | Pending |
-| ADMIN-03 | — | Pending |
-| ADMIN-04 | — | Pending |
-| ADMIN-05 | — | Pending |
-| ADMIN-06 | — | Pending |
-| ADMIN-07 | — | Pending |
+| MEDIA-01 | Phase 7 | Pending |
+| MEDIA-02 | Phase 7 | Pending |
+| MEDIA-03 | Phase 7 | Pending |
+| MEDIA-04 | Phase 7 | Pending |
+| MEDIA-05 | Phase 7 | Pending |
+| MSG-01 | Phase 8 | Pending |
+| MSG-02 | Phase 8 | Pending |
+| MSG-03 | Phase 8 | Pending |
+| MSG-04 | Phase 8 | Pending |
+| MSG-05 | Phase 8 | Pending |
+| PROF-01 | Phase 9 | Pending |
+| PROF-02 | Phase 9 | Pending |
+| PROF-03 | Phase 9 | Pending |
+| PROF-04 | Phase 9 | Pending |
+| ADMIN-01 | Phase 10 | Pending |
+| ADMIN-02 | Phase 10 | Pending |
+| ADMIN-03 | Phase 10 | Pending |
+| ADMIN-04 | Phase 10 | Pending |
+| ADMIN-05 | Phase 10 | Pending |
+| ADMIN-06 | Phase 10 | Pending |
+| ADMIN-07 | Phase 10 | Pending |
 
 **Coverage:**
 - v1.1 requirements: 21 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 21 ⚠️
+- Mapped to phases: 21 ✓
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-02-23*
-*Last updated: 2026-02-23 after initial v1.1 definition*
+*Last updated: 2026-02-23 (traceability populated after roadmap creation)*
