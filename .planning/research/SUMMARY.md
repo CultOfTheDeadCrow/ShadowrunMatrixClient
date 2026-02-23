@@ -1,280 +1,279 @@
 # Project Research Summary
 
-**Project:** ShadowrunMatrixClient (Cyberpunk Matrix Chat Client)
-**Domain:** Real-time chat application (Matrix protocol)
-**Researched:** 2026-02-21
-**Confidence:** MEDIUM
+**Project:** ShadowrunMatrixClient v1.1 — Content, Profiles & Admin
+**Domain:** Matrix chat client — media upload/display, runner profiles, Synapse Admin dashboard
+**Researched:** 2026-02-23
+**Confidence:** HIGH (SDK types verified from installed package; codebase directly inspected; Synapse Admin API from official docs)
 
 ## Executive Summary
 
-The ShadowrunMatrixClient is a specialized Matrix chat application designed for a small RPG group (~8 people) with cyberpunk theming. Based on research, experts build Matrix clients using React + TypeScript with the official matrix-js-sdk for protocol handling, Zustand for lightweight state management, and native WebRTC for peer-to-peer voice. The key architectural insight is that Matrix clients maintain two sources of state: the SDK's internal room/event store (authoritative) and application UI state (derived), requiring careful event listener bridging.
+ShadowrunMatrixClient v1.1 extends an existing, fully-shipped Matrix client (React 19 + TypeScript + Zustand + matrix-js-sdk 41) with three feature clusters: media (image/file upload, message editing and deletion), runner dossier profiles (display name, avatar, custom in-world fields), and an admin dashboard backed by the Synapse Admin API. The project already has a solid architectural foundation — CSS Modules, Zustand stores as the single source of truth, a lib layer abstracting all SDK calls, and a real-time event bridge in `useRoomTimeline`. V1.1 is additive; no existing patterns are replaced, only extended.
 
-The recommended approach prioritizes core chat functionality first (authentication, rooms, messaging, history) before social features (editing, typing indicators, unread counts) and differentiators (forum threading, voice mesh, cyberpunk UI). This ordering mitigates the highest-risk pitfalls: event listener memory leaks, Vite bundling issues with matrix-js-sdk, and sync loop desynchronization. WebRTC mesh topology is appropriate at 8 users but becomes a scalability cliff beyond ~12 peers.
+The recommended approach is to build the shared media upload primitive (`lib/matrix/media.ts`) first, since it is required by both inline image display in chat and avatar upload in profiles. Message editing and deletion follow as the next logical cluster because they share the same timeline event handling surface already modified in the media phase. Runner profiles come third — they depend on the media upload primitive for avatars. The admin dashboard is fully independent and can be built in parallel, but requires `react-router@^7` (one new package) and a verified CORS configuration on the `/_synapse/admin/` path before any UI work begins.
 
-Critical risks center on SDK integration patterns (must establish event cleanup patterns immediately), WebRTC NAT traversal (requires STUN minimum, TURN for production), and thread relation complexity (m.thread spec is evolving). The cyberpunk aesthetic via CSS effects poses performance risks if implemented naively. All research is based on training data only (external tools unavailable) — specific package versions and Conduit homeserver compatibility require empirical validation.
+The critical risk area is the Matrix authenticated media requirement (Synapse 1.146+ enforces it as of January 2026). Every call to `client.mxcUrlToHttp()` must pass `useAuthentication: true` — omitting it produces broken image links with no obvious error. The second major risk is the `m.replace` (edit) relation event handling: the existing `useRoomTimeline` sender filter will silently block own edits, and `loadInitialTimeline` will render orphan `"* edited text"` messages unless both are extended to detect and route relation events correctly before any editing feature ships.
+
+---
 
 ## Key Findings
 
 ### Recommended Stack
 
-The stack prioritizes modern React patterns with Matrix protocol integration. React 18 with concurrent features handles real-time state, TypeScript 5.6 provides type safety for complex Matrix event types, and Vite 5 offers fast development with critical configuration for matrix-js-sdk CommonJS compatibility.
+The existing stack requires exactly one new NPM package: `react-router@^7` for the `/admin` route. All other v1.1 features — media upload, message editing, profiles, and the Synapse Admin API — are implemented using matrix-js-sdk 41 (already installed), native browser `File`/`Image` APIs, and direct `fetch()` calls. No file upload library, form library, or admin UI framework should be added; they would conflict with the custom cyberpunk CSS Modules aesthetic and add unnecessary surface area for an 8-person private deployment.
+
+Note on router version: STACK.md recommends `react-router@^7` (the unified package, v7.13.0 current); FEATURES.md references `react-router-dom@^6`. The correct choice is `react-router@^7`. In v7, `react-router-dom` is a thin re-export shim; the unified `react-router` package is what should be installed directly. The simple `BrowserRouter + Routes + Route` API used here is unchanged from v6.
 
 **Core technologies:**
-- **React 18 + TypeScript 5.6**: UI framework with strong typing for Matrix SDK integration — concurrent features optimize real-time rendering
-- **matrix-js-sdk**: Official Matrix client library — handles sync loop, event handling, room state with complex Vite configuration required
-- **Zustand**: Lightweight state management — 1KB library avoids Redux boilerplate, excellent for derived state like unread counts
-- **Native WebRTC API**: Peer-to-peer voice — mesh topology works well at 8 peers with Matrix signaling, no dependencies needed
-- **react-markdown + rehype-sanitize**: Secure markdown rendering — prevents XSS while supporting formatting
-- **CSS Modules**: Scoped styling — enables precise control for CRT effects without Tailwind constraints
 
-**Critical configuration notes:**
-- Vite requires explicit `optimizeDeps` configuration for matrix-js-sdk CommonJS compatibility
-- WebRTC mesh appropriate only for ≤8-12 peers (28-66 connections), beyond that requires SFU migration
-- Font stack: JetBrains Mono (primary) → Share Tech Mono (fallback) for terminal aesthetic
-- All versions provisional (training data Jan 2025) — verify against current npm before installation
+- `matrix-js-sdk@^41.0.0-rc.0`: All required APIs present — `uploadContent`, `sendImageMessage`, `redactEvent`, `setDisplayName`, `setAvatarUrl`, `setAccountData`, `mxcUrlToHttp`. No upgrade needed.
+- `react-router@^7.0.0`: Client-side routing for `/admin` route with auth guard redirect. Only new dependency.
+- Native `fetch()`: For Synapse Admin API calls (not `client.http.authedRequest` — that prepends the wrong path prefix) and for writing custom account data (bypasses SDK TypeScript generic constraints on `setAccountData`).
+
+**New files required (no new packages beyond react-router):**
+
+- `src/lib/matrix/media.ts` — `uploadMedia()` + `mxcToHttp()` shared primitive
+- `src/lib/matrix/profile.ts` — Matrix profile + account data read/write
+- `src/lib/synapse/admin.ts` — Synapse Admin API wrapper (raw fetch)
+- `src/stores/profile-store.ts` — own profile + per-user avatar cache
+- `src/types/profile.d.ts` — `RunnerProfile` type
+
+---
 
 ### Expected Features
 
-Matrix chat clients have well-defined table stakes, competitive differentiators, and anti-features for this use case.
+**Must have for v1.1 launch (P1):**
 
-**Must have (table stakes):**
-- Authentication & session management — Matrix username/password flow with session persistence
-- Real-time text messaging — send/receive via SDK sync loop with markdown rendering
-- Message history & pagination — scroll-to-top triggers older message loading
-- Message editing/deletion — users expect to fix typos and remove mistakes
-- Typing indicators & read receipts — social presence cues critical for chat UX
-- Room list & switching — display joined rooms with real-time updates
-- User presence & member lists — know who's online and in rooms
+Media:
+- Inline image display (`m.image` events rendered as `<img>`) — every active chat client expects this; raw URLs register as broken
+- File attachments with download link (`m.file` events) — RPG groups share character sheets and maps
+- Paste-to-upload (Ctrl+V image) — dominant workflow users expect; missing it feels archaic
+- Upload progress indicator — prevents double-sends; terminal-style `[UPLOADING... 73%]` fits the aesthetic
 
-**Should have (differentiators):**
-- Cyberpunk terminal aesthetic — scanlines, CRT glow, phosphor green creates RPG immersion
-- Forum-style threading (m.thread) — organized campaign planning discussions
-- Custom room types — purpose-built rooms (text/announcement/forum) with state events
-- Announcement rooms — one-way GM broadcast with power level enforcement
-- WebRTC voice mesh — integrated voice for sessions without alt-tabbing
-- Theatrical boot-sequence login — ASCII art, typing animation sets tone
+Message actions:
+- Edit own messages inline with `(edited)` label — universal expectation from every major chat app
+- Delete own messages (tombstone `[message deleted]`) — unacceptable to have no recourse in a private group
+- Admin delete any message — moderation without server CLI
 
-**Defer (v2+):**
-- End-to-end encryption — massive complexity, private server reduces threat model
-- File/image uploads — requires media repository, not critical for MVP text chat
-- Emoji reactions — nice-to-have polish, adds UI surface area
-- Search — small message volume in small group, can manually browse
-- Video chat — audio sufficient for RPG sessions
-- Mobile responsiveness — desktop browser only per constraints
-- Admin/moderation UI — small trusted group, use Element or server CLI
+Runner dossier:
+- Display name editing — runner callsign control
+- Avatar upload and display in `RunnerDossierPanel` modal
+- Custom handle, role, bio in `net.shadowrun.runner_dossier` account data (self-visible only in v1.1)
+- Clickable member names open dossier panel (view mode shows displayName + avatar of others)
+- Own profile edit accessible from member panel
+
+Admin dashboard:
+- `react-router@^7` + `/admin` route with auth guard
+- List users with basic details; reset user password (primary admin operation for this group)
+- List all rooms; create room with type selection; delete room with strong confirmation
+- Set `net.shadowrun.room_type` on existing rooms
+
+**Should have — ship with v1.1 if time allows (P2):**
+- Drag-and-drop file upload — paste covers 90% of use case; low risk to defer
+- Image lightbox / full-size view — users will ask once thumbnails ship
+
+**Defer to v1.x after validation:**
+- Cross-user handle/role visibility — account data is private per Matrix spec; needs a separate sharing mechanism (room state event approach documented, deferred to v1.2)
+- Avatar in message timeline — layout change; validate demand first
+- Suspend / deactivate user — rare operation at 8 users
+
+**Defer to v2+:**
+- Edit history view per message — high complexity, low value in a trusted private group
+- Media gallery view — chat timeline serves as gallery at this scale
+- Per-room display name override — conflicts with global profile pattern; unnecessary at 8 users
+
+---
 
 ### Architecture Approach
 
-The architecture uses an event listener bridge pattern connecting matrix-js-sdk (authoritative data source) to Zustand stores (UI state) with careful separation of concerns. Components never directly access SDK state during render — all data flows through event listeners updating stores.
+V1.1 plugs three independent feature clusters into the existing architecture without breaking its invariants: `getMatrixClient()` singleton for all SDK access, Zustand stores as UI state source of truth, CSS Modules only, lib layer abstracting all API calls, and `useRoomTimeline` as the real-time event bridge. The build order is determined by a single dependency: `lib/matrix/media.ts` must precede both chat media features and profile avatar upload. The admin cluster is fully independent and can proceed in parallel once `react-router@^7` is installed.
 
-**Major components:**
-1. **MatrixClient Wrapper** — SDK lifecycle management, event subscription bridge, converts Matrix events to Zustand store updates
-2. **Zustand Store** — Application state for rooms, timelines, auth, voice peers with immer middleware for immutable nested updates
-3. **Timeline Component** — Renders messages with virtualization (react-virtuoso at 500+ messages), handles scrollback pagination preserving scroll position
-4. **WebRTC Manager** — Mesh topology with RTCPeerConnection per peer, Matrix signaling via custom events, audio stream management
-5. **Thread Handler** — Extracts m.thread relations from timeline, aggregates reply counts, manages thread list/detail views
-6. **Room List** — Groups rooms by custom state events (net.shadownet.room_type), shows unread badges and typing indicators
+**New components and their responsibilities:**
 
-**Critical patterns:**
-- Always attach event listeners before calling `client.startClient()` or miss initial sync data
-- Use SDK as source of truth for room/timeline data, Zustand only for UI state (selected room, sidebar state)
-- Implement optimistic updates for sent messages (show immediately with temporary ID, update on server confirmation)
-- Clean up event listeners in useEffect cleanup functions — memory leaks compound rapidly
+| Component | File | Responsibility |
+|-----------|------|---------------|
+| `lib/matrix/media.ts` | Lib | `uploadMedia()`, `mxcToHttp()` — shared primitive for chat and profiles |
+| `lib/matrix/profile.ts` | Lib | Display name, avatar, runner dossier account data read/write |
+| `lib/synapse/admin.ts` | Lib | Synapse Admin API — raw fetch wrapper, all admin operations |
+| `profile-store.ts` | Store | Own profile data, per-user avatar cache, isSaving flag |
+| `RunnerDossierPanel` | Component | Edit own profile / view another runner's public info (modal overlay) |
+| `AvatarDisplay` | Component | MXC-to-HTTP resolution + initials fallback, reusable |
+| `MediaMessage` | Component | Inline image or file download link rendering in chat |
+| `MessageActions` | Component | Hover-revealed edit/delete buttons (shared by both actions) |
+| `AdminLayout` | Component | Admin route shell with auth guard (redirects to `/` if not admin) |
+| `RoomsPanel` | Component | Room table + create/delete/type UI |
+| `UsersPanel` | Component | User table + deactivate/reset password UI |
+
+**Key patterns to follow:**
+- Store MXC URIs in state; resolve to HTTP via `mxcToHttp()` at render time (null-guard the `string | null` return)
+- Optimistic updates in stores for edit/delete/profile save; revert on failure
+- Separate `lib/matrix/` (SDK-based) from `lib/synapse/` (raw fetch) — clear replacement target if homeserver changes
+- All admin API calls live exclusively inside `components/admin/` behind the auth guard
+
+---
 
 ### Critical Pitfalls
 
-Research identified six critical pitfalls requiring immediate attention:
+1. **Authenticated media: `mxcUrlToHttp()` without `useAuthentication: true`** — Synapse 1.146+ (January 2026) enforces authenticated media and returns 404 for old unauthenticated endpoints. Every `mxcUrlToHttp()` call must pass `true` as the final argument. Create a single `getMxcUrl()` utility in `lib/matrix/media.ts` that always passes the flag — prevent this from being a per-callsite decision. This is the highest-impact pitfall: broken images produce no obvious error.
 
-1. **matrix-js-sdk event listener memory leaks** — Forgetting cleanup in React useEffect causes progressive performance degradation, duplicate messages, eventual browser crashes. Prevention: Establish cleanup patterns in first components, monitor `listenerCount()`.
+2. **`m.replace` edit events appended as new messages** — The existing `useRoomTimeline` handler does not check `m.relates_to.rel_type`. Edit events pass through and get appended with their backward-compat `"* edited text"` body as phantom messages. Must check `rel_type === 'm.replace'` and route to `applyEdit()` instead of `addMessage()`. The same filter must be added to `loadInitialTimeline` to prevent orphan messages on room load.
 
-2. **Vite + matrix-js-sdk bundling incompatibility** — CommonJS/ESM conflicts cause "require is not defined" errors in production builds. Prevention: Configure `optimizeDeps` immediately in vite.config.ts, test production builds frequently.
+3. **Sender filter in `useRoomTimeline` blocks own edits** — The existing `if (event.getSender() === userId) return` guard correctly suppresses new message echo but also silently drops `m.replace` and redaction events sent by the local user. Fix: check `m.relates_to.rel_type` before applying the sender filter — allow relation events through even if they are from the local user.
 
-3. **Sync loop desynchronization on network flaps** — Network interruptions corrupt sync tokens causing silent message loss. Prevention: Monitor sync state transitions, implement heartbeat check (warn if no events in 5+ minutes).
+4. **`RoomEvent.Redaction` not subscribed — deleted messages stay visible** — `RoomEvent.Redaction` is a separate event from `RoomEvent.Timeline`. The existing hook only subscribes to `RoomEvent.Timeline`. Add a `RoomEvent.Redaction` listener in the same hook effect with cleanup. The store action should set `isRedacted: true` and replace body with `[message deleted]` (tombstone, not removal — preserves message grouping).
 
-4. **WebRTC mesh NAT traversal failures** — Mesh works locally but fails for remote users behind symmetric NAT without TURN server. Prevention: Surface ICE connection state to users, document network requirements, plan TURN integration.
+5. **Admin API CORS blocked for browser fetch on `/_synapse/admin/` path** — Synapse's built-in CORS covers `/_matrix/*` but not `/_synapse/*`. Verify browser access to `/_synapse/admin/v1/server_version` before any admin UI work begins. If blocked, add CORS headers for `/_synapse/` in the proxy config.
 
-5. **Matrix thread relations (m.thread) API confusion** — Relation-based model creates bugs with thread roots, reply counts, edits. Prevention: Study MSC3440, test edge cases, use SDK helpers correctly.
+Additional pitfalls to watch:
+- `setAccountData` TypeScript generic blocks custom namespaces — use raw fetch for `setRunnerDossier` writes; documented type cast pattern for reads
+- `uploadContent()` returns `{ content_uri }` — validate it starts with `mxc://` before constructing event content
+- `m.image` events need full `info` object — populate `mimetype`, `size`, `w`, `h` or some clients won't render inline
+- Admin room deletion is asynchronous — returns `delete_id` immediately; poll `delete_status` before refreshing list
+- Profile changes (`setDisplayName`) not reflected in existing `senderName` snapshots — resolve own display name live from SDK at render time
 
-6. **CSS animation performance with fullscreen effects** — CRT scanlines/glow cause constant repaints, main thread jank, battery drain. Prevention: Use `will-change`, GPU-accelerated transforms, test on low-end hardware, provide performance toggle.
+---
 
 ## Implications for Roadmap
 
-Based on research, suggested phase structure follows dependency order and risk mitigation:
+Based on the dependency graph in ARCHITECTURE.md and pitfall phase mappings in PITFALLS.md, four build phases are recommended:
 
-### Phase 1: Core SDK Integration (Foundation)
-**Rationale:** Everything depends on Matrix connection. Must establish solid SDK integration patterns before UI complexity. Event listener cleanup patterns set here prevent compounding technical debt.
+### Phase 1: Media Foundation
 
-**Delivers:** Working Matrix client with login, sync state management, event listener bridge to Zustand, basic room list display.
+**Rationale:** `lib/matrix/media.ts` is a dependency of both chat media features and avatar upload in profiles. Building it first and establishing the authenticated MXC URL pattern prevents Pitfall 1 (the most critical) from appearing in any downstream work. This phase also extends `DisplayMessage` type and `loadInitialTimeline` — foundational changes all subsequent media work depends on.
 
-**Addresses:** Authentication & session management, room list, sync loop reliability (FEATURES.md)
+**Delivers:** Upload and display of images and files in chat; paste-to-upload; upload progress indicator; `mxcToHttp()` utility with `useAuthentication: true` baked in.
 
-**Avoids:** Event listener memory leaks (Pitfall #1), Vite bundling issues (Pitfall #2), sync desynchronization (Pitfall #3)
+**Features from FEATURES.md:** Inline image display (P1), file attachments (P1), paste-to-upload (P1), upload progress (P1/P2).
 
-**Validation:** Can login, see sync state, room names in console.
+**Pitfalls to address:**
+- Pitfall 1 (unauthenticated MXC URLs) — established at foundation before any MXC URI is rendered
+- Pitfall 2 (wrong `uploadContent` return property) — validated in `uploadMedia()` with `mxc://` guard
+- Pitfall 3 (missing `info` fields on `m.image`) — enforced as part of `sendImageMessage()` flow
 
-### Phase 2: Text Chat Core (Minimal Viable Chat)
-**Rationale:** Users need to send/receive messages for client to be useful. Room structure informs all future features. Core chat loop validates SDK integration patterns.
+**Research flag:** Standard pattern — SDK APIs verified against installed type definitions. No additional research needed.
 
-**Delivers:** Timeline component with message rendering, composer for sending, optimistic updates, typing indicators, room switching.
+---
 
-**Uses:** React 18 concurrent features (STACK.md), react-markdown with rehype-sanitize for XSS prevention
+### Phase 2: Message Editing and Deletion
 
-**Implements:** Timeline component, MatrixClient wrapper event handlers, message send/receive flow
+**Rationale:** Editing and deletion both modify the same timeline event handling surface touched in Phase 1. They share the `MessageActions` hover component. The `m.replace` pitfalls (Pitfalls 4, 5, 6 in PITFALLS.md) must all be resolved together — `loadInitialTimeline`, the `useRoomTimeline` sender filter, the global unread listener, and the store's `applyEdit`/`applyRedaction` actions are tightly coupled. Doing them in a single phase prevents a broken intermediate state where edits are partially handled.
 
-**Addresses:** Real-time messaging, message history, markdown rendering, typing indicators (FEATURES.md)
+**Delivers:** Inline edit mode with `(edited)` label; message tombstone (`[message deleted]`); admin delete on any message; corrected `loadInitialTimeline` that filters `m.replace` events; corrected sender filter that allows own relation events through; `RoomEvent.Redaction` listener added to `useRoomTimeline`.
 
-**Avoids:** State management desync (Pitfall #8), XSS vectors (Pitfall #11)
+**Features from FEATURES.md:** Edit own messages (P1), delete own messages (P1), admin delete any message (P1), `(edited)` label (table stakes).
 
-**Validation:** Can send/receive messages, see typing indicators, messages appear immediately.
+**Pitfalls to address:**
+- Pitfall 4 (edited messages not updating store) — `applyEdit` action and `m.replace` routing in `useRoomTimeline`
+- Pitfall 5 (own edits blocked by sender filter) — `m.relates_to` check before sender guard
+- Pitfall 6 (orphan `"* "` messages on load) — `m.replace` filter in `loadInitialTimeline`
+- Pitfall 7 (redacted messages not removed from store) — `RoomEvent.Redaction` listener added
+- Pitfall 8 (MessageList grouping breaks on tombstones) — tombstone handling in group logic
+- Pitfall 9 (phantom unread from edit events) — `m.replace` filter in global unread listener in `ChatView`
 
-### Phase 3: Timeline Polish (Expected Features)
-**Rationale:** Enhances core chat with features users expect from modern clients. Pagination requires understanding Timeline structure from Phase 2. Relatively low risk.
+**Research flag:** Well-documented Matrix spec (MSC2676). SDK type definitions verified. No additional research needed.
 
-**Delivers:** Scrollback pagination, message edit/delete, unread indicators, presence, member list panel, basic cyberpunk styling (phosphor green, scanlines, monospace fonts).
+---
 
-**Addresses:** Message editing/deletion, unread indicators, user presence, member list (FEATURES.md)
+### Phase 3: Runner Dossier (Profiles)
 
-**Implements:** Pagination with scroll preservation, power level checks for editing, read receipt tracking
+**Rationale:** Profiles depend on `uploadMedia()` from Phase 1 for avatar upload. This cluster is independent of Phase 2 — it can overlap with editing if two tracks are open. The account data TypeScript typing workaround (Pitfall 15) and namespace conventions (Pitfall 13) must be established at the start of this phase to avoid SDK internal state corruption.
 
-**Avoids:** Pagination breaking thread integrity (Pitfall #9), unread count desync (Pitfall #15)
+**Delivers:** `RunnerDossierPanel` modal with own-profile edit (display name, avatar, handle, role, bio); clickable member names showing other runners' public profiles (display name + avatar only in v1.1 per account data privacy constraint); `AvatarDisplay` reusable component; `profile-store` Zustand store.
 
-**Validation:** Can scroll to load older messages, edit/delete works, unread badges accurate, basic theme applied.
+**Features from FEATURES.md:** Display name editing (table stakes), avatar upload/display (table stakes), custom handle/role/bio in account data (differentiator), profile view for any member (table stakes), own profile edit form (table stakes).
 
-### Phase 4: Forum Threading (Specialized)
-**Rationale:** Complex feature requiring understanding of both Timeline (Phase 2) and SDK event relations. m.thread spec implementation varies by SDK version — needs careful validation.
+**Pitfalls to address:**
+- Pitfall 12 (profile changes not reflected in store) — `RoomMemberEvent.Name` listener + live display name resolution for own messages
+- Pitfall 13 (account data namespace collision) — `net.shadowrun.runner_dossier` namespace established upfront
+- Pitfall 15 (setAccountData TypeScript typing) — raw fetch for writes, documented type cast pattern for reads
 
-**Delivers:** Thread data extraction, ThreadList view, ThreadView timeline filtered to thread, thread creation from composer, custom room types with state events.
+**Research flag:** Well-documented Matrix profile API and account data patterns. The cross-user visibility limitation (account data is private per spec) is a known, accepted constraint for v1.1. No further research needed on this.
 
-**Addresses:** Forum-style threading, custom room types, announcement rooms (FEATURES.md)
+---
 
-**Implements:** Thread handler component, m.thread relation parsing, announcement room power level enforcement
+### Phase 4: Admin Dashboard
 
-**Avoids:** Thread relations confusion (Pitfall #5), client-side power level security issues (Pitfall #14)
+**Rationale:** Fully independent of Phases 1-3 (no shared dependencies). Can be built in parallel after Phase 1 if bandwidth allows, but sequencing it last is safe. Must begin with two pre-flight checks before any UI work: (a) install `react-router@^7` and wire up the `/admin` route with auth guard, and (b) verify browser CORS access to `/_synapse/admin/v1/server_version`. Both blockers must be resolved before any admin component is built.
 
-**Validation:** Can create threads, view thread list with reply counts, reply to threads, announcement rooms enforce send permissions.
+**Delivers:** `/admin` route with auth guard; `AdminLayout` tab shell (Rooms | Users); `RoomsPanel` (list, create, delete, type assignment); `UsersPanel` (list, password reset).
 
-**Research flag:** Needs phase-specific research for m.thread API details and Conduit compatibility.
+**Features from FEATURES.md:** Separate `/admin` route (table stakes), admin auth guard (table stakes), list/reset users (table stakes), list/create/delete/type rooms (table stakes).
 
-### Phase 5: WebRTC Voice (Complex Integration)
-**Rationale:** Highest complexity, independent from text chat. Can be developed in parallel with Phase 4 if needed. Requires only Phase 1 (Matrix event sending) as dependency.
+**Pitfalls to address:**
+- Pitfall 10 (Admin API 403 on regular token) — admin status check at `AdminLayout` mount; redirect to `/` if not admin
+- Pitfall 11 (async room deletion) — poll `delete_status` before refreshing room list and showing success
+- Pitfall 14 (Admin API CORS blocked) — verify browser CORS access to `/_synapse/admin/` before any UI work
 
-**Delivers:** WebRTC Manager service, signaling via Matrix custom events (net.shadownet.webrtc), peer connection lifecycle, audio stream handling, voice UI (peer list, mute, speaking indicators).
+**Research flag:** Confirm which room delete endpoint to use (v1 synchronous vs v2 async) against the actual running Synapse version on the dev Podman container. Also validate that `/_synapse/admin/` is accessible from the browser before building any admin UI.
 
-**Uses:** Native WebRTC API with mesh topology (STACK.md), Matrix events for signaling
-
-**Implements:** WebRTC Manager component, mesh topology with N*(N-1)/2 connections, ICE candidate exchange
-
-**Addresses:** WebRTC voice chat (FEATURES.md)
-
-**Avoids:** NAT traversal failures (Pitfall #4), signaling message storms (Pitfall #10)
-
-**Validation:** Can connect to voice, hear peers, mute works, ICE state surfaced to UI, graceful degradation on connection failure.
-
-**Research flag:** Needs phase-specific research for STUN/TURN configuration and ICE failure handling patterns.
-
-### Phase 6: Aesthetic Layer (Final Polish)
-**Rationale:** Visual polish doesn't affect functionality. Can be applied incrementally after all functional phases stable. CSS-only work, no SDK complexity.
-
-**Delivers:** CRT effects (scanlines, glow, phosphor colors optimized for performance), theatrical boot-sequence login, glitch effects on hover, sound effect hooks (stubbed).
-
-**Addresses:** Cyberpunk terminal aesthetic, theatrical boot-sequence login, sound effect hooks (FEATURES.md)
-
-**Avoids:** CSS animation performance issues (Pitfall #6)
-
-**Validation:** Aesthetic matches spec, login sequence plays, effects maintain 60 FPS, performance toggle available.
+---
 
 ### Phase Ordering Rationale
 
-**Dependency-driven order:**
-- Phase 1 foundation required for all others (Matrix connection)
-- Phase 2-3 linear (timeline polish needs core timeline)
-- Phase 4-5 can parallelize (independent after Phase 1)
-- Phase 6 pure CSS overlay (no functional dependencies)
-
-**Risk-mitigation grouping:**
-- Critical pitfalls (#1-3) addressed immediately in Phase 1
-- WebRTC pitfall (#4) isolated to Phase 5 (won't block other features)
-- Thread pitfall (#5) contained in Phase 4 (defer until needed)
-- Performance pitfall (#6) handled last in Phase 6 (aesthetic)
-
-**Architecture-aligned grouping:**
-- Phase 1-3 build core MatrixClient integration patterns
-- Phase 4 adds specialized event relation handling
-- Phase 5 adds parallel WebRTC subsystem
-- Phase 6 pure presentation layer
+- **Media first** because it is the only cross-cluster dependency (`uploadMedia` is required by avatar upload in profiles)
+- **Editing + deletion together** because the pitfalls are tightly coupled across `loadInitialTimeline`, `useRoomTimeline`, the sender filter, and the store — fixing them piecemeal creates temporary broken states
+- **Profiles third** because they depend on Phase 1 media but are otherwise independent; can overlap with Phase 2 if two tracks are open
+- **Admin fourth (or parallel)** because it is fully independent; parallel execution is possible after Phase 1
 
 ### Research Flags
 
-**Phases likely needing deeper research during planning:**
-- **Phase 4 (Forum Threading):** m.thread API details vary by matrix-js-sdk version, Conduit thread aggregation support unclear, complex relation model needs validation
-- **Phase 5 (WebRTC Voice):** STUN/TURN server configuration patterns, ICE failure recovery strategies, mesh scaling limits need empirical testing at 8+ peers
+Phases likely needing deeper research during planning:
+- **Phase 4 (Admin):** Confirm the room delete endpoint (v1 synchronous vs v2 async) against the actual installed Synapse version. Validate browser CORS for `/_synapse/admin/` before implementation begins.
 
-**Phases with standard patterns (skip research-phase):**
-- **Phase 1 (Core SDK):** Well-documented Matrix client initialization patterns, established React + SDK integration examples
-- **Phase 2 (Text Chat):** Standard timeline rendering, message sending is core SDK functionality
-- **Phase 3 (Timeline Polish):** Pagination, editing, presence are mature Matrix features with clear SDK APIs
-- **Phase 6 (Aesthetic):** Pure CSS, no domain-specific complexity
+Phases with standard patterns (skip research-phase):
+- **Phase 1 (Media):** SDK methods verified against installed type definitions. Authenticated media pattern is a known, documented requirement with a clear fix.
+- **Phase 2 (Editing/Deletion):** MSC2676 is a stable, implemented spec. All pitfalls are identified with concrete fixes.
+- **Phase 3 (Profiles):** Matrix profile API and account data are stable, well-documented patterns. TypeScript typing workaround is identified and documented.
+
+---
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | MEDIUM | Technology choices well-justified but all versions based on Jan 2025 training data — require npm verification. Vite + matrix-js-sdk config pattern is proven but version-specific. |
-| Features | HIGH | Feature categorization (table stakes vs differentiators vs anti-features) based on Matrix protocol understanding and client comparison. Phased rollout matches dependency graph. |
-| Architecture | MEDIUM | Event listener bridge pattern and state management approach are standard for React + SDK integration. Specific SDK APIs (threading, presence) need current documentation verification. |
-| Pitfalls | MEDIUM | Memory leak, bundling, sync desync, WebRTC NAT issues are well-documented. Thread relations and Conduit compatibility need empirical validation. |
+| Stack | HIGH | All SDK method signatures verified against installed `matrix-js-sdk@41.0.0-rc.0` type definitions; react-router v7 version confirmed via npm; no speculation |
+| Features | HIGH | Matrix spec stable; Synapse Admin API well-documented; codebase fully inspected to identify all extension points; feature categorization based on known user workflows |
+| Architecture | HIGH | Existing codebase directly inspected (February 2026); all stores, hooks, components, and lib files read; integration points are concrete, not speculative |
+| Pitfalls | MEDIUM-HIGH | Authenticated media enforcement verified via official Matrix blog + Synapse changelog; SDK `m.replace` handling from direct codebase analysis; Synapse CORS from community docs (MEDIUM); room delete async behavior from official Synapse docs (HIGH) |
 
-**Overall confidence:** MEDIUM
-
-Research provides solid architectural foundation and identifies critical risks, but lacks external verification due to tool unavailability. Patterns and technology choices are sound based on Matrix protocol knowledge and React best practices, but specific versions, SDK APIs, and Conduit compatibility require validation during implementation.
+**Overall confidence: HIGH**
 
 ### Gaps to Address
 
-**High-priority gaps (validate before implementation):**
-- **matrix-js-sdk current version and API surface:** Verify thread support (`room.getThreads()`), timeline methods, event relation helpers against current SDK docs
-- **Conduit homeserver compatibility:** Test custom state events (net.shadownet.room_type), thread aggregation, presence reliability against actual Conduit instance
-- **Package versions:** All npm package versions are provisional (Jan 2025) — verify current stable versions, check for breaking changes
-- **WebRTC STUN/TURN requirements:** Determine if STUN alone sufficient for target network topology, when TURN becomes necessary
+- **React-router version inconsistency between research files:** STACK.md recommends `react-router@^7`; FEATURES.md references `react-router-dom@^6`. Resolution: use `react-router@^7`. The FEATURES.md note about breaking API changes in v7 applies to file-based routing and data APIs — neither of which this project uses. The simple routing pattern required here is unchanged.
 
-**Medium-priority gaps (validate during phase planning):**
-- **Thread implementation patterns:** Specific SDK helpers for aggregating thread replies, handling edits within threads, reply count accuracy
-- **CSS performance on target hardware:** Validate CRT effect performance targets (60 FPS) on actual deployment hardware
-- **Zustand patterns for Matrix events:** Verify immer middleware compatibility with Matrix event object structures
+- **Cross-user profile field visibility (v1.2):** Runner handle, role, and bio are stored in account data which is private per Matrix spec. Other users can only see `displayName` and `avatarUrl` in v1.1. The v1.2 sharing mechanism (room state event `net.shadowrun.runner_dossier.<userId>`) is documented but the canonical room selection and UX design are unresolved. Flag this for a dedicated research task when v1.2 is planned.
 
-**Handling strategy:**
-- Phase 1: Validate Vite config, SDK initialization patterns immediately during setup
-- Phase 4: Trigger `/gsd:research-phase` for thread API details before implementation
-- Phase 5: Trigger `/gsd:research-phase` for WebRTC configuration patterns before implementation
-- All phases: Test against actual Conduit instance early and often (Pitfall #7)
+- **Synapse version on dev server:** Admin API CORS behavior and the specific room delete endpoint to use depend on the installed Synapse version. The dev environment uses `matrixdotorg/synapse:latest` in a Podman container. Confirm the running version before beginning Phase 4.
+
+- **Authenticated media and blob URLs:** For strict Synapse authenticated media implementations, `<img src>` with an HTTP URL generated by `mxcUrlToHttp(..., true)` may still fail if the media endpoint requires an Authorization header that the browser `<img>` tag cannot send. For a LAN-hosted Synapse with same-origin or permissive CORS config this is unlikely to be an issue. Validate that images load correctly in the actual dev environment before adding blob URL proxy complexity.
+
+---
 
 ## Sources
 
-### Primary (MEDIUM confidence)
-- Matrix Client-Server API specification (r0.6.1+) via training data
-- matrix-js-sdk documentation patterns via training data
-- WebRTC standards (RFC 8825, RFC 8826) via training data
-- React 18 concurrent features documentation via training data
+### Primary (HIGH confidence)
+- `node_modules/matrix-js-sdk/lib/client.d.ts` (v41.0.0-rc.0) — all SDK method signatures verified
+- `node_modules/matrix-js-sdk/lib/http-api/interface.d.ts` — `UploadOpts`, `UploadResponse`, `FileType`
+- `node_modules/matrix-js-sdk/lib/@types/events.d.ts` — `ReplacementEvent`, `RoomMessageEventContent`, `RelationType`
+- `node_modules/matrix-js-sdk/lib/@types/media.d.ts` — `ImageInfo`, `FileContent`, `ImageContent`
+- Matrix spec MSC2676 (message editing): https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/2676-message-editing.md
+- MSC3916 (authenticated media): https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/3916-authentication-for-media.md
+- Synapse User Admin API: https://matrix-org.github.io/synapse/latest/admin_api/user_admin_api.html
+- Synapse Room Admin API: https://matrix-org.github.io/synapse/latest/admin_api/rooms.html
+- Codebase direct inspection — all files in `src/` (February 2026)
 
 ### Secondary (MEDIUM confidence)
-- Element Web architectural patterns (reference Matrix client implementation)
-- Hydrogen Web architectural patterns (lightweight Matrix client reference)
-- Vite documentation for CommonJS/ESM bundling patterns
-- MSC3440 (Matrix threading spec) via training data
+- Synapse Admin API overview: https://matrix-org.github.io/synapse/latest/usage/administration/admin_api/
+- react-router npm registry: npmjs.com/package/react-router — v7.13.0 current, React 19 compatible
+- Matrix v1.11 authenticated media announcement: https://matrix.org/blog/2024/06/20/matrix-v1.11-release/
+- Synapse admin-status-change-requires-restart issue #18783: https://github.com/element-hq/synapse/issues/18783
+- Synapse Admin CORS (synapse-admin project docs): https://github.com/etkecc/synapse-admin/blob/main/docs/cors-credentials.md
+- `uploadContent` regression in matrix-js-sdk v21: https://github.com/matrix-org/matrix-react-sdk/pull/9549
+- MSC2676 message editing spec: https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/2676-message-editing.md
 
-### Tertiary (LOW confidence - requires validation)
-- Conduit homeserver feature coverage (outside primary training focus)
-- Specific matrix-js-sdk version capabilities for threading
-- Current npm package versions (all based on Jan 2025 cutoff)
-
-**Critical disclaimer:** All external research tools (WebSearch, WebFetch, Context7) were unavailable during research. All recommendations based solely on training data (knowledge cutoff January 2025) and **MUST be verified** against current official documentation before implementation.
-
-**Required verification steps:**
-1. Check npm for current versions: matrix-js-sdk, react, vite, zustand, react-markdown
-2. Review matrix-js-sdk documentation for thread API, timeline methods
-3. Test Vite configuration with current matrix-js-sdk version
-4. Validate WebRTC patterns against target browser versions
-5. Test all assumptions against actual Conduit homeserver instance
+### Tertiary (LOW confidence)
+- Synapse 1.146 enforces authenticated media (third-party issue report) — monitor official Synapse changelog for explicit confirmation
 
 ---
-*Research completed: 2026-02-21*
+*Research completed: 2026-02-23*
 *Ready for roadmap: yes*

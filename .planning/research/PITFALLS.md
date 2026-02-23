@@ -1,546 +1,722 @@
-# Domain Pitfalls: Matrix Chat Client
+# Pitfalls Research
 
-**Domain:** Real-time chat client with Matrix protocol, WebRTC voice, cyberpunk aesthetic
-**Researched:** 2026-02-21
-**Confidence:** MEDIUM (based on training data, Matrix SDK documentation patterns, WebRTC standards)
+**Domain:** Matrix media, message editing/deletion, user profiles, Synapse Admin API — additions to existing matrix-js-sdk client
+**Researched:** 2026-02-23
+**Confidence:** MEDIUM-HIGH (authenticated media change verified via official Matrix blog; SDK patterns from matrix-js-sdk docs and GitHub issues; Synapse Admin API from official docs; Zustand pitfalls from codebase analysis + known patterns)
+
+---
 
 ## Critical Pitfalls
 
-Mistakes that cause rewrites or major issues.
+### Pitfall 1: Authenticated Media — mxcUrlToHttp() Produces Broken URLs on Synapse 1.146+
 
-### Pitfall 1: matrix-js-sdk Event Listener Memory Leaks
-**What goes wrong:** Forgetting to remove event listeners when components unmount causes memory leaks that compound over time. With React's frequent re-renders and component lifecycle, a client can accumulate hundreds of duplicate listeners within hours of normal use. This manifests as increasingly sluggish UI, delayed message rendering, and eventually browser tab crashes.
+**What goes wrong:**
+Any code that renders MXC URIs as `<img src>` or `<a href>` by calling `client.mxcUrlToHttp()` without the `useAuthentication: true` flag will produce unauthenticated download URLs (old `/_matrix/media/v3/download/` endpoints). Synapse 1.146+ (released January 2026) returns 404 for these old unauthenticated endpoints. Avatar images in profiles, inline images in messages, and file attachment download links will silently break.
 
-**Why it happens:** The Matrix client (`MatrixClient` instance) is long-lived (session-scoped), but React components mount/unmount frequently. Each component that calls `client.on('Room.timeline', handler)` adds a listener. If not removed in cleanup, the handler persists even after component unmount. With sync loops firing events constantly, handlers pile up exponentially.
+**Why it happens:**
+Matrix v1.11 (June 2024) introduced authenticated media via MSC3916. Synapse 1.139 enabled it by default in September 2024; Synapse 1.146 enforces it with the old endpoints returning 404. The `mxcUrlToHttp()` function has a `useAuthentication` parameter added to support this, but the default is `false` for backward compatibility. Developers using the old call signature without the parameter get broken URLs on enforcing servers.
 
-**Consequences:**
-- Progressive performance degradation (seconds-long delays after 30+ minutes)
-- Browser memory exhaustion (tab crashes at ~2GB RAM usage)
-- Duplicate message rendering (same message appears multiple times)
-- Event handlers firing from "dead" component closures with stale state
-
-**Prevention:**
-```typescript
-// WRONG: Leaks handler on every re-render
-useEffect(() => {
-  matrixClient.on('Room.timeline', handleNewMessage);
-}, [dependency]); // Missing cleanup!
-
-// CORRECT: Always cleanup listeners
-useEffect(() => {
-  const handler = (event, room, toStartOfTimeline) => {
-    handleNewMessage(event, room, toStartOfTimeline);
-  };
-  matrixClient.on('Room.timeline', handler);
-
-  return () => {
-    matrixClient.removeListener('Room.timeline', handler);
-  };
-}, [matrixClient]); // Stable dependency
-```
-
-**Detection:**
-- Monitor `matrixClient.listenerCount('Room.timeline')` in dev tools
-- Watch for duplicate log statements from event handlers
-- Profile memory growth over 30+ minute sessions
-- Check React DevTools for stale closures
-
-**Phase mapping:** Phase 1 (Core Chat) — establish listener patterns early before complexity grows
-
----
-
-### Pitfall 2: Vite + matrix-js-sdk CommonJS/ESM Incompatibility
-**What goes wrong:** `matrix-js-sdk` historically ships with mixed CommonJS/ESM modules and deep dependencies (like `olm`, `matrix-events-sdk`) that don't play nicely with Vite's native ESM-first approach. Without proper `optimizeDeps` configuration, you get runtime errors like `exports is not defined`, `require is not a function`, or mysterious null imports that only appear in production builds (not dev server).
-
-**Why it happens:** Vite assumes pure ESM. matrix-js-sdk has evolved from a CommonJS past and has transitive dependencies that still use `require()`. Vite's dev server may polyfill these, but production builds (via Rollup) fail. The SDK also uses conditional exports that confuse some bundlers.
-
-**Consequences:**
-- App works in `vite dev` but crashes in production build
-- Hours spent debugging "works on my machine" issues
-- Emergency rollbacks after deployment
-- Unclear error messages pointing to vendor code
-
-**Prevention:**
-```typescript
-// vite.config.ts
-export default defineConfig({
-  optimizeDeps: {
-    include: [
-      'matrix-js-sdk',
-      'matrix-js-sdk/lib/crypto/olmlib',
-      'matrix-events-sdk',
-    ],
-    // Force pre-bundling to handle CJS dependencies
-  },
-  build: {
-    commonjsOptions: {
-      include: [/matrix-js-sdk/, /node_modules/],
-    },
-  },
-  resolve: {
-    alias: {
-      // If using crypto (future): may need to alias Node built-ins
-    },
-  },
-});
-```
-
-**Detection:**
-- Test production builds frequently (`npm run build && npm run preview`)
-- Watch for `exports is not defined` or `require is not a function` in browser console
-- CI pipeline should test built artifacts, not just dev server
-
-**Phase mapping:** Phase 0 (Setup) — configure before writing client code
-
----
-
-### Pitfall 3: Sync Loop State Desynchronization on Network Flaps
-**What goes wrong:** When network connectivity flaps (drops briefly, reconnects), the sync loop can enter a broken state where it thinks it's syncing but is actually stuck on a stale `since` token. New messages arrive on the server but never appear in the client. Users don't realize they're not seeing new activity until someone mentions a message they can't see.
-
-**Why it happens:** The sync loop maintains a `since` token to track incremental sync progress. If a network error interrupts mid-sync, the client may cache a partial/invalid token. On reconnect, it resumes from the bad token, skipping messages. The SDK's retry logic doesn't always detect this — it gets 200 OK responses with empty timelines and assumes "no new data."
-
-**Consequences:**
-- Silent message loss (no error shown to user)
-- Users miss critical messages (time-sensitive coordination fails)
-- Debugging requires server log correlation (hard to reproduce)
-- Trust erosion ("the chat is broken")
-
-**Prevention:**
-```typescript
-// Monitor sync state transitions
-matrixClient.on('sync', (state, prevState, data) => {
-  if (state === 'ERROR' && data?.error) {
-    // Network error — clear potentially corrupt sync state
-    console.error('Sync error, will attempt full resync', data.error);
-  }
-
-  if (prevState === 'ERROR' && state === 'PREPARED') {
-    // Recovered from error — consider forcing initial sync
-    console.warn('Sync recovered, verifying timeline continuity');
-  }
-
-  // Log state changes for debugging
-  console.log(`Sync: ${prevState} -> ${state}`);
-});
-
-// Implement heartbeat check: if no events received in 5+ minutes, suspect stuck sync
-let lastEventTime = Date.now();
-matrixClient.on('Room.timeline', () => {
-  lastEventTime = Date.now();
-});
-
-setInterval(() => {
-  if (Date.now() - lastEventTime > 5 * 60 * 1000) {
-    console.warn('No events received in 5 minutes, possible sync stall');
-    // Consider UI indicator or forced restart
-  }
-}, 60 * 1000);
-```
-
-**Detection:**
-- User reports "I don't see the message [person] sent"
-- Server logs show events sent but client never renders them
-- Sync state stuck in `SYNCING` for extended periods
-- Network tab shows successful sync requests but no timeline updates
-
-**Phase mapping:** Phase 1 (Core Chat) — critical for reliability
-
----
-
-### Pitfall 4: WebRTC Mesh Connectivity Fails Behind Symmetric NAT
-**What goes wrong:** WebRTC peer-to-peer mesh works perfectly in local testing (same network, no NAT), but fails completely when users are behind symmetric NAT or restrictive firewalls. Peers exchange ICE candidates via Matrix signaling, but never establish connections. Voice room shows "connected" but no audio flows.
-
-**Why it happens:** WebRTC ICE needs either direct peer-to-peer connectivity or a TURN relay server for NAT traversal. In a mesh (N peers all connected to each other), every peer pair must successfully traverse NAT. Symmetric NAT randomizes ports per connection, making hole-punching unreliable. Without a TURN server, connections silently fail. The project constraints explicitly exclude TURN ("assumes same-network peers"), which makes this a landmine for distributed users.
-
-**Consequences:**
-- Voice chat unusable for remote users (appears to work but doesn't)
-- No error feedback (ICE failures are silent)
-- Peer connections stuck in `checking` or `failed` state indefinitely
-- Confusing UX: "Why can they hear each other but not me?"
-
-**Prevention:**
-```typescript
-// Detect ICE connection failures and surface to user
-peerConnection.oniceconnectionstatechange = () => {
-  console.log('ICE state:', peerConnection.iceConnectionState);
-
-  if (peerConnection.iceConnectionState === 'failed') {
-    // Connection failed — likely NAT traversal issue
-    showErrorToast('Voice connection failed. Check network/firewall settings.');
-  }
-
-  if (peerConnection.iceConnectionState === 'disconnected') {
-    // Temporary disconnection — may recover
-    showWarningIndicator('Voice connection unstable...');
-  }
-};
-
-// Provide TURN server configuration (even if optional/future)
-const rtcConfig = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' }, // Public STUN
-    // TURN server needed for production:
-    // { urls: 'turn:turn.example.com:3478', username: '...', credential: '...' }
-  ],
-};
-
-// Collect ICE candidates and log failures
-peerConnection.onicecandidateerror = (event) => {
-  console.error('ICE candidate error:', event.errorCode, event.errorText);
-  // Surface to monitoring/debugging UI
-};
-```
-
-**Detection:**
-- `iceConnectionState` never reaches `connected` or `completed`
-- Browser console shows "ICE failed" or "no candidate pairs"
-- Voice works for some users but not others (correlates with network location)
-- Network tab shows ICE candidates exchanged but no RTP traffic
-
-**Phase mapping:** Phase 2 (Voice Chat) — critical blocker for distributed users
-
-**Mitigation options:**
-1. Document network requirements clearly ("same network only for MVP")
-2. Add ICE state monitoring with user-facing error messages
-3. Plan TURN server integration for post-MVP
-4. Consider fallback to SFU architecture (requires server component)
-
----
-
-### Pitfall 5: Matrix Thread Relations (`m.thread`) API Confusion
-**What goes wrong:** Matrix threading uses a relation-based model (`m.relates_to` with `rel_type: 'm.thread'`) that's conceptually simple but operationally complex. Developers often misunderstand:
-- Thread roots vs thread replies (root has no relation, replies point to root)
-- `event.threadRootId` may be undefined for root events
-- Edits/deletions of thread replies need special handling
-- Thread reply counts require manual aggregation or SDK helpers that may not exist
-
-This leads to bugs like: threads not showing replies, reply counts wrong, edited messages appearing twice, thread UI breaking on edge cases.
-
-**Why it happens:** The Matrix spec evolved threading late (MSC3440) and implementation patterns are still stabilizing. Documentation is sparse. The SDK provides some helpers (`eventGetEffectiveRelation()`, `getThread()`) but they're not intuitive. Developers expect a clean parent-child model but get a flat event list with relation metadata.
-
-**Consequences:**
-- Forum channels show zero replies when replies exist
-- Users can't navigate to thread roots
-- Editing a thread reply creates a duplicate instead of updating
-- Thread "last activity" timestamp wrong (shows creation not latest reply)
-
-**Prevention:**
-```typescript
-// Correctly identify thread roots vs replies
-function isThreadRoot(event: MatrixEvent): boolean {
-  // Root has no m.thread relation
-  const relation = event.getRelation();
-  return relation?.rel_type !== 'm.thread';
-}
-
-function getThreadRoot(event: MatrixEvent): MatrixEvent | null {
-  const relation = event.getRelation();
-  if (relation?.rel_type === 'm.thread') {
-    const rootId = relation.event_id;
-    return matrixClient.getRoom(event.getRoomId())?.findEventById(rootId) || null;
-  }
-  return null; // This event is a root or unthreaded
-}
-
-// Aggregate thread replies correctly
-function getThreadReplies(rootEvent: MatrixEvent): MatrixEvent[] {
-  const room = matrixClient.getRoom(rootEvent.getRoomId());
-  const allEvents = room?.getLiveTimeline().getEvents() || [];
-
-  return allEvents.filter(event => {
-    const relation = event.getRelation();
-    return relation?.rel_type === 'm.thread' &&
-           relation.event_id === rootEvent.getId();
-  });
-}
-
-// Handle edits within threads
-function getEditedContent(event: MatrixEvent): string {
-  const replacementEvent = event.replacingEvent();
-  if (replacementEvent) {
-    return replacementEvent.getContent()['m.new_content']?.body || '';
-  }
-  return event.getContent().body || '';
-}
-```
-
-**Detection:**
-- Thread UI shows "0 replies" when replies visible in timeline
-- Clicking thread root navigates to wrong message
-- Editing thread reply creates duplicate message
-- Dev console shows warnings about missing `threadRootId`
-
-**Phase mapping:** Phase 2 (Forum Channels) — defer until threading feature needed
-
----
-
-### Pitfall 6: CSS Animation Performance with Fullscreen Effects
-**What goes wrong:** The cyberpunk aesthetic requires CRT effects (scanlines, glow, flicker). Implementing these naively with CSS animations causes:
-- Constant repaints (60 FPS animation of fullscreen overlays)
-- Main thread jank (UI freezes during typing)
-- Battery drain on laptops
-- Worse on Firefox than Chrome (rendering engine differences)
-
-A scanline overlay animated with `background-position` or a flicker effect with `opacity` keyframes triggers full-layer repaints every frame. Combined with text glow (`text-shadow` or `filter: drop-shadow()`), this can drop frame rates below 30 FPS on mid-range hardware.
-
-**Why it happens:** Developers underestimate CSS performance. "It's just CSS" seems lightweight, but fullscreen effects are expensive. Properties like `background-position`, `box-shadow`, `filter`, and `opacity` (on large layers) trigger compositing or paint operations. Browsers can't optimize what they don't know is coming.
-
-**Consequences:**
-- Sluggish typing (200ms+ input lag)
-- Janky scrolling in message timeline
-- High CPU usage even when idle
-- Users disable effects (defeating the aesthetic goal)
-
-**Prevention:**
-```css
-/* BAD: Animates expensive properties */
-.scanlines {
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    rgba(0, 255, 65, 0.1) 1px,
-    transparent 2px
-  );
-  animation: scanline-move 8s linear infinite; /* Triggers repaint every frame */
-}
-@keyframes scanline-move {
-  from { background-position: 0 0; }
-  to { background-position: 0 100%; }
-}
-
-/* GOOD: Use transform and will-change for GPU acceleration */
-.scanlines {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    rgba(0, 255, 65, 0.1) 1px,
-    transparent 2px
-  );
-  pointer-events: none;
-  will-change: transform; /* Hint to browser: composite this on GPU */
-}
-
-/* For glow effects, use separate layer with will-change */
-.text-glow {
-  text-shadow: 0 0 10px #00ff41;
-  will-change: opacity; /* Only if animating opacity */
-}
-
-/* Use CSS containment to limit repaint scope */
-.message-container {
-  contain: layout style paint; /* Isolate from fullscreen effects */
-}
-```
-
-**Additional strategies:**
-- Static scanlines (no animation) — still looks retro
-- Toggle for "performance mode" (disable effects)
-- Use `requestAnimationFrame()` for JS-controlled animations (throttle to lower FPS)
-- Test on lower-end hardware early
-
-**Detection:**
-- Chrome DevTools Performance tab shows constant "Paint" and "Composite Layers"
-- Frame rate drops below 60 FPS when typing
-- Task Manager shows high GPU usage while idle
-- Users complain about lag
-
-**Phase mapping:** Phase 3 (Aesthetic Polish) — optimize before adding effects
-
----
-
-## Moderate Pitfalls
-
-### Pitfall 7: Conduit-Specific Spec Compliance Gaps
-**What goes wrong:** Conduit is a lightweight Matrix homeserver implementation with incomplete spec coverage. Features that work on Synapse (reference implementation) may fail silently or return unexpected responses on Conduit. Common gaps:
-- Presence may not update reliably
-- Read receipts (`m.read`) might not propagate
-- Power level changes could have edge case bugs
-- Admin/moderator APIs may be missing
-
-**Prevention:**
-- Test all features against the actual Conduit instance early
-- Check Conduit's GitHub issues for known limitations
-- Have fallback UI for missing features (e.g., "Presence unavailable")
-- Don't assume spec compliance — validate empirically
-
-**Phase mapping:** Phase 1 (Core Chat) — discover gaps early during integration
-
----
-
-### Pitfall 8: State Management Desync with Zustand + Matrix Events
-**What goes wrong:** Using Zustand for chat state (messages, rooms, typing indicators) while also relying on Matrix SDK's internal state creates dual sources of truth. Developers manually sync Matrix events into Zustand stores, but miss edge cases:
-- Event ordering discrepancies (Zustand update before Matrix SDK processes)
-- Duplicate updates (both Zustand and SDK trigger re-renders)
-- Stale reads (component reads Zustand while SDK has newer data)
-
-**Prevention:**
-- Decide on single source of truth: either Zustand owns state (sync from Matrix) OR use SDK's built-in state (access via `MatrixClient` methods)
-- Prefer SDK as source of truth for room/timeline data (it handles ordering, relations, edits)
-- Use Zustand only for UI-specific state (selected room, sidebar collapsed, theme settings)
+**How to avoid:**
+Always pass `useAuthentication: true` when calling `mxcUrlToHttp()`. For inline images rendered in React, media cannot be used as a plain `src` URL — the fetch must go through an authenticated proxy or the SDK's blob URL mechanism. The cleanest approach is a small utility function:
 
 ```typescript
-// ANTI-PATTERN: Duplicating Matrix state in Zustand
-const useChatStore = create((set) => ({
-  messages: [],
-  addMessage: (msg) => set((state) => ({ messages: [...state.messages, msg] })),
-}));
-
-// BETTER: Zustand for UI state, SDK for data
-const useUIStore = create((set) => ({
-  selectedRoomId: null,
-  sidebarOpen: true,
-  setSelectedRoom: (id) => set({ selectedRoomId: id }),
-}));
-
-// Read messages directly from SDK in components
-const room = matrixClient.getRoom(selectedRoomId);
-const messages = room?.getLiveTimeline().getEvents() || [];
+// In lib/matrix/media.ts
+export function getMxcUrl(
+  client: MatrixClient,
+  mxcUri: string,
+  width?: number,
+  height?: number
+): string | null {
+  return client.mxcUrlToHttp(
+    mxcUri,
+    width,
+    height,
+    'scale',
+    false,
+    false,
+    true  // useAuthentication — required for Synapse 1.146+
+  )
+}
 ```
 
-**Phase mapping:** Phase 1 (Core Chat) — establish state patterns early
+For `<img>` tags, wrap in a component that generates blob URLs via an authenticated fetch if the homeserver requires it. The matrix-js-sdk docs warn that in future versions `useAuthentication: true` will become mandatory.
+
+**Warning signs:**
+- Avatar images fail to load (broken image icons in member panel and profiles)
+- Inline images in chat appear as broken image icons
+- Browser network tab shows 404 on `/_matrix/media/v3/download/` requests
+- Works locally but fails after Synapse upgrade
+
+**Phase to address:**
+Media upload phase — set the authenticated URL pattern before the first MXC URI is rendered.
 
 ---
 
-### Pitfall 9: Pagination Breaks Thread Timeline Integrity
-**What goes wrong:** Loading older messages via `scrollback()` / `paginateEventTimeline()` can introduce messages into the timeline that weren't there before, invalidating indices used for rendering. If thread replies arrive out of order during pagination, the thread view can show replies before roots or miss connections entirely.
+### Pitfall 2: uploadContent() Return Value Has Changed — Wrong Property Extracts Empty String
 
-**Prevention:**
-- Re-sort events after pagination completes
-- Use stable keys (event IDs) not array indices for React keys
-- Invalidate derived state (thread aggregations) when new events load
+**What goes wrong:**
+Code that reads `result.content_uri` from `client.uploadContent()` gets `undefined` in recent matrix-js-sdk versions (v21+). The upload succeeds but the extracted MXC URI is empty, so the message event is sent with `url: ""`. The message appears to send but no image/file is visible.
 
-**Phase mapping:** Phase 1 (Core Chat) — handle during pagination implementation
+**Why it happens:**
+The SDK went through a breaking change in v21 that restructured the upload response. The current return type is `{ content_uri: string }` matching the Matrix spec's `/_matrix/media/v3/upload` response body. However, some older documentation and tutorials reference a `uri` property on a different wrapper object. The breakage is invisible if TypeScript types are ignored — no error thrown, just undefined assigned silently.
 
----
+**How to avoid:**
+Always use `const { content_uri } = await client.uploadContent(file, opts)` and validate that `content_uri` is a non-empty string starting with `mxc://` before constructing the message event. Add a guard:
 
-### Pitfall 10: WebRTC Signaling Message Storms in Mesh Topology
-**What goes wrong:** In a mesh with N peers, each peer sends ICE candidates to N-1 others. With trickling ICE (candidates arrive over time), this generates O(N²) signaling messages. For 8 peers, that's ~56 peer connections and potentially hundreds of ICE candidate messages flooding the Matrix room in seconds.
-
-**Prevention:**
-- Batch ICE candidates (collect for 100ms, send as array)
-- Use `iceGatheringState === 'complete'` to send final batch
-- Filter out redundant candidates (same IP/port/protocol)
-
-**Phase mapping:** Phase 2 (Voice Chat) — optimize during WebRTC implementation
-
----
-
-## Minor Pitfalls
-
-### Pitfall 11: Markdown Rendering XSS Vectors
-**What goes wrong:** Using `react-markdown` with default settings allows arbitrary HTML in messages. A malicious user (or compromised account) can inject `<script>` tags or event handlers.
-
-**Prevention:**
 ```typescript
-import ReactMarkdown from 'react-markdown';
-import rehypeSanitize from 'rehype-sanitize';
-
-<ReactMarkdown rehypePlugins={[rehypeSanitize]}>
-  {messageContent}
-</ReactMarkdown>
+const { content_uri } = await client.uploadContent(blob, {
+  type: mimeType,
+  name: fileName,
+})
+if (!content_uri || !content_uri.startsWith('mxc://')) {
+  throw new Error(`Upload returned invalid MXC URI: ${content_uri}`)
+}
 ```
 
-**Phase mapping:** Phase 1 (Core Chat) — include from start
+**Warning signs:**
+- Images sent without error but no image renders in chat
+- Message event arrives with `url: ""` or `url: undefined`
+- Upload to server succeeds (200 response) but rendered message is broken
+
+**Phase to address:**
+Media upload phase — validate URI immediately after upload before any event construction.
 
 ---
 
-### Pitfall 12: Typing Indicators Spam with Frequent Updates
-**What goes wrong:** Sending typing notifications on every keystroke creates unnecessary traffic. Matrix rate-limits typing events (usually 1 per 3-5 seconds), but excessive calls still waste bandwidth.
+### Pitfall 3: m.image Events Missing Required `info` Fields Break Inline Display
 
-**Prevention:**
-- Debounce typing notifications (send max once per 3 seconds)
-- Stop sending when user pauses (clear after 5 seconds idle)
+**What goes wrong:**
+Sending an `m.image` event with only `body`, `msgtype`, and `url` fields (the bare minimum) causes the image to not render inline in clients that check for the `info` object. More critically for this codebase: without `info.w` and `info.h` (width/height), a custom inline renderer cannot reserve layout space, causing layout shift when images load.
 
-**Phase mapping:** Phase 1 (Core Chat) — part of typing indicator feature
+**Why it happens:**
+The `ImageInfo` type in matrix-js-sdk marks all `info` subfields as optional. Developers testing uploads see the event accepted and assume it is correct. They miss that the `info.mimetype`, `info.size`, `info.w`, and `info.h` fields are strongly expected by well-behaved clients. Without them, Element and other clients may not render the image inline at all.
 
----
+**How to avoid:**
+Always read image dimensions from the File/Blob before uploading and populate the full `info` object:
 
-### Pitfall 13: Message Editing Race Conditions
-**What goes wrong:** If user edits a message while it's still sending (optimistic UI), the edit relation may reference an event ID that doesn't exist yet server-side.
+```typescript
+async function getImageInfo(file: File): Promise<{ w: number; h: number }> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      resolve({ w: img.naturalWidth, h: img.naturalHeight })
+      URL.revokeObjectURL(url)
+    }
+    img.src = url
+  })
+}
 
-**Prevention:**
-- Disable edit UI for messages in "sending" state
-- Wait for echo event (server confirms message sent) before allowing edits
+// In the message event content:
+content: {
+  msgtype: 'm.image',
+  body: file.name,
+  url: content_uri,
+  info: {
+    mimetype: file.type,
+    size: file.size,
+    w: dims.w,
+    h: dims.h,
+  }
+}
+```
 
-**Phase mapping:** Phase 1 (Core Chat) — handle during edit implementation
+For files (non-images), use `msgtype: 'm.file'` with `info.mimetype` and `info.size` at minimum.
 
----
+**Warning signs:**
+- Images send without error but render as download links instead of inline
+- No `info` key in the event content when inspecting Matrix Dev Tools
+- Layout jumps when images load due to unknown dimensions
 
-### Pitfall 14: Power Level Checks Client-Side Only
-**What goes wrong:** Checking power levels (`canUserSendMessage()`) client-side prevents UI clutter, but relying on it for security is wrong. A modified client can bypass checks.
-
-**Prevention:**
-- Client-side checks for UX only
-- Server enforces all permissions (Conduit should handle this)
-- Gracefully handle server rejections (403 errors)
-
-**Phase mapping:** Phase 1 (Announcement Rooms) — establish pattern early
-
----
-
-### Pitfall 15: Unread Counts Out of Sync with Read Receipts
-**What goes wrong:** Calculating unread counts locally (counting events since last read receipt) can drift from server-calculated counts due to:
-- Threaded messages (count thread replies separately?)
-- Filtered events (don't count membership changes?)
-- Edits/deletions (decrement count?)
-
-**Prevention:**
-- Use SDK's `getUnreadNotificationCount()` if available
-- Define clear rules (only count `m.room.message` types, exclude edits)
-- Reconcile with server count periodically
-
-**Phase mapping:** Phase 1 (Core Chat) — refine during unread indicator implementation
-
----
-
-## Phase-Specific Warnings
-
-| Phase Topic | Likely Pitfall | Mitigation |
-|-------------|---------------|------------|
-| **Phase 0: Project Setup** | Vite + matrix-js-sdk bundling issues (Pitfall 2) | Configure `optimizeDeps` immediately, test builds early |
-| **Phase 1: Core Chat** | Event listener memory leaks (Pitfall 1) | Establish cleanup patterns in first components |
-| **Phase 1: Core Chat** | Sync loop desynchronization (Pitfall 3) | Monitor sync state, log transitions, implement heartbeat |
-| **Phase 1: Core Chat** | Zustand/SDK state conflicts (Pitfall 8) | Decide state ownership strategy before scaling complexity |
-| **Phase 2: Forum Channels** | Thread relations confusion (Pitfall 5) | Study MSC3440, test edge cases (edits, deletions, pagination) |
-| **Phase 2: Voice Chat** | WebRTC NAT traversal failures (Pitfall 4) | Surface connection state to users, document network requirements |
-| **Phase 2: Voice Chat** | Signaling message storms (Pitfall 10) | Batch ICE candidates, throttle signaling |
-| **Phase 3: Aesthetic** | CSS animation performance (Pitfall 6) | Use `will-change`, GPU-accelerated properties, test on low-end hardware |
-| **Phase 3: Aesthetic** | CRT effect repaints (Pitfall 6) | Prefer static effects, add performance toggle |
-| **All Phases** | Conduit spec compliance gaps (Pitfall 7) | Test against real server early and often |
+**Phase to address:**
+Media upload phase — populate info fields as part of the upload flow, not as an afterthought.
 
 ---
 
-## Research Confidence Assessment
+### Pitfall 4: Edited Messages Not Reflected in the Zustand Message Store
 
-| Area | Confidence | Notes |
-|------|------------|-------|
-| **matrix-js-sdk pitfalls** | MEDIUM | Based on SDK documentation patterns and common React integration issues; would benefit from Context7 verification and current GitHub issues review |
-| **Vite bundling issues** | MEDIUM | Known historical issues with matrix-js-sdk; specific version compatibility would require testing with current versions |
-| **WebRTC mesh failures** | HIGH | Standard WebRTC NAT traversal challenges well-documented; mesh topology scaling issues are proven |
-| **Sync loop edge cases** | MEDIUM | Based on Matrix protocol understanding; specific SDK behavior would benefit from codebase inspection |
-| **Thread relations** | MEDIUM | MSC3440 is documented; SDK API surface would benefit from Context7 lookup |
-| **CSS performance** | HIGH | Standard browser rendering optimization principles apply universally |
-| **State management** | MEDIUM | React patterns well-understood; Matrix-specific issues based on common integration mistakes |
-| **Conduit compatibility** | LOW | Requires empirical testing against actual Conduit instance; known issue lists would increase confidence |
+**What goes wrong:**
+The existing `useRoomTimeline` hook only handles `RoomEvent.Timeline` events for new `m.room.message` events. When another user edits a message (sends an `m.replace` relation), the edit arrives via `RoomEvent.Timeline` but the existing handler's filter `if (event.getType() !== 'm.room.message') return` passes the edit event through, but the event `body` contains the fallback `"* edited text"` string — not the new content. The Zustand `messagesByRoom` store holds the original unedited message, no update ever fires, and the edit is invisible.
+
+**Why it happens:**
+The `m.replace` edit mechanism sends a *new event* with `m.relates_to.rel_type === "m.replace"`. It is typed as `m.room.message`. The edit body deliberately includes `"* [edited text]"` for backward-compat clients. The actual new content lives in `m.new_content`. The existing handler reads `event.getContent().body` which returns the backward-compat fallback, then the deduplication check (`sentEventIds.has(msg.id)`) silently drops the replace event because it is not in sentEventIds, so the original message never updates.
+
+**How to avoid:**
+In `useRoomTimeline`, detect `m.replace` relations and update the existing message in the store rather than adding a new one:
+
+```typescript
+const relatesTo = event.getContent()['m.relates_to']
+if (relatesTo?.rel_type === 'm.replace') {
+  const targetId = relatesTo.event_id
+  const newContent = event.getContent()['m.new_content']
+  if (targetId && newContent) {
+    // Update existing message in store, do not add new entry
+    updateMessage(roomId, targetId, {
+      body: newContent.body || '',
+      formattedBody: newContent.formatted_body,
+      isEdited: true,
+    })
+    return
+  }
+}
+```
+
+The `message-store.ts` needs an `updateMessage` action. The `DisplayMessage` type needs an `isEdited?: boolean` field for showing the "(edited)" indicator.
+
+**Warning signs:**
+- Users see no change after another user edits a message
+- Or worse: the backward-compat `"* edited text"` appears as a new message in the timeline
+- `sentEventIds` deduplication silently consuming replace events without updating
+
+**Phase to address:**
+Message editing phase — this must be solved before any editing UI is shipped.
+
+---
+
+### Pitfall 5: Own Message Edits Never Update the Store — Sender Filter Skips Them
+
+**What goes wrong:**
+The existing `useRoomTimeline` hook has an explicit guard: `if (event.getSender() === userId) return`. This correctly suppresses the echo of new messages (already shown optimistically), but it also silently drops incoming `m.replace` events sent by the local user. When a user edits their own message, the replace event arrives from the server, is immediately skipped by this guard, and the message in the store remains showing the original body.
+
+**Why it happens:**
+The `if (event.getSender() === userId) return` guard was written specifically for text messages to suppress echo of optimistic messages. It is the correct behavior for `m.room.message` events without `m.relates_to`. But it is too broad — it applies to ALL events from the local user, including edits and redactions. The code makes no distinction between "new message echo" and "relation event from own user."
+
+**How to avoid:**
+Before the sender filter, check whether the event is a relation event (edit or redaction). Allow relation events from the local user through to the store update path, even though new message events from the local user should still be suppressed:
+
+```typescript
+const relatesTo = event.getContent()['m.relates_to']
+const isRelationEvent = relatesTo?.rel_type === 'm.replace' || relatesTo?.rel_type === 'm.annotation'
+
+// Only suppress own NEW messages (not relations/edits/redactions)
+if (!isRelationEvent && event.getSender() === userId) return
+```
+
+This ensures the edit update path runs for own edits while preserving the echo suppression for own new messages.
+
+**Warning signs:**
+- User edits their own message but the chat still shows the original text
+- Works correctly for OTHER users' edits, but not your own
+- No JavaScript error — silent failure
+
+**Phase to address:**
+Message editing phase — must be fixed alongside Pitfall 4.
+
+---
+
+### Pitfall 6: loadInitialTimeline Renders m.replace Events as Standalone Messages on Page Load
+
+**What goes wrong:**
+The current `loadInitialTimeline` in `messaging.ts` filters all events where `event.getType() === 'm.room.message'` and maps them to `DisplayMessage`. Since `m.replace` edit events have type `m.room.message`, they pass this filter. On room load, every edit that happened before the current session appears as a separate message in the timeline — usually starting with `"* "` (the backward-compat prefix). A room with heavy editing will show dozens of orphaned `"* edited text"` messages.
+
+**Why it happens:**
+`loadInitialTimeline` was written to handle text messages only. The `m.room.message` type filter is correct for text messages, but it does not discriminate between original messages and replacement events. The `m.relates_to` field in the event content identifies replacements, but `loadInitialTimeline` currently reads only `body` and `formatted_body` from the content.
+
+A secondary related issue: Synapse *does* return events with server-side aggregation applied when fetching `/messages`, meaning the *original* event content may already reflect the latest edit when loading from paginated history. However, the live timeline (in-memory, from `/sync`) may contain the original events plus separate `m.replace` events. This inconsistency means history loads may look correct while live session behavior shows duplicates.
+
+**How to avoid:**
+In `loadInitialTimeline`, skip any `m.room.message` event that has `m.relates_to.rel_type === 'm.replace'`:
+
+```typescript
+const messages: DisplayMessage[] = events
+  .filter((event) => {
+    if (event.getType() !== 'm.room.message') return false
+    // Skip replacement events — they are handled by the aggregation mechanism
+    const relatesTo = event.getContent()['m.relates_to']
+    if (relatesTo?.rel_type === 'm.replace') return false
+    return true
+  })
+  .map((event) => {
+    // Also check for server-aggregated edits: event.getContent() on an
+    // aggregated event returns the latest content; event.getOriginalContent()
+    // returns the original. Use getContent() to show the current state.
+    ...
+  })
+```
+
+**Warning signs:**
+- Chat timeline shows messages starting with `"* "` on room load
+- More orphan messages than actual senders in a room
+- Edit-heavy channels look cluttered on first load
+
+**Phase to address:**
+Message editing phase — fix `loadInitialTimeline` before shipping editing, not after.
+
+---
+
+### Pitfall 7: Redacted Messages Not Removed from the Zustand Store
+
+**What goes wrong:**
+When a message is redacted (deleted), the SDK fires `RoomEvent.Redaction`. The existing codebase has no handler for this event. The redacted message remains visible in `messagesByRoom` with its full content. Users see deleted messages that should be gone.
+
+**Why it happens:**
+`RoomEvent.Redaction` is a separate event from `RoomEvent.Timeline`. The existing `useRoomTimeline` hook only subscribes to `RoomEvent.Timeline`. The SDK internally marks the event as redacted and empties its content, but the Zustand store holds a snapshot of the original `DisplayMessage` object that was created when the message first arrived — it is never updated.
+
+There is a secondary issue: `Room.redaction` (the older event name) "only fires if the redaction applied to an event the js-sdk has loaded." For paginated history, events loaded via scrollback may not trigger the redaction listener. (MEDIUM confidence — confirmed in SDK GitHub issue #655.)
+
+**How to avoid:**
+Subscribe to `RoomEvent.Redaction` in `useRoomTimeline` and dispatch a store action to remove or redact the message:
+
+```typescript
+const handleRedaction = (event: MatrixEvent, room: Room | undefined) => {
+  if (room?.roomId !== roomId) return
+  const redactedId = event.getAssociatedId()
+  if (redactedId) {
+    redactMessage(roomId, redactedId) // new store action
+  }
+}
+client.on(RoomEvent.Redaction, handleRedaction)
+// Cleanup:
+return () => {
+  client.off(RoomEvent.Timeline, handleTimeline)
+  client.off(RoomEvent.Redaction, handleRedaction)
+}
+```
+
+The store action should replace the message body with a tombstone: `{ ...msg, body: '[message deleted]', isRedacted: true }` rather than removing it from the array, so message grouping and timestamps do not shift.
+
+**Warning signs:**
+- Deleted messages remain visible after redaction
+- Redacted event still shows original content in chat
+- No `[message deleted]` indicator where the message was
+
+**Phase to address:**
+Message deletion phase — handle before the delete button is wired up.
+
+---
+
+### Pitfall 8: MessageList Grouping Breaks When First Message in a Group Is Deleted
+
+**What goes wrong:**
+The `MessageList.tsx` grouping algorithm assigns `showSender={index === 0}` in `MessageGroup`. If the first message in a group (the one that shows the sender name and timestamp) is marked as a tombstone (`isRedacted: true`), the tombstone renders with the sender header, but subsequent messages in the group keep their `showSender: false` state. The group visually loses context — later messages appear without attribution unless the group is restarted.
+
+The reverse also occurs: if a tombstone is placed in the *middle* of a group, the group logic uses the original (now deleted) message's sender for grouping, potentially misattributing follow-up messages visually.
+
+**Why it happens:**
+The grouping algorithm in `MessageList` groups by sender + 5-minute time window and renders the group as a list. The `showSender` flag is purely positional (index 0). Redacted messages change their visual appearance but remain in the array with the same sender and timestamp, so the grouping logic is unaffected. Visually, however, a tombstone with `[message deleted]` as the leading item followed by real content looks wrong.
+
+**How to avoid:**
+When rendering tombstones, break the group at any redacted message that is the first item, OR treat tombstone messages as their own single-item groups:
+
+```typescript
+// In MessageList grouping logic: break group on redaction
+const needsNewGroup =
+  msg.sender !== currentSender ||
+  timeGap > 5 * 60 * 1000 ||
+  msg.isRedacted  // tombstones break groups
+```
+
+Alternatively, filter tombstones from the visible message list entirely if the UX preference is silent deletion. The tombstone approach (`[message deleted]`) is generally preferred for trust/context reasons in a small group.
+
+**Warning signs:**
+- Messages after a deleted first-in-group appear with no sender header
+- `[message deleted]` appears as the sender-bearing first item in a group followed by real content from the same user
+- Confusing visual context in high-edit or moderated channels
+
+**Phase to address:**
+Message deletion phase — address alongside the tombstone implementation.
+
+---
+
+### Pitfall 9: Global Unread Listener Marks Edit Events as Unread in Other Rooms
+
+**What goes wrong:**
+The `ChatView.tsx` global unread listener fires on `RoomEvent.Timeline` and marks a room unread whenever any `m.room.message` event arrives in a non-active room. Since `m.replace` events are typed as `m.room.message`, every edit in a non-active room triggers an unread indicator. The user opens the room and sees no new content — just existing messages with updated bodies. Confusing and creates phantom unread state.
+
+**Why it happens:**
+The global handler in `ChatView` was written before editing support existed. It correctly filters `event.getType() !== 'm.room.message'` but does not filter for `m.relates_to.rel_type`. The distinction between "new content" and "edit to existing content" requires checking the `m.relates_to` field.
+
+**How to avoid:**
+In the global unread listener, skip events that are relation events:
+
+```typescript
+const handleGlobalTimeline = (event, room, toStartOfTimeline) => {
+  if (toStartOfTimeline) return
+  if (event.getType() !== 'm.room.message') return
+  // Skip relation events (edits, reactions) — not new messages
+  const relatesTo = event.getContent()['m.relates_to']
+  if (relatesTo?.rel_type === 'm.replace') return
+  // ... rest of unread logic
+}
+```
+
+**Warning signs:**
+- Room shows unread indicator after a user edits an existing message
+- Opening the room clears the indicator but no new message is visible
+- Users report phantom unread notifications
+
+**Phase to address:**
+Message editing phase — fix global unread listener when m.replace events are introduced.
+
+---
+
+### Pitfall 10: Synapse Admin API Returns 403 Because Regular Access Token Lacks `admin` Flag
+
+**What goes wrong:**
+The Synapse Admin API (`/_synapse/admin/v2/*`) requires the access token used in `Authorization: Bearer <token>` to belong to a user with `admin = true` in the Synapse database. Using the logged-in user's regular access token (from `useAuthStore` — the same token used for Matrix client operations) results in `403 M_FORBIDDEN` for all Admin API calls, even if the user is a room admin or power level 100 in a room.
+
+**Why it happens:**
+Matrix room power levels and Synapse server admin status are completely separate concepts. Being power level 100 in a room does not grant Synapse admin privileges. Server admin must be set via the Synapse database (`UPDATE users SET admin = 1 WHERE name = '@admin:server'`) or via `register_new_matrix_user --admin`. The Admin API has no fallback — there is no API to check if the current user is a server admin from the client side before attempting calls.
+
+A known additional issue: admin status changes to an existing user may not take effect until Synapse restarts (confirmed in Synapse GitHub issue #18783 — MEDIUM confidence).
+
+**How to avoid:**
+1. Verify the server admin's access token separately before building the admin dashboard UI
+2. Check admin status by calling `GET /_synapse/admin/v1/users/{userId}` — if it returns 403, the token lacks admin. Show a clear error in the admin dashboard route
+3. Store the admin credential check result in a dedicated Zustand store slice (not reuse auth-store) to avoid conflating regular auth with admin capability
+4. Never expose admin credentials in client-side state accessible to non-admin components
+
+```typescript
+export async function checkIsServerAdmin(accessToken: string, homeserverUrl: string): Promise<boolean> {
+  const resp = await fetch(
+    `${homeserverUrl}/_synapse/admin/v1/server_version`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  )
+  return resp.ok // 200 = admin, 403 = not admin
+}
+```
+
+**Warning signs:**
+- All Admin API requests return 403 immediately
+- User has power level 100 in rooms but admin calls fail
+- Admin dashboard loads but every action silently fails
+
+**Phase to address:**
+Admin API phase — verify admin status check at the start of the phase, before any room/user management UI is built.
+
+---
+
+### Pitfall 11: Synapse Admin API Room Deletion Is Asynchronous — v1 Returns `delete_id`
+
+**What goes wrong:**
+Calling `POST /_synapse/admin/v1/rooms/{roomId}/delete` returns HTTP 200 with a `delete_id` immediately — before the room is actually deleted. Code that re-fetches the room list immediately after the delete call will still see the room. UI that shows "Room deleted successfully" and then re-renders the room list will appear broken.
+
+**Why it happens:**
+The room delete endpoint fires deletion in the background and returns a status ID. Developers expecting synchronous REST semantics treat the 200 response as "done." The delete status must be polled separately.
+
+**How to avoid:**
+After calling delete, poll `GET /_synapse/admin/v1/rooms/delete_status/{delete_id}` until `status === "complete"` before refreshing the room list. Add a "deletion in progress" indicator in the UI. Alternatively, optimistically remove the room from the admin dashboard list on delete click and reconcile on next full refresh.
+
+The `block: true` parameter should be used with caution — it prevents any user (including server admins) from re-joining or recreating the room. For this project (RPG group with pre-provisioned rooms), deleting without `block` is usually correct.
+
+**Warning signs:**
+- Room still appears in admin list immediately after deletion
+- Admin UI shows "success" but room is still visible to users
+- Confusion about whether the delete actually ran
+
+**Phase to address:**
+Admin API phase — implement poll-based status check as part of room deletion flow.
+
+---
+
+### Pitfall 12: Profile Changes (displayName, avatarUrl) Not Reflected in Existing Zustand Stores
+
+**What goes wrong:**
+`client.setDisplayName()` and `client.setAvatarUrl()` update the profile on the server, but the in-memory state used for rendering senderName in existing messages is not automatically updated. Messages already in `messagesByRoom` still show the old display name. The member panel (which reads from `RoomMember.name`) may or may not update depending on whether a `RoomMemberEvent.Name` event arrives via sync.
+
+**Why it happens:**
+The existing `message-store.ts` snapshots `senderName` at message ingestion time (`member?.name || sender`). It is a string stored in the `DisplayMessage` object — not a live reference to the Matrix user object. The Zustand store has no mechanism to retroactively update senderName across all messages when a user's profile changes.
+
+This is acceptable for other users' names (expensive to re-scan all messages). For the local user's own messages, it can cause a confusing display where the user changes their handle but old messages still show the previous one.
+
+**How to avoid:**
+1. For the member panel: listen for `RoomMemberEvent.Name` and `RoomMemberEvent.Avatar` events and force a re-render of the member panel. These events fire when the server sends back the profile state event after a `setDisplayName` / `setAvatarUrl` call.
+2. For own messages in the timeline: do not attempt a retroactive store update. Instead, in `MessageItem`, resolve the display name live from the Matrix client for the current user rather than from the stored `senderName`:
+
+```typescript
+// In MessageItem, for own messages:
+const ownUserId = getMatrixClient()?.getUserId()
+const resolvedName = message.sender === ownUserId
+  ? (getMatrixClient()?.getUser(ownUserId)?.displayName || message.senderName)
+  : message.senderName
+```
+
+3. After `setDisplayName()` resolves, optimistically update `presence-store` if it stores the local user's name.
+
+**Warning signs:**
+- User changes display name in profile, but their old messages still show the old name
+- Member panel shows old avatar immediately after avatar upload
+
+**Phase to address:**
+Runner Dossier (profile) phase — handle during profile edit implementation.
+
+---
+
+### Pitfall 13: Account Data Namespace Collision Corrupts Existing SDK State
+
+**What goes wrong:**
+Using `client.setAccountData('m.some.type', data)` with a well-known namespace (e.g., `m.direct`, `m.push_rules`, `m.ignored_user_list`) corrupts the SDK's internal state, which reads these same namespaces. The application may stop tracking direct messages, or push rules may behave strangely.
+
+**Why it happens:**
+Matrix account data is a flat key-value store shared between the application and the SDK. The SDK's internal sync processing reads and writes specific namespaces. Writing to them from application code overrides the SDK's data silently — no warning, no error. The Shadowrun runner dossier (handle, role, bio) needs a custom namespace.
+
+**How to avoid:**
+Use a project-specific namespace prefix for ALL custom account data. The project already uses `net.shadowrun.*` for state events — use the same pattern for account data:
+
+```typescript
+// WRONG — risks overwriting SDK internals
+client.setAccountData('profile', { handle: 'Ghost' })
+
+// CORRECT — namespaced to the project
+client.setAccountData('net.shadowrun.runner_dossier', {
+  handle: 'Ghost',
+  role: 'Decker',
+  bio: 'Former Aztechnology...',
+})
+```
+
+Retrieve on login/sync start:
+```typescript
+const dossier = client.getAccountData('net.shadowrun.runner_dossier')?.getContent() ?? {}
+```
+
+Account data is synced back to the client on the next `/sync` response — it is not available instantly after `setAccountData` returns. Read it from the event store after sync, not immediately after the set call.
+
+**Warning signs:**
+- Direct message room grouping disappears after writing account data
+- Push rules reset or stop firing after profile save
+- Custom dossier data not available after page reload (read too early, before sync delivers it)
+
+**Phase to address:**
+Runner Dossier phase — establish namespace conventions before any account data write.
+
+---
+
+### Pitfall 14: Admin API CORS — Browser Fetch Blocked for `/_synapse/admin/` on Some Proxy Configs
+
+**What goes wrong:**
+The Synapse Admin API endpoints are accessible from server-side tools by default, but browser-based clients making direct `fetch()` calls to `/_synapse/admin/` may receive CORS errors if the Synapse reverse proxy (nginx/caddy) doesn't include `Access-Control-Allow-Origin` for the `/_synapse/admin/` path. This is separate from the Matrix client API path (`/_matrix/`) which Synapse configures CORS for automatically.
+
+**Why it happens:**
+Synapse's built-in CORS handling covers `/_matrix/*` routes but not necessarily `/_synapse/*` routes. A reverse proxy that adds CORS headers only for `/_matrix/*` (common in tutorials) leaves `/_synapse/admin/*` without CORS headers. Browser preflights (OPTIONS requests) fail silently from the application's perspective — the actual response is a CORS error, not a 403.
+
+**How to avoid:**
+Before building admin API integration, verify that browser fetch works to `/_synapse/admin/v1/server_version` with `Authorization: Bearer <token>`. If CORS fails, update the proxy config:
+
+```nginx
+# nginx — add CORS to synapse admin routes
+location /_synapse/admin/ {
+    add_header Access-Control-Allow-Origin "*";
+    add_header Access-Control-Allow-Headers "Authorization, Content-Type";
+    add_header Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS";
+    # ... proxy_pass to Synapse
+}
+```
+
+For the local dev Podman container in this project, verify `homeserver.yaml` CORS config covers `/_synapse/` prefix.
+
+**Warning signs:**
+- Console shows `CORS policy: No 'Access-Control-Allow-Origin' header` for admin calls
+- Postman/curl works but browser fetch fails
+- Preflight OPTIONS returns 404 or no CORS headers
+
+**Phase to address:**
+Admin API phase — test browser CORS access before any admin UI work begins.
+
+---
+
+### Pitfall 15: setAccountData TypeScript Typing Blocks Custom Namespaces
+
+**What goes wrong:**
+`client.setAccountData<K extends keyof WritableAccountDataEvents>` is typed to only accept well-known Matrix event type strings. Calling `client.setAccountData('net.shadowrun.runner_dossier', { handle: 'Ghost' })` causes a TypeScript compilation error because `'net.shadowrun.runner_dossier'` is not in `WritableAccountDataEvents`. This blocks custom profile field storage unless the typing issue is explicitly handled.
+
+**Why it happens:**
+The matrix-js-sdk TypeScript types are overly restrictive at the setAccountData method level. The underlying HTTP endpoint `PUT /user/{userId}/account_data/{type}` accepts any string key — the TypeScript generic constraint is stricter than the actual API.
+
+**How to avoid:**
+Use a type assertion cast on the method call. This is the pattern the codebase should use consistently for all custom account data operations:
+
+```typescript
+// Workaround: cast to bypass over-restrictive TypeScript generic
+await (client.setAccountData as (eventType: string, content: Record<string, unknown>) => Promise<void>)(
+  'net.shadowrun.runner_dossier',
+  { handle: 'Ghost', role: 'Decker', bio: '...' }
+)
+
+// Reading back:
+const event = (client.getAccountData as (eventType: string) => MatrixEvent | undefined)(
+  'net.shadowrun.runner_dossier'
+)
+const content = event?.getContent() as { handle?: string; role?: string; bio?: string }
+```
+
+Document this pattern in a comment so future contributors don't remove the cast thinking it is unnecessary.
+
+**Warning signs:**
+- TypeScript error: `Argument of type '"net.shadowrun.runner_dossier"' is not assignable to parameter of type 'keyof WritableAccountDataEvents'`
+- Build fails when adding custom account data operations
+
+**Phase to address:**
+Runner Dossier phase — establish the pattern when first writing profile storage.
+
+---
+
+## Technical Debt Patterns
+
+Shortcuts that seem reasonable but create long-term problems.
+
+| Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
+|----------|-------------------|----------------|-----------------|
+| Rendering `mxcUrlToHttp(mxc)` without `useAuthentication: true` | Works on older Synapse | Breaks on Synapse 1.146+ (Jan 2026 enforcement) | Never — use the flag from day one |
+| Storing `senderName` string snapshot in DisplayMessage | Simple, works for v1 | Display name changes not reflected in old messages | Acceptable for other users; avoid for local user's own messages |
+| Using the regular user access token for Admin API | No separate credentials | Fails with 403 if user not marked server admin | Never — check admin status first |
+| Skipping `info` fields on `m.image` events | Faster to implement | Images don't render inline in well-behaved clients | Never — populate info fields as part of upload flow |
+| Optimistic deletion (remove from UI before confirming) | Snappy UX | Async delete may fail; room reappears on next sync | Only if error recovery is implemented |
+| Reading account data immediately after `setAccountData()` | Avoids async complexity | Returns stale data (sync hasn't delivered the update yet) | Never — wait for sync or read from local optimistic state |
+| Allowing admins to delete rooms without explicit `block: false` | Simpler API call | Accidental permanent block on an important RPG room | Never — always be explicit about the `block` parameter |
+| Not filtering `m.replace` events from unread listener | Less code to write | Edits in other rooms trigger phantom unread indicators | Never — filter immediately when editing is added |
+| Skipping the `m.replace` filter in `loadInitialTimeline` | Faster initial implementation | Edit events appear as orphan `"* "` messages on page load | Never — filter before any editing ships |
+
+---
+
+## Integration Gotchas
+
+Common mistakes when connecting to external services.
+
+| Integration | Common Mistake | Correct Approach |
+|-------------|----------------|------------------|
+| `client.uploadContent()` | Not passing `name` and `type` options | Always pass `{ name: file.name, type: file.type }` — some Synapse versions derive Content-Type from this, not from the blob |
+| `client.mxcUrlToHttp()` | Omitting `useAuthentication: true` | Always pass `true` as the final param for Synapse 1.139+ |
+| `client.setDisplayName()` | Expecting immediate local state update | Wait for `RoomMemberEvent.Name` before updating UI; or optimistically update locally |
+| `client.setAccountData()` | Reading data back in same tick | Account data round-trips through sync — read on next sync event |
+| `client.setAccountData()` with custom namespace | TypeScript generic blocks compilation | Cast `setAccountData as (eventType: string, content: Record<string, unknown>) => Promise<void>` |
+| Admin API `POST /rooms/{id}/delete` | Treating 200 as "done" | 200 returns `delete_id`; poll `delete_status` for completion |
+| Admin API `GET /users` | Not URL-encoding `@user:server` in path | `/@user:server/admin` must be `%40user%3Aserver` in the path segment |
+| `client.redactEvent()` | Not checking power level first | Call `room.currentState.maySendRedactionForEvent(event, userId)` before showing the delete button |
+| Media thumbnail URLs | Using thumbnail URL directly in `<img src>` | Thumbnail endpoints also require authentication on Synapse 1.139+; use same auth pattern |
+| `useRoomTimeline` sender filter | Broad `getSender() === userId` guard blocks own edits | Check `m.relates_to.rel_type` before applying the sender filter |
+| `loadInitialTimeline` message filter | `getType() === 'm.room.message'` passes replace events | Add `relatesTo?.rel_type !== 'm.replace'` guard |
+
+---
+
+## Performance Traps
+
+Patterns that work at small scale but fail as usage grows.
+
+| Trap | Symptoms | Prevention | When It Breaks |
+|------|----------|------------|----------------|
+| Re-rendering MessageList on every edit event | Chat flickers whenever anyone edits | Use `updateMessage` store action that does an immutable map, only re-renders changed item | Noticeable at ~10 edits in quick succession |
+| Scanning all `messagesByRoom[roomId]` on every `addMessage` call | Message deduplication O(n) per message | Keep a `messageIdSet` alongside the array for O(1) lookup | Noticeable at ~500+ messages in a room |
+| Loading full image at original resolution | Large images cause slow page | Send with `info.w`/`info.h`, display at container-constrained size, lazy-load | Any image > 1MB |
+| Uploading to admin route before CORS verified | First admin page load fails; user confused | Test CORS in isolation first | Immediately in browsers with strict CORS |
+| Fetching `/_synapse/admin/v2/users?limit=100` on admin dashboard mount | Blocks render; shows spinner | Paginate; load first page only | At 8 users irrelevant; matters at scale |
+| Creating an `Image` object for each image in the timeline to get dimensions | Excessive memory and layout thrash on load | Read dimensions from `info.w`/`info.h` in event content instead; only fall back to Image loading for display |  Any room with > 20 images |
+
+---
+
+## Security Mistakes
+
+Domain-specific security issues beyond general web security.
+
+| Mistake | Risk | Prevention |
+|---------|------|------------|
+| Rendering MXC URLs as `<img src>` with `mxcUrlToHttp(mxc, ..., false)` | Unauthenticated media access — leaks media to non-members if URL shared | Always use `useAuthentication: true` |
+| Exposing admin access token in client-side localStorage | Admin token theft via XSS → full server compromise | The access token IS persisted to localStorage via `useAuthStore` (existing design). The admin API uses the same token. Mitigate: never store a separate elevated admin credential; the server's admin permission check is the gate. Accept this risk for a private LAN deployment. |
+| Trusting client-side power level check for delete permission | Malicious client can bypass delete button restriction | Power level check is UX only; server enforces via redaction power levels |
+| Allowing `javascript:` or `data:` URIs in file download links | XSS via crafted file name/URL | Already handled in `MessageItem.tsx` for `<a>` tags — apply same filter to media attachment download links |
+| Storing `net.shadowrun.runner_dossier` with no validation | Arbitrary data injection via account data | Validate fields on read (max lengths, allowed characters) before rendering in profile UI |
+| Proxying admin API calls without verifying server admin status | Non-admin user could discover admin endpoint exists | Check admin status on every admin route mount, not just on login |
+| Rendering image URLs from message content without origin check | `url` field in `m.image` event could reference external URLs | `client.mxcUrlToHttp()` rejects non-`mxc://` URIs; validate that `url` starts with `mxc://` before calling |
+
+---
+
+## UX Pitfalls
+
+Common user experience mistakes in this domain.
+
+| Pitfall | User Impact | Better Approach |
+|---------|-------------|-----------------|
+| No progress indicator during file upload | User thinks nothing happened; double-submits | Show progress bar using `client.uploadContent(file, { progressHandler })` callback |
+| Showing raw MXC URI on image load failure | Confusing hex string in broken image fallback | Show `[image unavailable]` terminal-style error text |
+| Edit/delete actions visible on other users' messages (for non-admins) | Confusion; fails with 403 | Check `event.getSender() === client.getUserId()` before showing edit; check power levels before showing delete |
+| Profile save with no feedback | User unsure if name/avatar saved | Optimistic local update + async confirm; show `[SAVING...]` state in terminal style |
+| Admin room deletion with no confirmation step | Accidental room deletion is permanent | Require typing room name to confirm, cyberpunk style: `CONFIRM DELETE: [type room name]` |
+| Displaying `[message deleted]` tombstone but keeping it in grouping | Groups break apart when interior messages deleted | Keep tombstone but mark as non-grouped or collapse into `[N messages deleted]` |
+| Inline edit textarea with no Escape-to-cancel handler | User stuck in edit mode with no exit | Always wire Escape key to cancel; restore original body |
+| Showing "edited" label on ALL messages including original load | User confusion about what "(edited)" means on old content | Only show `(edited)` if `isEdited: true` is explicitly set during this session or via server-aggregated `unsigned.relations` |
+
+---
+
+## "Looks Done But Isn't" Checklist
+
+Things that appear complete but are missing critical pieces.
+
+- [ ] **Media upload:** Uploading works — verify `info.w`, `info.h`, `info.mimetype`, `info.size` are all present in the event content
+- [ ] **Inline image display:** Image renders — verify with `useAuthentication: true` in `mxcUrlToHttp()` call
+- [ ] **Message editing:** Edit UI works locally — verify edit events from OTHER users also update message in store (not just own edits)
+- [ ] **Own message editing:** User edits their own message — verify own `m.replace` event is NOT blocked by the `getSender() === userId` guard in `useRoomTimeline`
+- [ ] **Message editing on load:** Room loads without editing support — verify no `"* "` orphan messages appear from historical edits (check `loadInitialTimeline` filter)
+- [ ] **Message deletion:** Delete button sends redaction — verify `RoomEvent.Redaction` listener updates store so the message disappears visually
+- [ ] **Unread on edit:** Another user edits a message in an inactive room — verify NO unread indicator appears (only new messages should trigger unread)
+- [ ] **Profile display name:** `setDisplayName()` saves — verify `RoomMemberEvent.Name` fires and member panel re-renders
+- [ ] **Avatar upload:** Avatar MXC URI set — verify it renders via `mxcUrlToHttp(..., true)` in profile view
+- [ ] **Runner dossier:** Account data saves — verify data survives page refresh (read after sync, not immediately after save)
+- [ ] **Admin API auth:** Admin dashboard loads — verify browser fetch to `/_synapse/admin/v1/server_version` returns 200 (not 403 or CORS error)
+- [ ] **Admin room delete:** Delete call returns 200 — verify `delete_id` poll completes before showing "success" and refreshing list
+- [ ] **Custom account data TypeScript:** `setAccountData` with `net.shadowrun.*` namespace — verify TypeScript cast is in place and compilation succeeds
+
+---
+
+## Recovery Strategies
+
+When pitfalls occur despite prevention, how to recover.
+
+| Pitfall | Recovery Cost | Recovery Steps |
+|---------|---------------|----------------|
+| Broken image display (wrong auth flag) | LOW | Add `useAuthentication: true` to all `mxcUrlToHttp()` calls; images start loading immediately |
+| Wrong MXC URI extracted from upload | LOW | Add `content_uri` validation guard; throw before sending event |
+| Edited messages not updating in store | MEDIUM | Add `updateMessage` action to message-store; add `m.replace` detection to `useRoomTimeline`; all new edits work; old stale messages need page refresh |
+| Own edits blocked by sender filter | LOW | Remove the sender guard from the `m.replace` branch; targeted one-line fix in `useRoomTimeline` |
+| Orphan `"* "` messages on load | LOW | Add `m.replace` filter to `loadInitialTimeline`; fix takes effect on next room load |
+| Phantom unread from edits | LOW | Add `m.replace` check to global unread listener in `ChatView`; one-line fix |
+| Redacted messages still showing | MEDIUM | Add `RoomEvent.Redaction` handler; on next sync redactions apply; existing stale messages need `loadRoomMessages` re-call |
+| Admin API 403 | LOW | Verify user has `admin = true` in Synapse DB; may need server restart if flag recently changed |
+| Admin API CORS blocked | LOW | Add CORS config to proxy for `/_synapse/` prefix; redeploy proxy config |
+| Account data read before sync delivers it | LOW | Move read to sync-ready callback rather than component mount |
+| setAccountData TypeScript error | LOW | Add type cast; one-line change per call site |
+
+---
+
+## Pitfall-to-Phase Mapping
+
+How roadmap phases should address these pitfalls.
+
+| Pitfall | Prevention Phase | Verification |
+|---------|------------------|--------------|
+| Authenticated media (mxcUrlToHttp) | Media upload phase | Verify images render in chat after upload; check network tab for 404s |
+| uploadContent return value | Media upload phase | Log `content_uri` before constructing event; assert `startsWith('mxc://')` |
+| Missing `info` fields on m.image | Media upload phase | Inspect sent event in Matrix Dev Tools; verify `info.w`, `info.h` present |
+| Edited messages not updating store | Message editing phase | Have second user edit a message; verify first user sees the update |
+| Own edits blocked by sender filter | Message editing phase | User edits their own message; verify update shows immediately |
+| loadInitialTimeline passes m.replace events | Message editing phase | Reload room that has edited messages; verify no `"* "` orphan messages |
+| Phantom unread from edit events | Message editing phase | Edit message in inactive room; verify no unread indicator fires |
+| Redacted messages not removed from store | Message deletion phase | Delete a message; verify it shows `[deleted]` tombstone immediately |
+| MessageList grouping breaks on tombstones | Message deletion phase | Delete first message in a group; verify subsequent messages retain attribution |
+| Admin API 403 on regular token | Admin API phase | First step of admin phase: verify admin status check endpoint works |
+| Admin room delete async | Admin API phase | Delete room; verify poll-based status check drives UI |
+| Profile changes not reflected in store | Runner Dossier phase | Change display name; verify member panel updates |
+| Account data namespace collision | Runner Dossier phase | Use `net.shadowrun.runner_dossier` namespace; verify no SDK state disruption |
+| setAccountData TypeScript typing | Runner Dossier phase | Build compiles without error; verify type cast pattern documented |
+| Admin API CORS | Admin API phase | Browser fetch to server_version endpoint before any admin UI work |
 
 ---
 
 ## Sources
 
-**Note:** Due to tool access limitations during research, this document is primarily based on:
-- Training data knowledge of Matrix protocol (Client-Server API r0.6.1+)
-- matrix-js-sdk documentation patterns and common integration issues
-- WebRTC standards (RFC 8825, RFC 8826) and ICE/NAT traversal best practices
-- React performance optimization principles
-- Vite bundling behavior with mixed module formats
+- [Matrix v1.11 release — authenticated media announcement](https://matrix.org/blog/2024/06/20/matrix-v1.11-release/) (MEDIUM confidence — verified via web search)
+- [MSC3916 authenticated media spec proposal](https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/3916-authentication-for-media.md) (HIGH confidence — official spec)
+- [Synapse 1.146 enforces authenticated media](https://github.com/openclaw/openclaw/issues/7788) (MEDIUM confidence — third-party report)
+- [Matrix Authenticated Media for Servers guide](https://matrix.org/docs/spec-guides/authed-media-servers/) (HIGH confidence — official)
+- [uploadContent regression in matrix-js-sdk v21](https://github.com/matrix-org/matrix-react-sdk/pull/9549) (MEDIUM confidence — Element Web fix PR)
+- [m.image upload consistency issue across platforms](https://github.com/matrix-org/matrix-js-sdk/issues/3071) (HIGH confidence — official SDK issue)
+- [MSC2676 message editing proposal](https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/2676-message-editing.md) (HIGH confidence — official spec)
+- [Room.redaction only fires for loaded events — SDK issue #655](https://github.com/matrix-org/matrix-js-sdk/issues/655) (MEDIUM confidence — GitHub issue)
+- [Synapse Admin API authentication requirements](https://matrix-org.github.io/synapse/latest/usage/administration/admin_api/) (HIGH confidence — official Synapse docs)
+- [Synapse admin status change not applied until restart — issue #18783](https://github.com/element-hq/synapse/issues/18783) (MEDIUM confidence — GitHub issue)
+- [Synapse Admin API Room deletion endpoint](https://matrix-org.github.io/synapse/latest/admin_api/rooms.html) (HIGH confidence — official Synapse docs)
+- [Synapse Admin CORS docs in synapse-admin](https://github.com/etkecc/synapse-admin/blob/main/docs/cors-credentials.md) (MEDIUM confidence — community project docs)
+- Codebase analysis of `src/stores/message-store.ts`, `src/hooks/useRoomTimeline.ts`, `src/lib/matrix/messaging.ts`, `src/types/matrix.d.ts`, `src/components/chat/MessageItem.tsx`, `src/components/chat/MessageList.tsx`, `src/components/chat/ChatView.tsx`, `src/stores/auth-store.ts` — direct inspection (HIGH confidence)
 
-**Recommended verification steps:**
-1. Review current matrix-js-sdk GitHub issues for Vite/ESM compatibility status
-2. Test all pitfalls empirically against project's Conduit instance
-3. Consult Matrix spec for thread relations (MSC3440) latest status
-4. Profile CSS performance with actual CRT effect implementations
-5. Validate WebRTC mesh behavior with 8+ peers behind various NAT configurations
-
-**This document should be treated as a high-quality hypothesis requiring validation during implementation.** Each pitfall includes detection methods and prevention strategies to enable early discovery if these issues manifest.
+---
+*Pitfalls research for: Matrix media, editing/deletion, profiles, Synapse Admin API additions to existing matrix-js-sdk client*
+*Researched: 2026-02-23*

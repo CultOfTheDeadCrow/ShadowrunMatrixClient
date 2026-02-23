@@ -1,1003 +1,765 @@
-# Architecture Patterns: Matrix Chat Client
-
-**Domain:** Real-time chat application (Matrix protocol)
-**Researched:** 2026-02-21
-**Confidence:** MEDIUM (based on training data — verification tools unavailable)
-
-## Research Limitations
-
-**IMPORTANT:** This research is based on training data (knowledge cutoff January 2025) without verification from Context7, official documentation, or current web sources due to tool access restrictions. Confidence levels reflect this limitation.
-
-**Recommendation:** Validate critical architectural decisions against current matrix-js-sdk documentation and Element/Hydrogen reference implementations before implementation.
-
-## Recommended Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     React Application                       │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
-│  │   Login UI   │  │   Chat UI    │  │   Voice UI   │     │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘     │
-│         │                 │                  │              │
-│         └─────────┬───────┴──────────────────┘              │
-│                   │                                         │
-│         ┌─────────▼──────────────────────┐                 │
-│         │   State Management (Zustand)   │                 │
-│         │  - Auth state                  │                 │
-│         │  - Room list                   │                 │
-│         │  - Active room                 │                 │
-│         │  - Timeline events             │                 │
-│         │  - WebRTC peer state           │                 │
-│         └─────────┬──────────────────────┘                 │
-│                   │                                         │
-├───────────────────┼─────────────────────────────────────────┤
-│                   │                                         │
-│         ┌─────────▼──────────────────────┐                 │
-│         │   Matrix Client Wrapper        │                 │
-│         │  - MatrixClient lifecycle      │                 │
-│         │  - Event listener registration │                 │
-│         │  - Sync state management       │                 │
-│         └─────────┬──────────────────────┘                 │
-│                   │                                         │
-├───────────────────┼─────────────────────────────────────────┤
-│                   │                                         │
-│         ┌─────────▼──────────────────────┐                 │
-│         │   matrix-js-sdk Client         │                 │
-│         │  - /sync long-polling loop     │                 │
-│         │  - Room state store            │                 │
-│         │  - Timeline management         │                 │
-│         │  - Event handlers              │                 │
-│         └─────────┬──────────────────────┘                 │
-│                   │                                         │
-│         ┌─────────▼──────────────────────┐                 │
-│         │   Matrix Homeserver (Conduit)  │                 │
-│         │  - REST API (/_matrix/client)  │                 │
-│         │  - Event stream                │                 │
-│         └────────────────────────────────┘                 │
-│                                                             │
-├─────────────────────────────────────────────────────────────┤
-│                    WebRTC Layer                             │
-│                                                             │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │   WebRTC Manager                                     │  │
-│  │  - RTCPeerConnection per peer                       │  │
-│  │  - SDP offer/answer via Matrix signaling            │  │
-│  │  - ICE candidate exchange                           │  │
-│  │  - Audio stream management                          │  │
-│  └──────────────────────────────────────────────────────┘  │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
-```
-
-## Component Boundaries
-
-| Component | Responsibility | Communicates With | State Ownership |
-|-----------|---------------|-------------------|-----------------|
-| **MatrixClient Wrapper** | SDK lifecycle, event subscription, sync coordination | matrix-js-sdk, Zustand store | Client instance, sync state |
-| **Zustand Store** | Application state (rooms, messages, auth, voice peers) | All UI components, MatrixClient wrapper | All application state |
-| **matrix-js-sdk Client** | Protocol implementation, /sync loop, room/event store | Homeserver, MatrixClient wrapper | Internal SDK state (Room objects, timeline) |
-| **Room List Component** | Display rooms grouped by type, unread indicators | Zustand store (read) | UI-only state (collapsed groups) |
-| **Timeline Component** | Render messages, handle scrollback pagination | Zustand store (read/write for pagination) | Scroll position, loading state |
-| **Composer Component** | Message input, markdown preview, send | MatrixClient wrapper (send), Zustand (read room) | Draft text, preview toggle |
-| **WebRTC Manager** | Peer connection lifecycle, signaling, audio streams | matrix-js-sdk (signaling messages), Zustand (peer state) | RTCPeerConnection map, MediaStream |
-| **Voice UI** | Mute toggle, peer list, speaking indicators | WebRTC Manager, Zustand (peer state) | Local mute state, audio level meters |
-
-## Data Flow
-
-### 1. Initialization Flow
-
-```
-User visits app
-  → React app mounts
-    → Check localStorage for session token
-      → If exists: createClient(baseUrl, userId, accessToken)
-      → If not: Show login screen
-    → client.startClient({ initialSyncLimit: 20 })
-      → SDK begins /sync loop
-        → First sync (initial=true): Full room state
-          → Store rooms in SDK's internal RoomStore
-          → Emit 'Room' events for each room
-        → Subsequent syncs: Incremental updates
-    → MatrixClient wrapper listens for events
-      → 'Room' → update Zustand room list
-      → 'Room.timeline' → update Zustand timeline
-      → 'sync' → update sync state (PREPARED, SYNCING, ERROR)
-```
-
-**Confidence:** MEDIUM (standard pattern in matrix-js-sdk clients)
-
-### 2. Message Receive Flow
-
-```
-Homeserver sends event in /sync response
-  → SDK processes event
-    → Updates Room.timeline (TimelineSet)
-    → Emits 'Room.timeline' event
-      → Parameters: (event, room, toStartOfTimeline, removed, data)
-  → MatrixClient wrapper event handler
-    → Extract event, roomId
-    → Update Zustand store
-      → Append to room's timeline array
-      → Update unread count if room not active
-      → Sort rooms by latest activity
-  → Timeline Component re-renders
-    → Maps events to MessageBubble components
-    → Auto-scroll if at bottom
-```
-
-**Confidence:** HIGH (core SDK behavior)
-
-### 3. Message Send Flow
-
-```
-User types message, presses Enter
-  → Composer calls client.sendTextMessage(roomId, body)
-    → SDK creates event with txnId
-    → Immediately adds to local timeline (optimistic update)
-      → Emits 'Room.timeline' with event (status: SENDING)
-    → POST to /_matrix/client/v3/rooms/{roomId}/send/m.room.message
-      → Server responds with event_id
-        → SDK updates local event with server event_id
-        → Emits 'Room.timeline' again (status: SENT)
-  → Timeline updates twice
-    → First: Optimistic (local txnId)
-    → Second: Confirmed (server event_id)
-```
-
-**Confidence:** HIGH (documented SDK behavior)
-
-### 4. WebRTC Signaling Flow
-
-```
-User clicks "Join Voice"
-  → WebRTC Manager.joinVoice(voiceRoomId)
-    → Get list of users in voice room from room state
-    → For each peer:
-      → Create RTCPeerConnection
-      → Add local audio track
-      → If initiator: Create offer
-        → peerConnection.createOffer()
-        → peerConnection.setLocalDescription(offer)
-        → Send offer via Matrix
-          → client.sendEvent(voiceRoomId, 'net.shadownet.webrtc', {
-              type: 'offer',
-              target: peerId,
-              sdp: offer.sdp
-            })
-      → Listen for ICE candidates
-        → peerConnection.onicecandidate = (event) => {
-            client.sendEvent(voiceRoomId, 'net.shadownet.webrtc', {
-              type: 'ice-candidate',
-              target: peerId,
-              candidate: event.candidate
-            })
-          }
-  → MatrixClient wrapper listens for 'net.shadownet.webrtc' events
-    → Type 'offer': Create answer, send via Matrix
-    → Type 'answer': setRemoteDescription
-    → Type 'ice-candidate': addIceCandidate
-  → WebRTC connections establish
-    → peerConnection.ontrack receives remote audio
-    → Update Zustand with peer connection state
-  → Voice UI updates with peer list
-```
-
-**Confidence:** MEDIUM (standard WebRTC + Matrix signaling pattern, custom event type)
-
-### 5. Thread/Forum Flow
-
-```
-User creates thread in forum room
-  → Composer sends message with m.thread relation
-    → client.sendEvent(roomId, 'm.room.message', {
-        body: "Thread title",
-        msgtype: 'm.text',
-        'm.relates_to': {
-          rel_type: 'm.thread',
-          event_id: rootEventId  // parent thread event
-        }
-      })
-  → SDK stores thread relations
-    → Room.getThreads() returns Map of thread roots
-    → room.getThread(eventId) returns Thread object
-      → Thread has .timeline for replies
-  → UI queries threads
-    → Store syncs threads from SDK
-    → Thread list shows: root message, reply count, last activity
-    → Clicking thread opens timeline filtered to thread events
-```
-
-**Confidence:** MEDIUM (m.thread spec-defined, SDK support varies by version)
-
-### 6. Typing Indicators Flow
-
-```
-User types in Composer
-  → Debounced: client.sendTyping(roomId, true, 10000)
-    → POST /_matrix/client/v3/rooms/{roomId}/typing/{userId}
-      → Server broadcasts to room members
-  → Other clients receive typing event in /sync
-    → SDK emits 'RoomMember.typing' event
-  → MatrixClient wrapper updates Zustand
-    → Store typing user IDs per room
-  → Timeline header shows "UserName is typing..."
-  → Timeout clears typing state (or user sends message)
-    → client.sendTyping(roomId, false)
-```
-
-**Confidence:** HIGH (standard feature)
-
-## Critical Architecture Patterns
-
-### Pattern 1: SDK Event Listener Bridge
-
-**What:** Centralized event listener that bridges matrix-js-sdk events to Zustand store updates.
-
-**Why:** matrix-js-sdk uses event emitters, React components use state. Bridge pattern keeps SDK concerns separate from UI state.
-
-**Structure:**
-
-```typescript
-// MatrixClientContext.tsx or useMatrixClient hook
-useEffect(() => {
-  if (!client) return;
-
-  const handlers = {
-    'Room': (room: Room) => {
-      store.addRoom(room);
-    },
-    'Room.timeline': (
-      event: MatrixEvent,
-      room: Room,
-      toStartOfTimeline: boolean
-    ) => {
-      if (toStartOfTimeline) {
-        store.prependEvents(room.roomId, [event]);
-      } else {
-        store.appendEvents(room.roomId, [event]);
-      }
-    },
-    'RoomMember.typing': (event: MatrixEvent, member: RoomMember) => {
-      store.setTyping(member.roomId, member.userId, member.typing);
-    },
-    'sync': (state: SyncState, prevState: SyncState) => {
-      store.setSyncState(state);
-    }
-  };
-
-  Object.entries(handlers).forEach(([event, handler]) => {
-    client.on(event as any, handler);
-  });
-
-  return () => {
-    Object.entries(handlers).forEach(([event, handler]) => {
-      client.off(event as any, handler);
-    });
-  };
-}, [client]);
-```
-
-**When:** Always — fundamental pattern for React + matrix-js-sdk integration.
-
-**Confidence:** HIGH
-
-### Pattern 2: Sync State Machine
-
-**What:** Track SDK sync lifecycle states and expose to UI.
-
-**Why:** Sync failures need user feedback. Different states require different UI (loading spinner, retry button, synced indicator).
-
-**States:**
-
-```typescript
-type SyncState =
-  | 'IDLE'        // Client not started
-  | 'PREPARED'    // Initial sync complete, ready to show UI
-  | 'SYNCING'     // Actively syncing (incremental)
-  | 'RECONNECTING'// Network issue, attempting reconnect
-  | 'ERROR'       // Sync failed, user action needed
-  | 'STOPPED';    // Client.stopClient() called
-
-// SDK emits 'sync' event with these states
-client.on('sync', (state, prevState, data) => {
-  if (state === 'PREPARED') {
-    // Initial sync done, safe to render rooms
-  } else if (state === 'ERROR') {
-    // Show retry UI
-  }
-});
-```
-
-**When:** Immediately after client initialization.
-
-**Confidence:** HIGH (documented SDK states)
-
-### Pattern 3: Optimistic Timeline Updates
-
-**What:** Show sent messages immediately before server confirmation.
-
-**Why:** Perceived performance. Network latency makes waiting for server response feel sluggish.
-
-**Implementation:**
-
-```typescript
-// Send message
-const txnId = client.makeTxnId();
-const pendingEvent = {
-  type: 'm.room.message',
-  content: { body, msgtype: 'm.text' },
-  sender: client.getUserId(),
-  event_id: txnId, // Temporary ID
-  origin_server_ts: Date.now(),
-  unsigned: { transaction_id: txnId },
-  status: 'sending' // Custom flag
-};
-
-// Add to store immediately
-store.appendEvent(roomId, pendingEvent);
-
-// Send to server
-client.sendTextMessage(roomId, body, txnId).then((res) => {
-  // Server returns real event_id
-  store.updateEvent(roomId, txnId, {
-    event_id: res.event_id,
-    status: 'sent'
-  });
-}).catch((err) => {
-  store.updateEvent(roomId, txnId, {
-    status: 'failed',
-    error: err.message
-  });
-});
-```
-
-**When:** All user-generated events (messages, reactions, edits).
-
-**Confidence:** MEDIUM (common pattern, implementation varies)
-
-### Pattern 4: Timeline Pagination
-
-**What:** Load older messages on scroll-to-top.
-
-**Why:** Loading all history upfront is wasteful. Paginate as needed.
-
-**Implementation:**
-
-```typescript
-// Timeline component detects scroll to top
-const handleScroll = () => {
-  if (scrollTop === 0 && !isLoadingMore) {
-    loadOlderMessages();
-  }
-};
-
-const loadOlderMessages = async () => {
-  setIsLoadingMore(true);
-  const room = client.getRoom(roomId);
-
-  // SDK method to paginate backwards
-  await client.scrollback(room, 50); // Load 50 older events
-
-  // SDK emits 'Room.timeline' with toStartOfTimeline=true
-  // Store prepends events
-  setIsLoadingMore(false);
-};
-```
-
-**Gotcha:** Preserve scroll position after prepending. User should stay at same message, not scroll to top.
-
-**Confidence:** MEDIUM (SDK provides scrollback, scroll preservation is UI concern)
-
-### Pattern 5: WebRTC Mesh Topology
-
-**What:** Each peer maintains direct RTCPeerConnection to every other peer (full mesh).
-
-**Why:** Low latency, no server infrastructure. Works for ≤8-12 peers.
-
-**Structure:**
-
-```typescript
-class WebRTCManager {
-  private peers: Map<string, RTCPeerConnection> = new Map();
-
-  async joinCall(roomId: string) {
-    const room = client.getRoom(roomId);
-    const members = room.getJoinedMembers();
-
-    for (const member of members) {
-      if (member.userId === client.getUserId()) continue;
-
-      const pc = new RTCPeerConnection(iceConfig);
-
-      // Add local audio track
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(track => pc.addTrack(track, stream));
-
-      // Handle remote tracks
-      pc.ontrack = (event) => {
-        this.handleRemoteTrack(member.userId, event.streams[0]);
-      };
-
-      // Send ICE candidates via Matrix
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          client.sendEvent(roomId, 'net.shadowrun.webrtc', {
-            type: 'ice-candidate',
-            target: member.userId,
-            candidate: event.candidate
-          });
-        }
-      };
-
-      // Create offer if we're the initiator (lexicographically lower userId)
-      if (client.getUserId() < member.userId) {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-
-        client.sendEvent(roomId, 'net.shadowrun.webrtc', {
-          type: 'offer',
-          target: member.userId,
-          sdp: offer.sdp
-        });
-      }
-
-      this.peers.set(member.userId, pc);
-    }
-  }
-}
-```
-
-**Scaling:** N peers = N*(N-1)/2 connections. At 8 peers = 28 connections. At 12 peers = 66 connections. Beyond that, mesh degrades.
-
-**Confidence:** MEDIUM (standard WebRTC mesh, Matrix signaling is custom)
-
-### Pattern 6: Room State Event Filtering
-
-**What:** Query custom state events (`net.shadowrun.room_type`) to determine room rendering.
-
-**Why:** State events are queryable, persistent, survive renames. Better than naming conventions.
-
-**Implementation:**
-
-```typescript
-const room = client.getRoom(roomId);
-
-// Get state event
-const roomTypeEvent = room.currentState.getStateEvents('net.shadowrun.room_type', '');
-
-const roomType = roomTypeEvent?.getContent()?.type || 'text'; // default to 'text'
-
-// Group rooms by type
-const groupedRooms = {
-  text: rooms.filter(r => getRoomType(r) === 'text'),
-  announcement: rooms.filter(r => getRoomType(r) === 'announcement'),
-  forum: rooms.filter(r => getRoomType(r) === 'forum')
-};
-```
-
-**Setting state events (admin only):**
-
-```typescript
-await client.sendStateEvent(
-  roomId,
-  'net.shadowrun.room_type',
-  { type: 'forum' },
-  '' // state key (empty for singleton state)
-);
-```
-
-**Confidence:** HIGH (state events are core Matrix feature)
-
-## Anti-Patterns to Avoid
-
-### Anti-Pattern 1: Directly Mutating SDK Objects
-
-**What:** Modifying Room or MatrixEvent objects returned by SDK.
-
-**Why bad:** SDK owns this state. Mutations cause desync between SDK's view and your view. SDK may rewrite objects during sync.
-
-**Instead:** Copy data out of SDK objects into your own state.
-
-```typescript
-// BAD
-const room = client.getRoom(roomId);
-room.customProperty = 'value'; // Don't mutate SDK objects
-
-// GOOD
-const room = client.getRoom(roomId);
-const roomData = {
-  roomId: room.roomId,
-  name: room.name,
-  customProperty: 'value'
-};
-store.setRoom(roomData);
-```
-
-**Confidence:** HIGH
-
-### Anti-Pattern 2: Storing SDK Objects in React State
-
-**What:** Putting Room or MatrixEvent objects directly into useState/Zustand.
-
-**Why bad:** SDK objects are mutable, reference-equal. React won't detect changes when SDK updates them internally. Also, circular references break serialization.
-
-**Instead:** Extract primitives and store those.
-
-```typescript
-// BAD
-const [room, setRoom] = useState(client.getRoom(roomId));
-
-// GOOD
-const [roomData, setRoomData] = useState({
-  roomId: room.roomId,
-  name: room.name,
-  topic: room.currentState.getStateEvents('m.room.topic', '')?.getContent()?.topic
-});
-```
-
-**Confidence:** HIGH
-
-### Anti-Pattern 3: Starting Client Before Event Listeners
-
-**What:** Calling client.startClient() before attaching event listeners.
-
-**Why bad:** Initial sync events fire immediately. If listeners aren't attached, you miss 'Room' and 'Room.timeline' events for initial data. UI stays empty.
-
-**Instead:** Attach all listeners, THEN start client.
-
-```typescript
-// BAD
-client.startClient();
-client.on('Room', handleRoom); // Might miss initial rooms
-
-// GOOD
-client.on('Room', handleRoom);
-client.on('Room.timeline', handleTimeline);
-client.on('sync', handleSync);
-client.startClient(); // Now listeners catch initial sync
-```
-
-**Confidence:** HIGH
-
-### Anti-Pattern 4: Polling client.getRoom() in Render
-
-**What:** Calling SDK methods directly in render function.
-
-**Why bad:** SDK state can change during sync, causing unexpected re-renders. Not reactive — won't update when SDK updates.
-
-**Instead:** Subscribe to SDK events, update state, render from state.
-
-```typescript
-// BAD
-function Timeline({ roomId }) {
-  const room = client.getRoom(roomId);
-  const events = room.timeline; // Not reactive, stale data
-  return events.map(e => <Message event={e} />);
-}
-
-// GOOD
-function Timeline({ roomId }) {
-  const events = useStore(state => state.timelines[roomId]);
-  return events.map(e => <Message event={e} />);
-}
-```
-
-**Confidence:** HIGH
-
-### Anti-Pattern 5: Multiple Client Instances
-
-**What:** Creating multiple MatrixClient instances.
-
-**Why bad:** Each client syncs independently, wasteful. Event deduplication breaks. Session conflicts.
-
-**Instead:** Single client instance, passed via Context or singleton.
-
-```typescript
-// BAD
-function ChatView() {
-  const client = sdk.createClient({ ... }); // Creates new client every render
-}
-
-// GOOD
-const MatrixClientContext = createContext<MatrixClient | null>(null);
-
-function App() {
-  const [client] = useState(() => sdk.createClient({ ... }));
-  return (
-    <MatrixClientContext.Provider value={client}>
-      <ChatView />
-    </MatrixClientContext.Provider>
-  );
-}
-```
-
-**Confidence:** HIGH
-
-### Anti-Pattern 6: Forgetting to Clean Up Event Listeners
-
-**What:** Attaching listeners in useEffect without cleanup.
-
-**Why bad:** Listeners accumulate on re-renders. Handler fires multiple times. Memory leak.
-
-**Instead:** Return cleanup function from useEffect.
-
-```typescript
-// BAD
-useEffect(() => {
-  client.on('Room.timeline', handleTimeline);
-}, []); // No cleanup, listener never removed
-
-// GOOD
-useEffect(() => {
-  client.on('Room.timeline', handleTimeline);
-  return () => {
-    client.off('Room.timeline', handleTimeline);
-  };
-}, []);
-```
-
-**Confidence:** HIGH
-
-## Component Hierarchy
-
-```
-App
-├── MatrixClientProvider (Context for client instance)
-│   └── AuthGuard (Checks session, shows login or main UI)
-│       ├── LoginScreen (if not authenticated)
-│       │   └── BootSequence (ASCII art, typing animation)
-│       └── MainLayout (if authenticated)
-│           ├── Sidebar
-│           │   ├── ServerStatus (sync state indicator)
-│           │   ├── RoomList
-│           │   │   ├── RoomGroup (text/announcement/forum)
-│           │   │   └── RoomListItem (unread badge, typing indicator)
-│           │   └── UserProfile (presence, logout)
-│           ├── ChatView (changes based on room type)
-│           │   ├── RoomHeader
-│           │   │   ├── RoomName
-│           │   │   ├── RoomTopic
-│           │   │   └── MemberListToggle
-│           │   ├── Timeline (for text/announcement rooms)
-│           │   │   ├── ScrollbackLoader (pagination trigger)
-│           │   │   ├── MessageBubble[]
-│           │   │   │   ├── Avatar
-│           │   │   │   ├── SenderName
-│           │   │   │   ├── MessageContent (react-markdown)
-│           │   │   │   └── MessageActions (edit, delete, reply)
-│           │   │   └── TypingIndicator
-│           │   ├── ThreadList (for forum rooms)
-│           │   │   └── ThreadPreview[]
-│           │   │       ├── ThreadTitle
-│           │   │       ├── ReplyCount
-│           │   │       └── LastActivity
-│           │   ├── ThreadView (when thread selected)
-│           │   │   ├── ThreadRoot (original post)
-│           │   │   └── Timeline (replies in thread)
-│           │   └── Composer (if user has permission)
-│           │       ├── MarkdownEditor
-│           │       ├── SendButton
-│           │       └── FormattingToolbar (optional)
-│           ├── MemberList (toggleable panel)
-│           │   └── MemberListItem[]
-│           │       ├── Avatar
-│           │       ├── DisplayName
-│           │       └── PresenceIndicator
-│           └── VoicePanel (when in voice channel)
-│               ├── PeerList
-│               │   └── VoicePeer[]
-│               │       ├── Avatar
-│               │       ├── DisplayName
-│               │       └── SpeakingIndicator (audio level)
-│               ├── LocalControls
-│               │   ├── MuteToggle
-│               │   └── DisconnectButton
-│               └── ConnectionStatus
-└── GlobalComponents
-    ├── CRTScanlineOverlay (CSS effect layer)
-    ├── ErrorBoundary (catches React errors)
-    └── NotificationManager (future: desktop notifications)
-```
-
-**Confidence:** MEDIUM (standard React chat app structure, specific to project requirements)
-
-## State Management Strategy
-
-### Zustand Store Structure
-
-```typescript
-interface MatrixStore {
-  // Auth
-  client: MatrixClient | null;
-  syncState: SyncState;
-  userId: string | null;
-
-  // Rooms
-  rooms: Record<string, RoomData>;
-  activeRoomId: string | null;
-
-  // Timelines (indexed by roomId)
-  timelines: Record<string, TimelineEvent[]>;
-
-  // Threads (for forum rooms)
-  threads: Record<string, ThreadData[]>; // roomId -> threads
-  activeThreadId: string | null;
-
-  // Typing indicators
-  typing: Record<string, string[]>; // roomId -> userIds typing
-
-  // Voice
-  voiceState: {
-    inCall: boolean;
-    peers: Record<string, PeerState>; // userId -> connection state
-    localMuted: boolean;
-  };
-
-  // Actions
-  setClient: (client: MatrixClient) => void;
-  addRoom: (room: Room) => void;
-  appendEvents: (roomId: string, events: MatrixEvent[]) => void;
-  prependEvents: (roomId: string, events: MatrixEvent[]) => void;
-  setActiveRoom: (roomId: string) => void;
-  joinVoice: () => Promise<void>;
-  leaveVoice: () => void;
-  toggleMute: () => void;
-}
-```
-
-**Why Zustand:** Lightweight, less boilerplate than Redux, better than Context for cross-component state, easy to integrate with SDK events.
-
-**Confidence:** MEDIUM (project requirement, standard pattern)
-
-### Derived State Pattern
-
-Don't store computed values. Compute on-the-fly in selectors.
-
-```typescript
-// Store only primitive data
-rooms: Record<string, RoomData>
-
-// Compute in selector
-const useGroupedRooms = () => useStore(state => {
-  const { rooms } = state;
-  return {
-    text: Object.values(rooms).filter(r => r.type === 'text'),
-    announcement: Object.values(rooms).filter(r => r.type === 'announcement'),
-    forum: Object.values(rooms).filter(r => r.type === 'forum')
-  };
-});
-```
-
-**Confidence:** HIGH (standard practice)
-
-## Build Order Recommendations
-
-### Phase 1: Core SDK Integration (Foundation)
-
-**Build order:**
-1. Matrix client initialization (login, session restore)
-2. Sync state management
-3. Event listener bridge to Zustand
-4. Basic room list (no grouping, just display)
-
-**Why first:** Everything depends on SDK connection. Can't render rooms without sync. Must be solid before UI complexity.
-
-**Validation:** Can login, see sync state, see room names in console.
-
-**Confidence:** HIGH
-
-### Phase 2: Room & Timeline Display (Core UX)
-
-**Build order:**
-1. Room list with type-based grouping
-2. Timeline component with message rendering
-3. Composer (send text messages)
-4. Optimistic updates for sent messages
-5. Typing indicators
-
-**Why second:** Users need to see and send messages. Core chat functionality. Room structure informs all future features.
-
-**Dependencies:** Phase 1 complete (sync working, rooms populated).
-
-**Validation:** Can send/receive messages, see typing indicators, messages appear immediately.
-
-**Confidence:** HIGH
-
-### Phase 3: Timeline Features (Polish)
-
-**Build order:**
-1. Scrollback pagination
-2. Message edit/delete (own messages)
-3. Unread indicators
-4. Presence indicators
-5. Member list panel
-
-**Why third:** Enhances core chat, not critical for MVP. Pagination requires understanding Timeline structure from Phase 2.
-
-**Dependencies:** Phase 2 complete (Timeline rendering).
-
-**Validation:** Can scroll to load older messages, edit/delete works, unread badges update.
-
-**Confidence:** HIGH
-
-### Phase 4: Forum/Threads (Specialized)
-
-**Build order:**
-1. Thread data extraction from SDK
-2. ThreadList view component
-3. ThreadView timeline (filtered to thread)
-4. Thread creation from Composer
-
-**Why fourth:** Requires understanding of both Timeline (Phase 2) and SDK event relations. More complex data model.
-
-**Dependencies:** Phase 2 and 3 complete.
-
-**Validation:** Can create threads, view thread list, reply to threads.
-
-**Confidence:** MEDIUM (m.thread support varies, verify SDK version)
-
-### Phase 5: WebRTC Voice (Complex)
-
-**Build order:**
-1. WebRTC Manager service (separate from React)
-2. Signaling via Matrix custom events
-3. Peer connection lifecycle
-4. Audio stream handling
-5. Voice UI components (peer list, mute, speaking indicators)
-
-**Why fifth:** Most complex, independent from text chat. Can be developed in parallel with Phase 4 if needed.
-
-**Dependencies:** Phase 1 (for Matrix event sending). Independent of timeline.
-
-**Validation:** Can connect to voice, hear peers, mute works, peers listed.
-
-**Confidence:** MEDIUM (custom implementation, high complexity)
-
-### Phase 6: Aesthetic Layer (Final Polish)
-
-**Build order:**
-1. CRT effects (scanlines, glow, phosphor colors)
-2. Boot sequence login screen
-3. Glitch effects on hover
-4. Sound effect hooks (stubbed)
-5. Announcement room power-level enforcement
-
-**Why last:** Visual polish, doesn't affect functionality. Can be applied incrementally.
-
-**Dependencies:** All functional phases complete.
-
-**Validation:** Aesthetic matches spec, login sequence plays, effects don't impact performance.
-
-**Confidence:** HIGH (CSS-only, no SDK complexity)
-
-## Dependency Graph
-
-```
-Phase 1 (SDK Core)
-  ↓
-Phase 2 (Text Chat) ←─────┐
-  ↓                        │
-Phase 3 (Timeline Polish)  │
-  ↓                        │
-Phase 4 (Threads)          │
-                           │
-Phase 5 (WebRTC) ──────────┘ (parallel after Phase 1)
-
-Phase 6 (Aesthetic) ← All phases complete
-```
-
-## Scalability Considerations
-
-| Concern | At 8 users (MVP) | At 50 users | At 500 users |
-|---------|------------------|-------------|--------------|
-| **Sync loop** | Non-issue. Incremental sync handles well. | Same. SDK design. | Same. Matrix protocol scales. |
-| **Timeline memory** | Load last 50 msgs per room, paginate older. | Same pattern. Might need cleanup for old messages. | Implement timeline windowing (keep only last N events in memory). |
-| **WebRTC mesh** | 28 connections (8 peers). Works. | 1225 connections (50 peers). **BREAKS.** Need SFU. | Not viable. Must switch to SFU (Selective Forwarding Unit). |
-| **Room list** | All rooms in memory. Fine. | Fine. SDK handles. | May need virtualization if >1000 rooms. |
-| **Presence** | 8 users, non-issue. | Fine. | Consider disabling presence or batching updates. |
-
-**Critical scalability cliff:** WebRTC mesh. At 8 users = perfect. At 10-12 users = degraded. At 15+ users = unusable.
-
-**Recommendation:** Document mesh limitation. If group grows beyond 12, plan migration to SFU (e.g., mediasoup, Janus).
-
-**Confidence:** HIGH (well-known mesh scaling limits)
-
-## Technology-Specific Notes
-
-### matrix-js-sdk Version Considerations
-
-**Latest version (as of training cutoff):** ~v30.x (verify current version)
-
-**Critical features:**
-- **Threads:** Full support added in v19.x. Ensure SDK version ≥19.
-- **Sync v2:** Standard. No changes needed.
-- **WebRTC:** SDK provides call infrastructure, but for mesh signaling you're rolling custom.
-
-**Vite compatibility:**
-- SDK uses CommonJS. Add to `vite.config.ts`:
-
-```typescript
-optimizeDeps: {
-  include: ['matrix-js-sdk']
-}
-```
-
-**Confidence:** MEDIUM (version-specific, verify current SDK docs)
-
-### Conduit Homeserver Compatibility
-
-**Conduit** is a lightweight Matrix homeserver written in Rust. Mostly spec-compliant but:
-
-- **Missing features (historical):** Some admin APIs, some federation edge cases.
-- **Voice signaling:** Conduit just passes events, no special handling needed.
-- **State events:** Fully supported. Custom events like `net.shadowrun.room_type` work.
-
-**Recommendation:** Test custom state events and WebRTC signaling early. Conduit should handle both, but verify.
-
-**Confidence:** LOW (Conduit specifics outside training data focus)
-
-### React + TypeScript Patterns
-
-**Recommended hooks structure:**
-
-```typescript
-// hooks/useMatrixClient.ts
-export const useMatrixClient = () => {
-  const client = useStore(state => state.client);
-  return client;
-};
-
-// hooks/useRoom.ts
-export const useRoom = (roomId: string) => {
-  const room = useStore(state => state.rooms[roomId]);
-  return room;
-};
-
-// hooks/useTimeline.ts
-export const useTimeline = (roomId: string) => {
-  const events = useStore(state => state.timelines[roomId] || []);
-  return events;
-};
-```
-
-**Confidence:** HIGH
-
-## Open Questions & Research Flags
-
-### HIGH Priority (validate before Phase 4)
-
-- **Matrix thread support in matrix-js-sdk:** What version introduced `room.getThreads()`? Does it require server-side aggregation? Verify current SDK docs.
-- **Conduit thread support:** Does Conduit implement thread aggregation? May need client-side thread extraction from relations.
-
-### MEDIUM Priority (validate before Phase 5)
-
-- **WebRTC ICE configuration:** What STUN servers to use? Google's public STUN sufficient? No TURN needed for same-network assumption?
-- **Custom event namespacing:** Spec recommends `com.example` not `net.shadowrun`. Does it matter functionally? (Answer: No, just convention.)
-
-### LOW Priority (nice-to-have)
-
-- **Timeline event cleanup:** When to remove old events from memory? LRU cache pattern? (Not needed at 8 users.)
-- **Presence performance:** Does Conduit rate-limit presence updates? (Unlikely to matter at 8 users.)
-
-## Sources
-
-**NOTE:** All sources are from training data (knowledge cutoff January 2025). Verification tools were unavailable during research.
-
-**Recommended verification sources:**
-- Official matrix-js-sdk documentation: https://matrix-org.github.io/matrix-js-sdk/
-- Matrix Client-Server API spec: https://spec.matrix.org/latest/client-server-api/
-- Element (reference implementation): https://github.com/vector-im/element-web
-- Hydrogen (lightweight client): https://github.com/vector-im/hydrogen-web (good architectural reference)
-- Conduit documentation: https://conduit.rs/ (verify custom event support)
-
-**Confidence assessment:**
-- SDK lifecycle, sync loop, event handling: MEDIUM-HIGH (stable API patterns)
-- WebRTC mesh topology: HIGH (standard WebRTC, well-documented)
-- Thread implementation: LOW-MEDIUM (spec-defined but SDK version-dependent)
-- Conduit specifics: LOW (outside primary training focus)
+# Architecture Research
+
+**Domain:** Cyberpunk Matrix Chat Client — v1.1 Feature Integration
+**Researched:** 2026-02-23
+**Confidence:** HIGH (based on direct codebase inspection + matrix-js-sdk v41 type definitions + Synapse Admin API docs)
 
 ---
 
-**Final recommendation:** Validate SDK version and Conduit compatibility for threads and custom events before committing to Phase 4 architecture. Core patterns (Phases 1-3, 5-6) are high confidence.
+## Note on Scope
+
+This document supersedes the v1.0 architecture document. v1.0 shipped. This document addresses the v1.1 integration question: where do the three new feature clusters plug into the existing architecture, how do they connect, and in what order should they be built given dependencies.
+
+Three feature clusters:
+
+1. **Media** — image/file upload in composer, inline rendering in MessageItem, message edit (`m.replace` relation), message delete (`m.redact`)
+2. **Runner Dossier** — edit Matrix profile (displayName, avatarUrl via media upload), custom account data (handle, role, bio), profile view accessible from MemberPanel
+3. **Admin Dashboard** — separate `/admin` route, room management via Matrix API, user management via Synapse Admin API v2
+
+---
+
+## Existing Architecture (v1.0 shipped)
+
+Verified by direct source inspection, February 2026.
+
+```
+App.tsx (routing — conditional render, NO router library)
+    │
+    ├─ TabBlockedScreen (multi-tab guard)
+    ├─ LoginScreen (unauthenticated)
+    ├─ SyncScreen (initial sync)
+    └─ AppLayout (authenticated + synced)
+            │
+            ├─ RoomList (sidebar)
+            ├─ ChatView (text + voice rooms) [includes MemberPanel]
+            ├─ ForumView (forum rooms)
+            ├─ VoiceBar (always mounted)
+            ├─ VoicePeerPanel (voice session only)
+            ├─ StatusBar
+            └─ ConnectionOverlay
+
+State Layer (Zustand stores):
+  auth-store     → accessToken, userId, deviceId, homeserverUrl, isAuthenticated
+  connection-store → isInitialSync, syncState
+  room-store     → rooms[], activeRoomId, unreadRooms
+  message-store  → messagesByRoom{}, sentEventIds
+  forum-store    → forum thread state
+  voice-store    → peer connections, session state
+  presence-store → ownPresence, isMemberPanelVisible
+
+Hooks (src/hooks/):
+  useRoomTimeline.ts    → RoomEvent.Timeline listener, bridges SDK to message-store
+  useMatrixClient.ts    → client lifecycle
+  useScrollPagination.ts → backward pagination on scroll-to-top
+  useVoiceSession.ts    → WebRTC session management
+  useAmbientGlitch.ts   → random glitch on interactive elements
+  useGlitchHover.ts     → glitch on hover (requires data-text attribute)
+  useCRTToggle.ts       → CRT scanline toggle + localStorage
+  useAutoScroll.ts      → auto-scroll to bottom on new messages
+  useMultiTabDetection.ts → prevents duplicate tabs
+  useSyncState.ts       → sync state management
+  (others in src/components/chat/ — co-located hooks)
+
+Lib Layer (src/lib/matrix/):
+  auth.ts      → login, logout
+  client.ts    → singleton MatrixClient (createMatrixClient, getMatrixClient, destroyMatrixClient)
+  messaging.ts → sendTextMessage, loadInitialTimeline
+  presence.ts  → getUserPresence, getRoomMembersWithPresence
+  sync.ts      → sync loop management
+  threading.ts → forum thread logic
+
+Types (src/types/):
+  matrix.d.ts  → MatrixSessionData, SyncStatus, RoomType, MessageStatus, DisplayMessage
+  presence.ts  → PresenceState, MemberWithPresence
+```
+
+**Key architectural invariants established in v1.0:**
+
+- `getMatrixClient()` singleton — all lib functions call this to get the client; components never import from sdk directly
+- Zustand stores are the source of truth for UI state; SDK objects (Room, MatrixEvent, RTCPeerConnection) are never stored in Zustand
+- CSS Modules only — no Tailwind, no CSS-in-JS
+- All Matrix API calls go through `src/lib/` — never directly from components
+- `useRoomTimeline` hook is the real-time event bridge from SDK to message-store
+- `react-router-dom` is NOT installed (confirmed from package.json)
+
+---
+
+## Integration Map: Where Each Feature Cluster Plugs In
+
+### Cluster 1: Media (image/file upload, inline rendering, edit, delete)
+
+**New lib file** `src/lib/matrix/media.ts`:
+- `uploadMedia(file: File): Promise<string>` — calls `client.uploadContent(file, { type: file.type })`, returns `result.content_uri` (mxc:// URI)
+- `mxcToHttp(mxcUrl: string): string | null` — wraps `client.mxcUrlToHttp(mxcUrl)` for rendering HTTP URLs
+
+Note on SDK types: `client.uploadContent()` returns `Promise<UploadResponse>` where `UploadResponse.content_uri: string`. The mxc URI is accessed as `result.content_uri`. `client.mxcUrlToHttp()` returns `string | null` — always null-check before use in img src.
+
+**Additions to `src/lib/matrix/messaging.ts`** (extends existing file):
+- `sendImageMessage(roomId, mxcUrl, info): Promise<ISendEventResponse>` — sends `msgtype: 'm.image'`
+- `sendFileMessage(roomId, mxcUrl, filename, mimeType, size): Promise<ISendEventResponse>` — sends `msgtype: 'm.file'`
+- `editMessage(roomId, targetEventId, newBody): Promise<ISendEventResponse>` — sends `m.replace` relation event
+- `deleteMessage(roomId, eventId): Promise<ISendEventResponse>` — calls `client.redactEvent(roomId, eventId)`
+
+Note on `redactEvent` in SDK v41: the method has two overloads. Use the shorter form: `client.redactEvent(roomId, eventId)` — this maps to the `(roomId, eventId, txnId?, opts?)` overload. Do NOT accidentally use the `(roomId, threadId, eventId)` form unless redacting inside a thread.
+
+**Modified: `src/types/matrix.d.ts`** — extend `DisplayMessage` interface:
+```typescript
+export interface DisplayMessage {
+  id: string
+  body: string
+  formattedBody?: string
+  sender: string
+  senderName: string
+  timestamp: number
+  status: MessageStatus
+  isOptimistic: boolean
+  error?: string
+  // v1.1 additions:
+  msgtype?: string          // 'm.text' | 'm.image' | 'm.file' (undefined = text)
+  mediaUrl?: string         // mxc:// URI — resolve to HTTP at render time
+  mediaInfo?: {
+    w?: number
+    h?: number
+    size?: number
+    mimetype?: string
+  }
+  filename?: string         // for m.file download display
+  isEdited?: boolean        // true when m.replace has been applied
+  isRedacted?: boolean      // true when event has been redacted
+}
+```
+
+**Modified: `src/stores/message-store.ts`** — add actions:
+- `editMessage(roomId, eventId, newBody)` — optimistic update + SDK call + revert on failure
+- `deleteMessage(roomId, eventId)` — optimistic `isRedacted=true` + SDK redactEvent + revert on failure
+- `applyEdit(roomId, targetEventId, newBody)` — called by useRoomTimeline when m.replace event arrives
+- `applyRedaction(roomId, eventId)` — called by useRoomTimeline when redaction arrives
+
+**Modified: `loadInitialTimeline`** in `messaging.ts`:
+- The current implementation filters `event.getType() === 'm.room.message'` — keep this
+- Additionally map `m.image` and `m.file` events: populate `msgtype`, `mediaUrl` (from `event.getContent().url`), `mediaInfo`, `filename`
+- Detect edit events: `event.getContent()['m.relates_to']?.rel_type === 'm.replace'` — do NOT append these; instead find the target event and apply edit + set `isEdited=true`
+- Detect redacted events: `event.isRedacted()` — set `isRedacted=true`
+
+**Modified: `src/hooks/useRoomTimeline.ts`** — real-time edit/delete handling:
+- The current hook filters `event.getType() !== 'm.room.message'` and skips own sender — keep both
+- Add: when `RoomEvent.Timeline` fires, also check `event.getType() === 'm.room.redaction'` (redaction events have their own type)
+- For message events: check `event.getRelation()?.rel_type` — if `RelationType.Replace` (`'m.replace'`), call `applyEdit()` on target; do not append
+- For redaction events: call `applyRedaction()` on the redacted event ID (`event.getContent().redacts`)
+
+**Modified: `src/components/chat/MessageItem.tsx`**:
+- Branch rendering on `message.msgtype`:
+  - `'m.image'`: render `<img src={mxcToHttp(mediaUrl) ?? ''}>` with constrained dimensions and cyberpunk border (null-guard mxcToHttp return)
+  - `'m.file'`: render download `<a href={mxcToHttp(mediaUrl) ?? '#'} download>` with filename and size
+  - `'m.text'` or undefined: existing Markdown render (unchanged)
+- Add hover-revealed edit/delete actions (visible for own messages; admins can delete any)
+- Render `(edited)` indicator if `isEdited === true`
+- Render `[REDACTED]` tombstone if `isRedacted === true` (suppress Markdown render)
+
+**Modified: `src/components/chat/MessageComposer.tsx`**:
+- Add hidden `<input type="file" accept="image/*,*/*">` controlled via ref
+- Add attachment button that triggers `fileInputRef.current?.click()`
+- Add `onPaste` handler on the textarea to detect `e.clipboardData.files` (clipboard image paste)
+- Add local state: `uploadState: 'idle' | 'uploading' | 'error'`
+- On file selected: `uploadMedia(file)` → returns mxc URI → then `sendImageMessage()` or `sendFileMessage()` based on `file.type.startsWith('image/')`
+- Disable composer textarea during upload (prevent double-send while uploading)
+
+No new Zustand store needed for media. Upload is transient UI state — local component state in `MessageComposer` is sufficient for progress tracking.
+
+---
+
+### Cluster 2: Runner Dossier (profile edit, profile view)
+
+**New lib file** `src/lib/matrix/profile.ts`:
+- `getProfile(userId: string): Promise<{ displayname?: string; avatar_url?: string }>` — wraps `client.getProfileInfo(userId)` — NOTE: SDK returns `displayname` (lowercase n) and `avatar_url` (snake_case) per Matrix spec
+- `setDisplayName(name: string): Promise<void>` — wraps `client.setDisplayName(name)`
+- `setAvatar(mxcUrl: string): Promise<void>` — wraps `client.setAvatarUrl(mxcUrl)`
+- `getRunnerDossier(): RunnerDossierData | null` — wraps `(client.getAccountData('net.shadowrun.runner_dossier') as MatrixEvent | undefined)?.getContent()`
+- `setRunnerDossier(data: RunnerDossierData): Promise<void>` — wraps raw fetch to `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier` (see NOTE below)
+
+**Critical SDK type constraint**: `client.setAccountData()` is typed for known event keys from `AccountDataEvents` interface. The custom key `net.shadowrun.runner_dossier` is not in that interface. TypeScript will error if called directly. Two options:
+1. Cast: `(client.setAccountData as any)('net.shadowrun.runner_dossier', data)` — works but ugly
+2. Use raw fetch against `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier` with `Authorization: Bearer <token>` — cleaner, no SDK type fighting
+
+Recommended: use raw fetch for `setRunnerDossier` (consistent with the `lib/synapse/admin.ts` pattern for non-SDK-wrapped API calls). Reading back via `client.getAccountData()` still works with a cast since it returns `MatrixEvent | undefined` for unknown keys.
+
+**Custom account data key**: `net.shadowrun.runner_dossier` stores `{ handle: string, role: string, bio: string }`. Account data is private to the user who owns it — Matrix spec does not provide a way for other users to read another user's account data through the client-server API. This is an intentional design constraint.
+
+**Implication for v1.1**: For viewing another runner's profile (handle, role, bio), those fields cannot come from their account data. Options:
+1. Own profile edit only — other users see displayName + avatar (Matrix profile, publicly readable). Dossier fields are self-only. This is the recommended approach for v1.1.
+2. Shared room state event — store dossier in a room state event (e.g., `net.shadowrun.runner_dossier.<userId>`). Visible to all room members. But room-scoped, not user-global.
+
+**Recommended for v1.1**: Own profile edit reads/writes account data. Profile view of others shows only what `getProfileInfo()` exposes (displayname, avatar_url). Dossier fields (handle, role, bio) are self-visible in edit mode only.
+
+**New store** `src/stores/profile-store.ts`:
+- `ownProfile: RunnerProfile | null` — loaded after sync; includes displayName, avatarMxc, handle, role, bio
+- `profileCache: Record<string, { displayName: string; avatarMxc?: string }>` — caches displayName + avatarMxc for other users (used by AvatarDisplay)
+- `isSaving: boolean` — for save UI state
+- Actions: `loadOwnProfile()`, `saveOwnProfile(data)`, `loadProfile(userId)`, `clearCache()`
+
+**New component** `src/components/profile/RunnerDossierPanel.tsx`:
+- Modal overlay panel (not a route — no router needed for this feature)
+- Props: `userId: string`, `mode: 'edit' | 'view'`, `onClose: () => void`
+- Edit mode (own profile only): editable fields for displayName, handle, role, bio; avatar upload
+- View mode (other runner): read-only displayName and avatar only (dossier fields not shown — see constraint above)
+- Avatar: shows current avatar (`mxcToHttp(avatarMxc)` with null-guard, or initials fallback), click to upload new image
+- Save sequence: `setDisplayName()` then `setRunnerDossier()` (or raw fetch for dossier), optimistic update in store, revert on failure
+
+**New component** `src/components/profile/AvatarDisplay.tsx`:
+- `<AvatarDisplay userId={string} size?: "sm" | "md" | "lg" />` — reusable across all views
+- On mount: check `profileCache[userId]`; if missing, call `profile-store.loadProfile(userId)`
+- Renders `<img src={mxcToHttp(avatarMxc) ?? undefined}>` or initials fallback with phosphor glow border
+- Fallback: first letter of displayName, styled as a terminal-aesthetic circle
+
+**Modified: `src/components/chat/MemberPanel.tsx`**:
+- Member list items (`<div className="member-item">`) become `<button>` or add `onClick`
+- Clicking a member item opens `RunnerDossierPanel` in `'view'` mode for that user
+- Add own-profile trigger: "[DOSSIER]" button or own member item opens panel in `'edit'` mode
+- `RunnerDossierPanel` rendered in the same component tree as `ChatView` as a conditional overlay, controlled by local state: `profilePanelState: { userId: string; mode: 'view' | 'edit' } | null`
+- Where to render the panel: inside `ChatView.tsx` rather than `AppLayout.tsx` — keeps the panel scoped to chat context and avoids AppLayout changes
+
+**No changes to AppLayout.tsx needed** — `RunnerDossierPanel` can be rendered within `ChatView`'s component tree as a fixed-position overlay, the same way `MemberPanel` is conditionally rendered.
+
+**Dependency on Cluster 1**: Avatar upload calls `uploadMedia()` from `lib/matrix/media.ts`. Build Cluster 1 first.
+
+---
+
+### Cluster 3: Admin Dashboard (separate route, room + user management)
+
+**Routing change** — the app currently has no router (`react-router-dom` is NOT installed, confirmed from package.json). Admin dashboard requires a `/admin` route. Install `react-router-dom` v6.
+
+Wrap `App.tsx` in `<BrowserRouter>` with `<Routes>`. Minimal disruption: the existing conditional logic in `App.tsx` (isDuplicate, isAuthenticated, isInitialSync) stays intact — it moves inside the default catch-all route.
+
+```
+Route /admin    → AdminLayout (admin auth guard inside, redirects to / if not admin)
+Route /*        → existing App conditional flow → TabBlocked | Login | Sync | AppLayout
+```
+
+Login and SyncScreen remain as full-screen overlays outside the route content — they are initialization states, not navigable URL destinations. The existing `useMatrixClient`, `useSyncState`, `useMultiTabDetection` hooks remain at App level.
+
+**Package to install**: `react-router-dom@^6` — use v6, NOT v7. v7 (released late 2024) introduced breaking changes (file-based routing, new data layer APIs). v6 `BrowserRouter + Routes + Route` pattern is what's needed here and is stable/well-documented.
+
+**New lib file** `src/lib/synapse/admin.ts`:
+- All functions use raw `fetch()` — NOT via the Matrix SDK (SDK does not wrap Synapse-specific admin endpoints)
+- Auth: `homeserverUrl` and `accessToken` from `auth-store.getState()` — the logged-in admin's own token; Synapse enforces admin permission server-side
+- `isCurrentUserAdmin(): Promise<boolean>` — `GET /_synapse/admin/v2/users/<ownUserId>` and checks `response.admin`
+- `listUsers(from?: number, limit?: number): Promise<SynapseUserList>` — `GET /_synapse/admin/v2/users?from=0&limit=100`
+- `deactivateUser(userId: string): Promise<void>` — `POST /_synapse/admin/v1/deactivate/<userId>` with `{ erase: false }`
+- `resetPassword(userId: string, newPassword: string): Promise<void>` — `POST /_synapse/admin/v1/reset_password/<userId>` with `{ new_password: newPassword }`
+- `listRooms(from?: number, limit?: number): Promise<SynapseRoomList>` — `GET /_synapse/admin/v1/rooms?from=0&limit=100`
+- `deleteRoom(roomId: string): Promise<void>` — `DELETE /_synapse/admin/v1/rooms/<roomId>` with optional `{ purge: true }` body
+
+**Create room via Matrix SDK (not Admin API)** — the Synapse Admin API has no "create room" endpoint. Use: `client.createRoom({ name, preset: 'private_chat' })` then `client.sendStateEvent(roomId, 'net.shadowrun.room_type', { type: selectedType }, '')`. Admin dashboard uses `getMatrixClient()` for this same as rest of app.
+
+**New component** `src/components/admin/AdminLayout.tsx`:
+- Top-level admin shell: sidebar tab nav (Rooms | Users), main content area
+- On mount: calls `isCurrentUserAdmin()` — if false or 403, navigate to `/`
+- Uses terminal aesthetic consistent with AppLayout (same CSS variable palette, monospace, phosphor green)
+- No Outlet needed unless sub-routes are added — simple conditional render based on selected tab
+
+**New component** `src/components/admin/RoomsPanel.tsx`:
+- Table: room name, room type tag (from `net.shadowrun.room_type` state event), member count, actions
+- Create room form: name input, type selector (text / forum / voice), submit
+- On create: `getMatrixClient().createRoom()` then `sendStateEvent()` for room type, then refresh list
+- On delete: `deleteRoom(roomId)` from admin lib, remove from local table state
+
+**New component** `src/components/admin/UsersPanel.tsx`:
+- Table: userId, displayName, admin badge, deactivated badge
+- Per-user actions: Deactivate button (with confirm prompt), Reset Password button (prompts for new password inline)
+- No user creation — accounts are pre-provisioned server-side per PROJECT.md
+
+**No new Zustand store for admin** — admin data is transient and only needed while admin panel is open. `useState` in each panel component is sufficient. No cross-component sharing needed.
+
+**New CSS files**:
+- `src/styles/admin.css` — admin panel styles (terminal table, tab nav, confirm dialogs)
+- `src/styles/profile.css` — profile panel styles (avatar, dossier fields, overlay modal)
+
+---
+
+## Suggested Build Order
+
+The dependency graph determines the order. Media upload is the foundational primitive that both profile avatar and the messaging enhancements depend on. Admin is independent of media and profile.
+
+```
+Step 1: lib/matrix/media.ts  (uploadMedia, mxcToHttp)
+         │
+         ├─── Step 2: MessageItem inline image/file rendering
+         │             └── Step 3: MessageComposer file attach + paste
+         │                         └── Step 4: Message edit (m.replace)
+         │                                     └── Step 5: Message delete (m.redact)
+         │
+         └─── Step 6: lib/matrix/profile.ts + profile-store
+                       └── Step 7: RunnerDossierPanel — own profile edit
+                                   └── Step 8: AvatarDisplay + MemberPanel link
+
+[Parallel track — no deps on media or profile]
+         │
+         └─── Step 9:  react-router-dom install + App.tsx routing
+                        └── Step 10: AdminLayout + admin auth guard
+                                      ├── Step 11: RoomsPanel
+                                      └── Step 12: UsersPanel
+```
+
+| Step | What to Build | Key Dependency | Why This Order |
+|------|--------------|----------------|----------------|
+| 1 | `lib/matrix/media.ts` | none | Foundational primitive — both image upload in chat AND avatar upload need it |
+| 2 | MessageItem inline rendering | Step 1 (mxcToHttp) | Read-only first — lets you see images others send before sending works |
+| 3 | MessageComposer file attach + paste | Step 1 (uploadMedia) | Sending images builds on rendering |
+| 4 | Message edit (m.replace) | Steps 2+3 (message render established) | Edit logic touches same timeline handling as media; pattern is set |
+| 5 | Message delete (m.redact) | Step 4 (applyEdit pattern reused for applyRedaction) | Simpler than edit; do after edit so tombstone handling is consistent |
+| 6 | `lib/matrix/profile.ts` + profile-store | Step 1 (uploadMedia for avatar) | All profile CRUD in one lib before building UI |
+| 7 | RunnerDossierPanel (own profile edit) | Step 6 | Edit mode first — self-profile is the primary use case |
+| 8 | AvatarDisplay + MemberPanel link | Step 7 (panel exists to link to) | Wire read-only view into MemberPanel after panel is built |
+| 9 | react-router-dom + App.tsx routing | none (parallel track) | Admin needs a route; install before building admin UI |
+| 10 | AdminLayout + admin auth guard | Step 9 | Shell before any admin features; guard is safety-critical |
+| 11 | RoomsPanel | Step 10 | Lower complexity admin feature; establishes admin API fetch pattern |
+| 12 | UsersPanel | Steps 10+11 | Builds on admin fetch pattern established by RoomsPanel |
+
+**Critical ordering constraints**:
+- Step 1 (media upload) must precede Step 6 (profile) because avatar upload calls `uploadMedia()`
+- Steps 9-10 (routing + guard) must precede Steps 11-12 (admin features) to ensure no admin UI is reachable without the guard
+- Steps 2-5 (media in chat) can be built before or after Steps 6-8 (profile) — neither depends on the other
+- Steps 9-12 (admin) can be built entirely in parallel with Steps 1-8 if two tracks are open
+
+---
+
+## Data Flows
+
+### Media Upload to Image Message
+
+```
+User picks file (file input or clipboard paste)
+    │
+    ▼
+MessageComposer.handleFileSelect(file: File)
+    │  [set uploadState = 'uploading', disable textarea]
+    ▼
+lib/matrix/media.ts: uploadMedia(file)
+    │  → client.uploadContent(file, { type: file.type })
+    │  → returns UploadResponse { content_uri: 'mxc://server/mediaId' }
+    │  [set uploadState = 'idle', re-enable textarea]
+    ▼
+lib/matrix/messaging.ts: sendImageMessage(roomId, content_uri, info)
+    │  → client.sendEvent(roomId, 'm.room.message', {
+    │      msgtype: 'm.image',
+    │      body: file.name,
+    │      url: content_uri,
+    │      info: { w, h, size, mimetype }
+    │    })
+    ▼
+useRoomTimeline fires RoomEvent.Timeline with the new event
+    │  → message-store.addMessage() with msgtype='m.image', mediaUrl=content_uri
+    ▼
+MessageItem renders: <img src={mxcToHttp(mediaUrl) ?? ''} />
+    │  [null-guard on mxcToHttp — returns string | null]
+```
+
+### Message Edit Flow
+
+```
+User clicks Edit on own message → inline edit input appears
+    │
+    ▼
+MessageItem: calls message-store.editMessage(roomId, eventId, newBody)
+    │  [optimistic: update body in store, set isEdited=true]
+    ▼
+lib/matrix/messaging.ts: editMessage(roomId, targetEventId, newBody)
+    │  → client.sendEvent(roomId, 'm.room.message', {
+    │      msgtype: 'm.text',
+    │      body: '* ' + newBody,
+    │      'm.relates_to': {
+    │        rel_type: 'm.replace',   // RelationType.Replace
+    │        event_id: targetEventId
+    │      },
+    │      'm.new_content': { msgtype: 'm.text', body: newBody }
+    │    })
+    ▼
+useRoomTimeline receives m.replace event via RoomEvent.Timeline
+    │  → event.getType() === 'm.room.message' AND
+    │  → event.getRelation()?.rel_type === RelationType.Replace
+    │  → calls message-store.applyEdit(roomId, targetEventId, newBody)
+    │  → does NOT call addMessage() — edit events are never appended
+```
+
+### Message Delete (Redaction) Flow
+
+```
+User clicks Delete → confirmation dialog
+    │
+    ▼
+MessageItem: calls message-store.deleteMessage(roomId, eventId)
+    │  [optimistic: set isRedacted=true in store]
+    ▼
+lib/matrix/messaging.ts: deleteMessage(roomId, eventId)
+    │  → client.redactEvent(roomId, eventId)
+    │  → SDK overload used: redactEvent(roomId, eventId, txnId?, opts?)
+    │  → NOT the thread overload: redactEvent(roomId, threadId, eventId, ...)
+    ▼
+useRoomTimeline receives m.room.redaction event
+    │  → event.getType() === 'm.room.redaction'
+    │  → calls message-store.applyRedaction(roomId, event.getContent().redacts)
+    │  → marks target message isRedacted=true (not removed from array — preserves timeline)
+    ▼
+MessageItem renders: [REDACTED] tombstone (Markdown render suppressed)
+```
+
+### Profile Edit (Avatar Upload) Flow
+
+```
+User opens RunnerDossierPanel (edit mode) → profile-store.loadOwnProfile()
+    │  → lib/matrix/profile.ts: getProfile(ownUserId) → displayname, avatar_url
+    │  → lib/matrix/profile.ts: getRunnerDossier() → client.getAccountData(...)
+    │
+User clicks avatar → hidden file input opens → file selected
+    │
+    ▼
+lib/matrix/media.ts: uploadMedia(avatarFile)
+    │  → UploadResponse { content_uri: 'mxc://server/avatarId' }
+    ▼
+lib/matrix/profile.ts: setAvatar(content_uri)
+    │  → client.setAvatarUrl(content_uri)
+    ▼
+profile-store: optimistically update ownProfile.avatarMxc
+    ▼
+AvatarDisplay re-renders: <img src={mxcToHttp(ownProfile.avatarMxc) ?? undefined} />
+```
+
+### Profile Edit (Fields) Flow
+
+```
+User edits displayName, handle, role, bio → clicks Save
+    │
+    ▼
+profile-store.saveOwnProfile({ displayName, handle, role, bio })
+    │  [set isSaving=true]
+    │
+    ├──> lib/matrix/profile.ts: setDisplayName(displayName)
+    │      → client.setDisplayName(displayName)
+    │
+    └──> lib/matrix/profile.ts: setRunnerDossier({ handle, role, bio })
+           → raw fetch: PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier
+           → headers: { Authorization: `Bearer ${accessToken}`, Content-Type: 'application/json' }
+           → body: JSON.stringify({ handle, role, bio })
+    │
+    │  Both complete → [set isSaving=false]
+    │  Either fails → revert ownProfile in store, surface error in panel
+    ▼
+profile-store.ownProfile updated (optimistic or confirmed)
+```
+
+### Admin Auth Guard Flow
+
+```
+User navigates to /admin (or app navigates there)
+    │
+    ▼
+AdminLayout mounts → calls lib/synapse/admin.ts: isCurrentUserAdmin()
+    │  → fetch(`${homeserverUrl}/_synapse/admin/v2/users/${ownUserId}`, {
+    │      headers: { Authorization: `Bearer ${accessToken}` }
+    │    })
+    │
+    ├─ response.admin === true → render admin UI tabs
+    └─ response.admin !== true OR 403 → navigate('/')
+```
+
+### Admin Room Create Flow
+
+```
+RoomsPanel: admin fills room name + selects type → clicks Create
+    │
+    ▼
+getMatrixClient().createRoom({ name, preset: 'private_chat' })
+    │  → returns { room_id }
+    ▼
+getMatrixClient().sendStateEvent(
+    room_id,
+    'net.shadowrun.room_type',
+    { type: selectedType },  // 'text' | 'forum' | 'voice'
+    ''  // state key (empty string for singleton state events)
+)
+    ▼
+room-store.loadRooms(client) → refreshes sidebar room list
+RoomsPanel re-fetches lib/synapse/admin.ts: listRooms() → updates table
+```
+
+---
+
+## Component Boundary Map
+
+### New Components
+
+| Component | File | Responsibility |
+|-----------|------|---------------|
+| `RunnerDossierPanel` | `src/components/profile/RunnerDossierPanel.tsx` | Edit own profile or view another runner's public info |
+| `AvatarDisplay` | `src/components/profile/AvatarDisplay.tsx` | Resolve mxc URI to HTTP, render image or initials fallback |
+| `MediaMessage` | `src/components/chat/MediaMessage.tsx` | Render m.image inline or m.file as download link |
+| `MessageActions` | `src/components/chat/MessageActions.tsx` | Hover-revealed edit/delete buttons for a message |
+| `AdminLayout` | `src/components/admin/AdminLayout.tsx` | Admin route shell with tab nav and admin auth guard |
+| `RoomsPanel` | `src/components/admin/RoomsPanel.tsx` | Room table + create/delete UI |
+| `UsersPanel` | `src/components/admin/UsersPanel.tsx` | User table + deactivate/reset password UI |
+
+### Modified Components
+
+| Component | What Changes |
+|-----------|-------------|
+| `MessageItem.tsx` | Branch on msgtype for media rendering; add MessageActions on hover; show (edited) / [REDACTED] indicators |
+| `MessageComposer.tsx` | Add file input, paste handler for clipboard images, upload progress state |
+| `MemberPanel.tsx` | Member items become clickable; open RunnerDossierPanel; add own-profile trigger |
+| `App.tsx` | Add `BrowserRouter` + `Routes`; `/admin` route renders AdminLayout; default route wraps existing conditional flow |
+| `src/types/matrix.d.ts` | Extend `DisplayMessage` with msgtype, mediaUrl, mediaInfo, filename, isEdited, isRedacted |
+
+### New Lib Files
+
+| File | Responsibility |
+|------|---------------|
+| `src/lib/matrix/media.ts` | `uploadMedia()`, `mxcToHttp()` — shared primitive for chat media and profile avatars |
+| `src/lib/matrix/profile.ts` | Profile get/set, runner dossier account data get/set |
+| `src/lib/synapse/admin.ts` | Synapse Admin API wrapper (raw fetch, not SDK) |
+
+### New Stores
+
+| Store | File | Responsibility |
+|-------|------|---------------|
+| `profile-store` | `src/stores/profile-store.ts` | Own profile data, profile cache for other users, isSaving flag |
+
+### Modified Stores
+
+| Store | What Changes |
+|-------|-------------|
+| `message-store.ts` | Add `editMessage()`, `deleteMessage()`, `applyEdit()`, `applyRedaction()` actions; extend `loadInitialTimeline` to populate msgtype/mediaUrl/isEdited/isRedacted |
+
+---
+
+## Structural Changes to `src/`
+
+```
+src/
+├── components/
+│   ├── admin/                   [NEW folder]
+│   │   ├── AdminLayout.tsx      [NEW]
+│   │   ├── RoomsPanel.tsx       [NEW]
+│   │   └── UsersPanel.tsx       [NEW]
+│   ├── chat/
+│   │   ├── ChatView.tsx         [UNCHANGED — RunnerDossierPanel renders as overlay inside it]
+│   │   ├── MediaMessage.tsx     [NEW]
+│   │   ├── MessageActions.tsx   [NEW]
+│   │   ├── MessageComposer.tsx  [MODIFIED — file attach + paste]
+│   │   ├── MessageItem.tsx      [MODIFIED — media render + edit/delete actions]
+│   │   └── ... (rest unchanged)
+│   ├── profile/                 [NEW folder]
+│   │   ├── AvatarDisplay.tsx    [NEW]
+│   │   └── RunnerDossierPanel.tsx [NEW]
+│   └── ... (all existing folders unchanged)
+├── lib/
+│   ├── matrix/
+│   │   ├── media.ts             [NEW]
+│   │   ├── messaging.ts         [MODIFIED — sendImage, sendFile, editMessage, deleteMessage]
+│   │   ├── profile.ts           [NEW]
+│   │   └── ... (rest unchanged)
+│   ├── synapse/                 [NEW folder]
+│   │   └── admin.ts             [NEW]
+│   └── ... (rest unchanged)
+├── stores/
+│   ├── profile-store.ts         [NEW]
+│   ├── message-store.ts         [MODIFIED — edit/delete/applyEdit/applyRedaction]
+│   └── ... (rest unchanged)
+├── styles/
+│   ├── admin.css                [NEW]
+│   ├── profile.css              [NEW]
+│   └── ... (rest unchanged)
+└── types/
+    └── matrix.d.ts              [MODIFIED — extend DisplayMessage]
+```
+
+---
+
+## Synapse Admin API Auth Approach
+
+**Verdict**: Use the logged-in user's existing access token. No separate admin token.
+
+The Synapse Admin API requires the requester to be a Synapse admin (`admin: true` on the Synapse user record). The same `accessToken` stored in `auth-store` (from the regular Matrix login) is sent as `Authorization: Bearer <token>`. Synapse returns 403 if the user is not an admin. This is enforced server-side on every request.
+
+**Client-side guard**: On `AdminLayout` mount, call `isCurrentUserAdmin()`. If false or receives 403, navigate to `/`. This prevents the admin UI from rendering for non-admin users. The server enforces the actual security — the client guard only prevents confusing UX.
+
+**No env var for a separate admin token needed.** The server owner logs in normally through the existing LoginScreen. Their session token has admin API access automatically. No additional configuration required.
+
+---
+
+## Routing Integration Pattern
+
+Current `App.tsx` uses inline conditional rendering — no router. Minimal change to add react-router-dom v6:
+
+**Before:**
+```
+App → conditional renders → TabBlocked | LoginScreen | SyncScreen | AppLayout
+```
+
+**After:**
+```
+App → BrowserRouter → Routes
+  Route /admin  → AdminLayout (admin check inside, redirect to / if not admin)
+  Route /*      → existing conditional flow → TabBlocked | Login | Sync | AppLayout
+```
+
+The existing logic in `App.tsx` (isDuplicate, isAuthenticated, isInitialSync checks, useMatrixClient, useMultiTabDetection hooks) stays at App level — it simply moves inside the catch-all route handler or stays as a top-level wrapper. Login and SyncScreen remain as full-screen overlays — they are initialization states, not navigable URL destinations.
+
+**Why not react-router v7**: v7 introduced file-based routing conventions and a new data layer API that would require a larger migration. v6's `BrowserRouter + Routes + Route + useNavigate` is exactly sufficient for this use case.
+
+---
+
+## Established Patterns to Follow
+
+### Pattern: Lib Functions, Not Inline SDK Calls
+
+All Matrix SDK calls and Synapse Admin API calls go through `src/lib/` functions. Components never call the SDK directly. This is the v1.0 invariant.
+
+Apply to: `media.ts`, `profile.ts`, `lib/synapse/admin.ts` — all follow this rule.
+
+### Pattern: Optimistic Updates in Stores
+
+Stores apply the expected state change immediately, issue the async call, revert on failure. `message-store.sendMessage()` already does this for text messages.
+
+Apply to: `editMessage`, `deleteMessage` in message-store; `saveOwnProfile` in profile-store.
+
+### Pattern: mxc URI Stored, HTTP URL Resolved at Render Time
+
+Store `DisplayMessage.mediaUrl` as the `mxc://` URI. Call `mxcToHttp()` at render time inside the component. Null-guard the return (SDK returns `string | null`).
+
+Same pattern for `profile-store.ownProfile.avatarMxc` and `profileCache[userId].avatarMxc`.
+
+Rationale: MXC URIs are stable identifiers. HTTP resolution depends on `homeserverUrl` from auth-store, which is only available at render time via the client.
+
+### Pattern: Separate Matrix vs Synapse Admin Concerns
+
+`lib/matrix/` covers Matrix protocol (SDK-based or Matrix client-server API). `lib/synapse/` covers Synapse-specific Admin API (raw fetch). If homeserver is ever switched to a non-Synapse implementation, `lib/synapse/` is the clearly-identified replacement target.
+
+---
+
+## Anti-Patterns to Avoid
+
+### Anti-Pattern: Appending Edit Events as New Messages
+
+**What people do:** When `m.replace` arrives on the timeline, call `message-store.addMessage()`.
+
+**Why it's wrong:** Edit events have `rel_type: m.replace` — they are relation events that modify the original event's content, not new standalone messages. Appending them creates ghost messages in the chat.
+
+**Do this instead:** In `useRoomTimeline`, check `event.getRelation()?.rel_type === RelationType.Replace`. If true, call `applyEdit()` on the target event ID. Never append relation events.
+
+### Anti-Pattern: Using mxc:// URLs Directly in img src
+
+**What people do:** `<img src="mxc://server/mediaId">`.
+
+**Why it's wrong:** Browsers cannot fetch `mxc://` scheme URIs. Image renders blank with no error in devtools.
+
+**Do this instead:** Always call `mxcToHttp(url)` before using in `src`. Null-guard the return: `src={mxcToHttp(mediaUrl) ?? ''}`.
+
+### Anti-Pattern: Calling Admin API from Main Chat UI
+
+**What people do:** Add room-delete or user-deactivate actions to the main chat interface for convenience.
+
+**Why it's wrong:** Synapse Admin API calls return 403 for non-admin users. These errors appearing in the main chat UI cause confusing UX for regular runners.
+
+**Do this instead:** All Admin API calls live exclusively inside `components/admin/` components, behind the `AdminLayout` auth guard.
+
+### Anti-Pattern: Separate Admin Token in Environment
+
+**What people do:** Add `VITE_ADMIN_TOKEN` to `.env` with a long-lived server admin token hardcoded.
+
+**Why it's wrong:** Unnecessary security surface — one more credential that can leak. The logged-in admin user's session token already has admin API access enforced server-side.
+
+**Do this instead:** Use `auth-store.accessToken` for all API calls including admin. No additional token needed.
+
+### Anti-Pattern: Storing RunnerDossier in a Room State Event
+
+**What people do:** Store handle/role/bio in a Matrix room state event to make them visible to all room members.
+
+**Why it's wrong:** Room state events are room-scoped. User leaves room → profile gone. Updating requires room permission checks. User-global identity data does not belong in room state.
+
+**Do this instead:** Store in account data (`net.shadowrun.runner_dossier`). Account data is user-global and persists regardless of room membership. Accept the v1.1 limitation that dossier fields are only self-visible; add a sharing mechanism in a future milestone if needed.
+
+### Anti-Pattern: SDK setAccountData with Custom Event Type Without Cast
+
+**What people do:** `client.setAccountData('net.shadowrun.runner_dossier', data)` — TypeScript error because the key is not in `AccountDataEvents`.
+
+**Why it's wrong:** Produces a compile error. The SDK's `setAccountData` is typed to known event types only.
+
+**Do this instead:** Use raw fetch for `setRunnerDossier`: `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier`. This avoids SDK type fighting and is consistent with the `lib/synapse/admin.ts` pattern for non-SDK-wrapped calls.
+
+### Anti-Pattern: Wrong redactEvent Overload for Non-Thread Messages
+
+**What people do:** `client.redactEvent(roomId, threadId, eventId)` for non-thread messages.
+
+**Why it's wrong:** In SDK v41, `redactEvent` has two overloads. The three-argument form `(roomId, threadId, eventId)` is for redacting events inside a specific thread. For regular chat messages, this would incorrectly treat the eventId as a threadId.
+
+**Do this instead:** Use the standard form: `client.redactEvent(roomId, eventId)` for non-threaded messages. If redaction inside a forum thread is needed in a future phase, use the thread-aware overload.
+
+---
+
+## Integration Points: External APIs
+
+| API | Integration Pattern | Auth | Return Value Note |
+|-----|---------------------|------|------------------|
+| Matrix Content Repository (`/_matrix/media/v3/upload`) | `client.uploadContent(file, opts)` | Session access token | Returns `UploadResponse { content_uri: string }` — use `.content_uri` |
+| Matrix Profile (`/_matrix/client/v3/profile`) | `client.setDisplayName()`, `client.setAvatarUrl()`, `client.getProfileInfo()` | Session access token | `getProfileInfo` returns `{ displayname?, avatar_url? }` (snake_case) |
+| Matrix Account Data (read) | `client.getAccountData('net.shadowrun.runner_dossier')` | Session access token | Returns `MatrixEvent \| undefined` — call `.getContent()` |
+| Matrix Account Data (write) | Raw `fetch()` — `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier` | Session access token | SDK `setAccountData` is typed for known keys only |
+| Synapse Admin Users (`/_synapse/admin/v2/users`) | Raw `fetch()` in `lib/synapse/admin.ts` | Session access token of admin user | 403 if not admin |
+| Synapse Admin Rooms (`/_synapse/admin/v1/rooms`) | Raw `fetch()` in `lib/synapse/admin.ts` | Session access token of admin user | 403 if not admin |
+
+---
+
+## Synapse Admin API Quick Reference
+
+Auth header on all requests: `Authorization: Bearer <accessToken>`
+
+| Action | Method | Path | Body |
+|--------|--------|------|------|
+| Check if user is admin | GET | `/_synapse/admin/v2/users/<userId>` | — |
+| List all users | GET | `/_synapse/admin/v2/users?from=0&limit=100` | — |
+| Deactivate user | POST | `/_synapse/admin/v1/deactivate/<userId>` | `{ erase: false }` |
+| Reset password | POST | `/_synapse/admin/v1/reset_password/<userId>` | `{ new_password: string }` |
+| List rooms | GET | `/_synapse/admin/v1/rooms?from=0&limit=100` | — |
+| Get room detail | GET | `/_synapse/admin/v1/rooms/<roomId>` | — |
+| Delete room | DELETE | `/_synapse/admin/v1/rooms/<roomId>` | `{ purge: true }` (optional) |
+
+Create room: use `getMatrixClient().createRoom()` (Matrix SDK) + `client.sendStateEvent()` for room type. No Admin API endpoint for room creation.
+
+---
+
+## Confidence Assessment
+
+| Area | Confidence | Source |
+|------|------------|--------|
+| Existing component structure | HIGH | Direct source inspection — all files read |
+| Existing stores and their actions | HIGH | Direct source inspection of all store files |
+| matrix-js-sdk v41 uploadContent return type | HIGH | Direct inspection of node_modules/matrix-js-sdk type definitions |
+| matrix-js-sdk v41 mxcUrlToHttp signature | HIGH | Direct inspection of SDK .d.ts files |
+| matrix-js-sdk v41 redactEvent overloads | HIGH | Direct inspection of SDK .d.ts files |
+| matrix-js-sdk v41 setAccountData typing constraint | HIGH | Direct inspection of SDK .d.ts files (AccountDataEvents interface) |
+| matrix-js-sdk v41 getProfileInfo return fields | HIGH | Direct inspection of SDK .d.ts files (displayname, avatar_url — snake_case) |
+| Matrix m.replace edit relation | HIGH | Matrix spec MSC2676 (standard, implemented in SDK via RelationType.Replace) |
+| Matrix redactEvent behavior | HIGH | SDK docs + direct type inspection |
+| Matrix profile / account data API | HIGH | SDK .d.ts + Matrix client-server spec |
+| Synapse Admin API v2 user endpoints | HIGH | Official Synapse docs |
+| Synapse Admin API v1 room endpoints | HIGH | Official Synapse docs |
+| Admin auth via logged-in token | HIGH | Official Synapse docs — same access_token used |
+| react-router-dom v6 NOT currently installed | HIGH | Confirmed from package.json |
+| react-router-dom v6 integration pattern | HIGH | Standard React pattern, official docs |
+| RunnerDossier visibility to other users | LOW | Design decision deferred — account data is private by spec; cross-user sharing needs a different mechanism not implemented in v1.1 |
+
+---
+
+## Sources
+
+- matrix-js-sdk type definitions: `/node_modules/matrix-js-sdk/lib/client.d.ts` (v41.0.0-rc.0)
+- matrix-js-sdk AccountDataEvents type: `/node_modules/matrix-js-sdk/lib/@types/event.d.ts`
+- matrix-js-sdk RelationType enum: `/node_modules/matrix-js-sdk/lib/@types/event.d.ts`
+- Synapse Admin User API: https://matrix-org.github.io/synapse/latest/admin_api/user_admin_api.html
+- Synapse Admin Rooms API: https://matrix-org.github.io/synapse/latest/admin_api/rooms.html
+- Matrix spec message editing (MSC2676): https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/2676-message-editing.md
+- react-router-dom v6: https://reactrouter.com/
+- Codebase direct inspection: all files in `src/` (February 2026)
+
+---
+*Architecture research for: ShadowrunMatrixClient v1.1 integration*
+*Researched: 2026-02-23*
