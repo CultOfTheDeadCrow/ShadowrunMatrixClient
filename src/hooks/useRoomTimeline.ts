@@ -44,15 +44,16 @@ export function useRoomTimeline(roomId: string | null) {
       const eventId = event.getId()
       if (!eventId) return
 
-      // Skip own messages — already shown optimistically via sendMessage.
-      // loadInitialTimeline handles our historical messages on room load.
-      if (event.getSender() === userId) return
-
       // Convert MatrixEvent to DisplayMessage
       const r = client.getRoom(roomId)
       const sender = event.getSender() || 'Unknown'
       const senderName = r?.getMember(sender)?.name || sender
       const msgtype = event.getContent().msgtype as MessageType | undefined
+
+      // Skip own text messages — already shown optimistically via sendMessage.
+      // Media events (m.image, m.file) have no optimistic counterpart so must
+      // come through here to appear in the timeline.
+      if (event.getSender() === userId && (!msgtype || msgtype === 'm.text')) return
 
       const msg: DisplayMessage = {
         id: eventId,
