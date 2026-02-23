@@ -161,8 +161,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: v1.1 roadmap created (Phases 7–10); requirements defined; ready to plan Phase 7
-Resume file: None
+Stopped at: Phase 7 context gathered — ready to plan
+Resume file: .planning/phases/07-media-foundation/07-CONTEXT.md
 
 ---
-*Last updated: 2026-02-23 (v1.1 roadmap created — Phase 7 is next)*
+*Last updated: 2026-02-23 (Phase 7 context gathered — /gsd:plan-phase 7 next)*
