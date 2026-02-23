@@ -1,0 +1,99 @@
+# Requirements: ShadowrunMatrixClient
+
+**Defined:** 2026-02-23
+**Core Value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
+
+## v1.1 Requirements
+
+Requirements for v1.1 milestone: Content, Profiles & Admin.
+
+### Content & Media
+
+- [ ] **MEDIA-01**: User can send an image by pasting from clipboard in the message composer
+- [ ] **MEDIA-02**: User can send an image by selecting a file via the file picker
+- [ ] **MEDIA-03**: Sent images render inline in the chat timeline
+- [ ] **MEDIA-04**: User can send a file attachment from the message composer
+- [ ] **MEDIA-05**: Sent file attachments display as a download link with filename and file size
+
+### Message Management
+
+- [ ] **MSG-01**: User can edit their own previously sent messages
+- [ ] **MSG-02**: Edited messages show an "edited" indicator in the chat timeline
+- [ ] **MSG-03**: User can delete their own messages
+- [ ] **MSG-04**: Admin users can delete any user's message
+- [ ] **MSG-05**: Deleted messages are replaced with a tombstone placeholder in the timeline
+
+### Runner Dossier
+
+- [ ] **PROF-01**: User can update their Matrix display name from within the app
+- [ ] **PROF-02**: User can upload and change their profile avatar image
+- [ ] **PROF-03**: User can set custom runner dossier fields: in-world handle, faction/role, and bio
+- [ ] **PROF-04**: User can view and edit their complete runner dossier in a dedicated panel
+
+### Admin Dashboard
+
+- [ ] **ADMIN-01**: Server admin can navigate to a dedicated admin dashboard at `/admin`
+- [ ] **ADMIN-02**: Non-admin users are redirected away from the admin route
+- [ ] **ADMIN-03**: Admin can create new rooms and assign a room type (text/forum/voice)
+- [ ] **ADMIN-04**: Admin can delete existing rooms
+- [ ] **ADMIN-05**: Admin can change the type of an existing room
+- [ ] **ADMIN-06**: Admin can view a list of all registered users on the homeserver
+- [ ] **ADMIN-07**: Admin can deactivate a user account
+
+## Future Requirements
+
+### Cross-User Profile Visibility
+
+- **PROF-05**: User can view another runner's handle, faction/role, and bio from the member panel
+
+> Deferred to v1.2+: account_data is private per Matrix spec. Cross-user custom field visibility requires a different storage mechanism (room state event or MSC4133 extended profiles). Design decision pending.
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Password reset UI | Accounts pre-provisioned; admins use Synapse Admin API directly |
+| User registration UI | Pre-provisioned accounts only |
+| Cross-user profile field visibility | account_data is private; requires different storage mechanism — deferred to v1.2+ |
+| Password change for users | Out of scope for this group's use case |
+| Room invites / joins | Pre-provisioned room membership |
+| Emoji reactions | Nice to have, skip for now |
+| End-to-end encryption | Significant complexity, deferred |
+| Mobile layout | Desktop browser only |
+
+## Traceability
+
+Which phases cover which requirements. Populated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| MEDIA-01 | — | Pending |
+| MEDIA-02 | — | Pending |
+| MEDIA-03 | — | Pending |
+| MEDIA-04 | — | Pending |
+| MEDIA-05 | — | Pending |
+| MSG-01 | — | Pending |
+| MSG-02 | — | Pending |
+| MSG-03 | — | Pending |
+| MSG-04 | — | Pending |
+| MSG-05 | — | Pending |
+| PROF-01 | — | Pending |
+| PROF-02 | — | Pending |
+| PROF-03 | — | Pending |
+| PROF-04 | — | Pending |
+| ADMIN-01 | — | Pending |
+| ADMIN-02 | — | Pending |
+| ADMIN-03 | — | Pending |
+| ADMIN-04 | — | Pending |
+| ADMIN-05 | — | Pending |
+| ADMIN-06 | — | Pending |
+| ADMIN-07 | — | Pending |
+
+**Coverage:**
+- v1.1 requirements: 21 total
+- Mapped to phases: 0 (pending roadmap)
+- Unmapped: 21 ⚠️
+
+---
+*Requirements defined: 2026-02-23*
+*Last updated: 2026-02-23 after initial v1.1 definition*
