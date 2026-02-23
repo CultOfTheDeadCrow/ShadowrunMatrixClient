@@ -4,7 +4,7 @@
 
 A cyberpunk-themed Matrix chat client for a small private tabletop RPG group (~8 people). Connects to a self-hosted Synapse homeserver and provides real-time text chat, forum-style threaded discussions, peer-to-peer voice chat, and presence awareness — all wrapped in an immersive retro-futuristic terminal aesthetic with CRT effects, glitch animations, and a theatrical boot sequence.
 
-**v1.0 shipped 2026-02-22.**
+**v1.0 shipped 2026-02-22. v1.1 in progress.**
 
 ## Core Value
 
@@ -34,15 +34,31 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 
 ### Active
 
-<!-- Next milestone scope — to be defined via /gsd:new-milestone -->
+<!-- Current scope — v1.1 milestone -->
 
-(None — planning next milestone)
+- [ ] Image sharing in chat — paste/upload images displayed inline in message thread
+- [ ] File attachments — send any file with a download link
+- [ ] Message editing — users can edit their own sent messages
+- [ ] Message deletion — users can delete their own messages; admins can delete anyone's
+- [ ] Runner dossier (user profile) — avatar, display name, handle, role, bio stored via Matrix profile + account data
+- [ ] Profile view — accessible from member panel, shows runner dossier
+- [ ] Admin dashboard — separate route, accessible to server owner only
+- [ ] Admin room management — create/delete/configure rooms, set room types (text/forum/voice)
+- [ ] Admin user management — view registered users, reset passwords, manage access via Synapse Admin API
+
+## Current Milestone: v1.1 Content, Profiles & Admin
+
+**Goal:** Extend the runner terminal with media sharing, in-world runner profiles, and server administration tools.
+
+**Target features:**
+- Content & Media: inline image display, file attachments, message editing/deletion
+- Runner Dossier: avatar + displayName + custom handle/role/bio (Matrix profile + account data)
+- Admin Dashboard: room management + user management via Synapse Admin API
 
 ### Out of Scope
 
 - End-to-end encryption (libolm) — significant complexity, add later
 - Push notifications — not needed for desktop browser target
-- File/image uploads — defer to post-MVP
 - TURN server configuration — assumes same-network peers for now
 - Mobile layout — desktop browser only
 - Registration / account creation UI — accounts pre-provisioned on server
@@ -51,7 +67,6 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 - Electron wrapper — defer
 - Video chat — audio only
 - Real-time chat sound effects — hooks only, implementation deferred (stubbed in v1.0)
-- Message editing and deletion — deferred from v1.0; needs power level integration
 
 ## Context
 
@@ -100,4 +115,4 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 | Glitch requires `data-text` attribute | Existing `glitch.css` uses `content: attr(data-text)` for pseudo-elements | ✓ Good — hook sets attribute automatically before adding class |
 
 ---
-*Last updated: 2026-02-22 after v1.0 milestone*
+*Last updated: 2026-02-23 after v1.1 milestone start*
