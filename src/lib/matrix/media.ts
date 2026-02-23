@@ -41,11 +41,16 @@ export function mxcToHttp(
 
   // useAuthentication: true is REQUIRED for Synapse 1.146+ (enforced Jan 2026)
   // NEVER call client.mxcUrlToHttp() directly — use this wrapper everywhere
+  //
+  // NOTE: SDK treats !!resizeMethod as isThumbnailRequest (content-repo.js:83).
+  // Thumbnail endpoint REQUIRES width+height params or Synapse returns 400.
+  // Only pass resizeMethod when both dimensions are provided; otherwise the SDK
+  // generates a download URL which works without dimension params.
   return client.mxcUrlToHttp(
     mxcUri,
     width,
     height,
-    'scale',
+    width && height ? 'scale' : undefined,
     false,
     true,  // allowRedirects
     true   // useAuthentication — CRITICAL

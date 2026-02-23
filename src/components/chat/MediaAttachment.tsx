@@ -61,24 +61,20 @@ export function MediaImage({ mediaUrl, mediaInfo, body }: MediaImageProps) {
         onMouseEnter={glitch.onMouseEnter}
         onMouseLeave={glitch.onMouseLeave}
       >
-        {!loaded && (
+        {/* Placeholder: show while blob is loading OR while img hasn't fired onLoad */}
+        {(!blobUrl || !loaded) && (
           <div
             className="media-image-placeholder"
             style={{ width: placeholderWidth, aspectRatio }}
           />
         )}
-        {blobUrl ? (
+        {blobUrl && (
           <img
             src={blobUrl}
             className={`media-image${loaded ? ' media-image--loaded' : ''}`}
             style={{ maxWidth: '300px', display: loaded ? 'block' : 'none' }}
             onLoad={() => setLoaded(true)}
             alt={body || ''}
-          />
-        ) : (
-          <div
-            className="media-image-placeholder"
-            style={{ width: placeholderWidth, aspectRatio }}
           />
         )}
       </div>
