@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 7 — Media Foundation
-Plan: 01 complete (next: 02)
+Plan: 02 complete (next: 03)
 Status: In progress
-Last activity: 2026-02-23 — Completed 07-01 media foundation primitives
+Last activity: 2026-02-23 — Completed 07-02 media event rendering pipeline
 
-Progress: [█░░░░░░░░░] 10% (v1.1)
+Progress: [██░░░░░░░░] 20% (v1.1)
 
 ## Performance Metrics
 
@@ -42,6 +42,7 @@ Progress: [█░░░░░░░░░] 10% (v1.1)
 | Phase 06 P04 | 238 sec  | 2     | 9     |
 | Phase 06 P05 | human+fixes | 5 commits | 6 files |
 | Phase 07 P01 | 56 sec   | 2     | 2     |
+| Phase 07 P02 | 116 sec  | 2     | 6     |
 
 ## Accumulated Context
 
@@ -127,6 +128,10 @@ Recent decisions affecting current work:
 - [Phase 07-01]: mxcToHttp() always passes useAuthentication: true — Synapse 1.146+ enforces authenticated media; direct client.mxcUrlToHttp() calls forbidden
 - [Phase 07-01]: UploadProgress re-exported from media.ts for clean public API; callers import from single module not SDK internals
 - [Phase 07-01]: sendImageMessage/sendFileMessage co-located in media.ts — single module owns all MXC operations
+- [Phase 07-02]: Lightbox uses ReactDOM.createPortal to document.body at z-index 10000 — renders above CRT scanlines at z-index 9998
+- [Phase 07-02]: Image loading placeholder uses CSS aspect-ratio property from mediaInfo.w/h — prevents layout jump before image loads
+- [Phase 07-02]: msgtype conditional spread pattern in DisplayMessage construction — clean object merge for m.image/m.file, no-op for m.text
+- [Phase 07-02]: MediaImage/MediaFile replace only body portion of MessageItem — sender header and timestamp remain structurally unchanged
 
 ### v1.1 Pre-Phase Context
 
@@ -165,8 +170,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 07-01 — media.ts upload primitive and DisplayMessage media fields
-Resume file: .planning/phases/07-media-foundation/07-01-SUMMARY.md
+Stopped at: Completed 07-02 — media event rendering pipeline (MediaAttachment components, media.css, extended messaging.ts and useRoomTimeline.ts, MessageItem media branching)
+Resume file: .planning/phases/07-media-foundation/07-02-SUMMARY.md
 
 ---
-*Last updated: 2026-02-23 (07-01 complete — media foundation primitives ready for Phase 7)*
+*Last updated: 2026-02-23 (07-02 complete — m.image/m.file events now render inline in chat timeline)*
