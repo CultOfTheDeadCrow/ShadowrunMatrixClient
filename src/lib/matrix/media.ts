@@ -1,0 +1,117 @@
+import { getMatrixClient } from '@/lib/matrix/client'
+
+export const MAX_UPLOAD_SIZE_BYTES = 50 * 1024 * 1024 // 50 MB
+
+export interface UploadProgress {
+  loaded: number
+  total: number
+}
+
+export async function uploadMedia(
+  file: File,
+  onProgress?: (progress: UploadProgress) => void,
+  abortController?: AbortController
+): Promise<string> {
+  const client = getMatrixClient()
+  if (!client) throw new Error('Matrix client not initialized')
+
+  const result = await client.uploadContent(file, {
+    type: file.type || 'application/octet-stream',
+    name: file.name,
+    progressHandler: onProgress,
+    abortController,
+  })
+
+  const { content_uri } = result
+  if (!content_uri || !content_uri.startsWith('mxc://')) {
+    throw new Error(`Upload returned invalid MXC URI: ${String(content_uri)}`)
+  }
+
+  return content_uri
+}
+
+export function mxcToHttp(
+  mxcUri: string,
+  width?: number,
+  height?: number
+): string | null {
+  const client = getMatrixClient()
+  if (!client) return null
+
+  // useAuthentication: true is REQUIRED for Synapse 1.146+ (enforced Jan 2026)
+  // NEVER call client.mxcUrlToHttp() directly — use this wrapper everywhere
+  return client.mxcUrlToHttp(
+    mxcUri,
+    width,
+    height,
+    'scale',
+    false,
+    true,  // allowRedirects
+    true   // useAuthentication — CRITICAL
+  )
+}
+
+export async function getImageInfo(
+  file: File
+): Promise<{ w: number; h: number; mimetype: string; size: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image()
+    const objectUrl = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl) // revoke immediately after read
+      resolve({
+        w: img.naturalWidth,
+        h: img.naturalHeight,
+        mimetype: file.type || 'application/octet-stream',
+        size: file.size,
+      })
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error('Could not read image dimensions'))
+    }
+    img.src = objectUrl
+  })
+}
+
+export async function sendImageMessage(
+  roomId: string,
+  file: File,
+  mxcUri: string
+): Promise<void> {
+  const client = getMatrixClient()
+  if (!client) throw new Error('Matrix client not initialized')
+
+  const info = await getImageInfo(file)
+
+  await client.sendEvent(roomId, 'm.room.message', {
+    msgtype: 'm.image',
+    body: file.name,
+    url: mxcUri,
+    info: {
+      mimetype: info.mimetype,
+      size: info.size,
+      w: info.w,
+      h: info.h,
+    },
+  })
+}
+
+export async function sendFileMessage(
+  roomId: string,
+  file: File,
+  mxcUri: string
+): Promise<void> {
+  const client = getMatrixClient()
+  if (!client) throw new Error('Matrix client not initialized')
+
+  await client.sendEvent(roomId, 'm.room.message', {
+    msgtype: 'm.file',
+    body: file.name,
+    url: mxcUri,
+    info: {
+      mimetype: file.type || 'application/octet-stream',
+      size: file.size,
+    },
+  })
+}
