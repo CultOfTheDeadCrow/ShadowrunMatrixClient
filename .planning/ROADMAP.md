@@ -119,7 +119,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Media Foundation | 0/4 | Not started | — |
+| 7. Media Foundation | 1/4 | In Progress|  |
 | 8. Message Management | 0/TBD | Not started | — |
 | 9. Runner Dossier | 0/TBD | Not started | — |
 | 10. Admin Dashboard | 0/TBD | Not started | — |

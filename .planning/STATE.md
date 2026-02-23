@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 7 — Media Foundation
-Plan: —
-Status: Not started
-Last activity: 2026-02-23 — Roadmap created for v1.1 milestone
+Plan: 01 complete (next: 02)
+Status: In progress
+Last activity: 2026-02-23 — Completed 07-01 media foundation primitives
 
-Progress: [░░░░░░░░░░] 0% (v1.1)
+Progress: [█░░░░░░░░░] 10% (v1.1)
 
 ## Performance Metrics
 
@@ -41,6 +41,7 @@ Progress: [░░░░░░░░░░] 0% (v1.1)
 | Phase 06 P03 | 113 sec  | 2     | 6     |
 | Phase 06 P04 | 238 sec  | 2     | 9     |
 | Phase 06 P05 | human+fixes | 5 commits | 6 files |
+| Phase 07 P01 | 56 sec   | 2     | 2     |
 
 ## Accumulated Context
 
@@ -123,6 +124,9 @@ Recent decisions affecting current work:
 - [Phase 06-05]: Vignette separated to ::after at opacity:1 always-on — was at base opacity:0, so vignette was never visible
 - [Phase 06-05]: Auto-dismiss in SystemMessage component (dual useEffect timers) with onDismiss prop — dismiss logic co-located with component
 - [Phase 06-05]: Forum thread glitch via useGlitchHover(350) on ThreadListItem root div — same pattern as RoomListItem
+- [Phase 07-01]: mxcToHttp() always passes useAuthentication: true — Synapse 1.146+ enforces authenticated media; direct client.mxcUrlToHttp() calls forbidden
+- [Phase 07-01]: UploadProgress re-exported from media.ts for clean public API; callers import from single module not SDK internals
+- [Phase 07-01]: sendImageMessage/sendFileMessage co-located in media.ts — single module owns all MXC operations
 
 ### v1.1 Pre-Phase Context
 
@@ -161,8 +165,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Phase 7 context gathered — ready to plan
-Resume file: .planning/phases/07-media-foundation/07-CONTEXT.md
+Stopped at: Completed 07-01 — media.ts upload primitive and DisplayMessage media fields
+Resume file: .planning/phases/07-media-foundation/07-01-SUMMARY.md
 
 ---
-*Last updated: 2026-02-23 (Phase 7 context gathered — /gsd:plan-phase 7 next)*
+*Last updated: 2026-02-23 (07-01 complete — media foundation primitives ready for Phase 7)*
