@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 7 — Media Foundation
-Plan: 02 complete (next: 03)
+Plan: 03 complete (next: 04)
 Status: In progress
-Last activity: 2026-02-23 — Completed 07-02 media event rendering pipeline
+Last activity: 2026-02-23 — Completed 07-03 media upload composer
 
-Progress: [██░░░░░░░░] 20% (v1.1)
+Progress: [███░░░░░░░] 30% (v1.1)
 
 ## Performance Metrics
 
@@ -43,6 +43,7 @@ Progress: [██░░░░░░░░] 20% (v1.1)
 | Phase 06 P05 | human+fixes | 5 commits | 6 files |
 | Phase 07 P01 | 56 sec   | 2     | 2     |
 | Phase 07 P02 | 116 sec  | 2     | 6     |
+| Phase 07 P03 | 187 sec  | 2     | 2     |
 
 ## Accumulated Context
 
@@ -132,6 +133,10 @@ Recent decisions affecting current work:
 - [Phase 07-02]: Image loading placeholder uses CSS aspect-ratio property from mediaInfo.w/h — prevents layout jump before image loads
 - [Phase 07-02]: msgtype conditional spread pattern in DisplayMessage construction — clean object merge for m.image/m.file, no-op for m.text
 - [Phase 07-02]: MediaImage/MediaFile replace only body portion of MessageItem — sender header and timestamp remain structurally unchanged
+- [Phase 07-03]: composer-row div wraps prompt+textarea+[ATTACH] button; .message-composer overridden to flex-direction:column in media.css to stack attachment preview above row
+- [Phase 07-03]: sendAttachment() calls onSend(captionText) first (separate m.text event), then sends media event — correct Matrix pattern
+- [Phase 07-03]: User-initiated abort transitions to idle (not error); only server/network failures show [RETRY]
+- [Phase 07-03]: setAttachment functional update in progress callback guards against stale prev.phase after abort
 
 ### v1.1 Pre-Phase Context
 
@@ -170,8 +175,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 07-02 — media event rendering pipeline (MediaAttachment components, media.css, extended messaging.ts and useRoomTimeline.ts, MessageItem media branching)
-Resume file: .planning/phases/07-media-foundation/07-02-SUMMARY.md
+Stopped at: Completed 07-03 — MessageComposer attachment state machine, upload flow, and media.css attachment styles
+Resume file: .planning/phases/07-media-foundation/07-03-SUMMARY.md
 
 ---
-*Last updated: 2026-02-23 (07-02 complete — m.image/m.file events now render inline in chat timeline)*
+*Last updated: 2026-02-23 (07-03 complete — full media send lifecycle: file picker, paste, drag-drop, progress bar, abort/retry)*

@@ -9,10 +9,10 @@ Requirements for v1.1 milestone: Content, Profiles & Admin.
 
 ### Content & Media
 
-- [ ] **MEDIA-01**: User can send an image by pasting from clipboard in the message composer
-- [ ] **MEDIA-02**: User can send an image by selecting a file via the file picker
+- [x] **MEDIA-01**: User can send an image by pasting from clipboard in the message composer
+- [x] **MEDIA-02**: User can send an image by selecting a file via the file picker
 - [x] **MEDIA-03**: Sent images render inline in the chat timeline
-- [ ] **MEDIA-04**: User can send a file attachment from the message composer
+- [x] **MEDIA-04**: User can send a file attachment from the message composer
 - [x] **MEDIA-05**: Sent file attachments display as a download link with filename and file size
 
 ### Message Management
@@ -67,10 +67,10 @@ Which phases cover which requirements.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MEDIA-01 | Phase 7 | Pending |
-| MEDIA-02 | Phase 7 | Pending |
+| MEDIA-01 | Phase 7 | Complete |
+| MEDIA-02 | Phase 7 | Complete |
 | MEDIA-03 | Phase 7 | Complete |
-| MEDIA-04 | Phase 7 | Pending |
+| MEDIA-04 | Phase 7 | Complete |
 | MEDIA-05 | Phase 7 | Complete |
 | MSG-01 | Phase 8 | Pending |
 | MSG-02 | Phase 8 | Pending |
