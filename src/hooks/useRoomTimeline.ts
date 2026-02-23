@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { RoomEvent, type MatrixEvent, type Room } from 'matrix-js-sdk'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { useMessageStore } from '@/stores/message-store'
-import type { DisplayMessage } from '@/types/matrix'
+import type { DisplayMessage, MessageType } from '@/types/matrix'
 
 /**
  * Subscribe to real-time timeline events for a Matrix room
@@ -52,6 +52,7 @@ export function useRoomTimeline(roomId: string | null) {
       const r = client.getRoom(roomId)
       const sender = event.getSender() || 'Unknown'
       const senderName = r?.getMember(sender)?.name || sender
+      const msgtype = event.getContent().msgtype as MessageType | undefined
 
       const msg: DisplayMessage = {
         id: eventId,
@@ -62,6 +63,14 @@ export function useRoomTimeline(roomId: string | null) {
         timestamp: event.getTs(),
         status: 'sent',
         isOptimistic: false,
+        msgtype: msgtype ?? 'm.text',
+        ...(msgtype === 'm.image' || msgtype === 'm.file'
+          ? {
+              mediaUrl: event.getContent().url as string | undefined,
+              mediaInfo: event.getContent().info as DisplayMessage['mediaInfo'],
+              fileName: event.getContent().body,
+            }
+          : {}),
       }
 
       addMessage(roomId, msg)

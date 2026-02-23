@@ -1,5 +1,5 @@
 import { getMatrixClient } from '@/lib/matrix/client'
-import type { DisplayMessage } from '@/types/matrix'
+import type { DisplayMessage, MessageType } from '@/types/matrix'
 
 /**
  * Send a text message to a Matrix room
@@ -57,17 +57,30 @@ export function loadInitialTimeline(roomId: string): DisplayMessage[] {
       const sender = event.getSender() || 'Unknown'
       const member = room.getMember(sender)
       const senderName = member?.name || sender
+      const content = event.getContent()
+      const msgtype = content.msgtype as MessageType | undefined
 
-      return {
+      const base: DisplayMessage = {
         id: event.getId() || `temp_${Date.now()}`,
-        body: event.getContent().body || '',
-        formattedBody: event.getContent().formatted_body,
+        body: content.body || '',
+        formattedBody: content.formatted_body,
         sender,
         senderName,
         timestamp: event.getTs(),
         status: 'sent' as const,
         isOptimistic: false,
+        msgtype: msgtype ?? 'm.text',
       }
+
+      if (msgtype === 'm.image' || msgtype === 'm.file') {
+        return {
+          ...base,
+          mediaUrl: content.url as string | undefined,
+          mediaInfo: content.info as DisplayMessage['mediaInfo'],
+          fileName: content.body,
+        }
+      }
+      return base
     })
 
   return messages
