@@ -4,6 +4,7 @@ import type { DisplayMessage } from '@/types/matrix'
 import { getUserColor } from '@/lib/utils/colors'
 import { getUserPresence } from '@/lib/matrix/presence'
 import { PresenceGlow } from '@/components/presence/PresenceGlow'
+import { MediaImage, MediaFile } from '@/components/chat/MediaAttachment'
 
 interface MessageItemProps {
   message: DisplayMessage
@@ -56,12 +57,26 @@ export function MessageItem({ message, showSender, onRetry }: MessageItemProps) 
       )}
       <div className={`message-body ${message.status === 'failed' ? 'message-failed' : ''}`}>
         {!showSender && <span className="message-timestamp">{timeString}</span>}
-        <Markdown
-          allowedElements={['p', 'br', 'strong', 'em', 'code', 'pre', 'a', 'ul', 'ol', 'li']}
-          components={markdownComponents}
-        >
-          {message.body}
-        </Markdown>
+        {message.msgtype === 'm.image' && message.mediaUrl ? (
+          <MediaImage
+            mediaUrl={message.mediaUrl}
+            mediaInfo={message.mediaInfo}
+            body={message.body}
+          />
+        ) : message.msgtype === 'm.file' && message.mediaUrl ? (
+          <MediaFile
+            mediaUrl={message.mediaUrl}
+            fileName={message.fileName}
+            mediaInfo={message.mediaInfo}
+          />
+        ) : (
+          <Markdown
+            allowedElements={['p', 'br', 'strong', 'em', 'code', 'pre', 'a', 'ul', 'ol', 'li']}
+            components={markdownComponents}
+          >
+            {message.body}
+          </Markdown>
+        )}
         {message.status === 'failed' && (
           <div className="message-error" onClick={onRetry}>
             [SEND FAILED] {onRetry && <span className="retry-hint">Click to retry</span>}

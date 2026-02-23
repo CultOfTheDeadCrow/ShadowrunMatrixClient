@@ -16,6 +16,7 @@ import '@/styles/chat.css'
 import '@/styles/presence.css'
 import '@/styles/forum.css'
 import '@/styles/voice.css'
+import '@/styles/media.css'
 
 function App() {
   const { isAuthenticated, userId } = useAuthStore()
