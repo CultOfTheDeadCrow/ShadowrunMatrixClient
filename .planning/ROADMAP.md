@@ -43,7 +43,13 @@
   4. An upload progress indicator (`[UPLOADING... 73%]` style) appears during file transfer to prevent double-sends
   5. All previously sent images and files in a room load correctly on timeline hydration
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 07-01-PLAN.md — Media primitive (media.ts) and DisplayMessage type extensions
+- [ ] 07-02-PLAN.md — Timeline rendering: MediaAttachment components, event mapping pipeline
+- [ ] 07-03-PLAN.md — Composer upload: file picker, paste, drag-drop, progress UI
+- [ ] 07-04-PLAN.md — Human verification: end-to-end media feature sign-off
 
 ---
 
@@ -113,11 +119,11 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Media Foundation | 0/TBD | Not started | — |
+| 7. Media Foundation | 0/4 | Not started | — |
 | 8. Message Management | 0/TBD | Not started | — |
 | 9. Runner Dossier | 0/TBD | Not started | — |
 | 10. Admin Dashboard | 0/TBD | Not started | — |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-02-23 (v1.1 milestone — Phases 7–10 added)*
+*Last updated: 2026-02-23 (Phase 7 planned — 4 plans in 3 waves)*
