@@ -40,4 +40,7 @@ export interface DisplayMessage {
     mimetype?: string
   }
   fileName?: string            // original filename for m.file display (body field of the event)
+  // Phase 8: message management fields
+  isEdited?: boolean      // true when an m.replace event has been applied to this message
+  isRedacted?: boolean    // true when the event has been redacted; body becomes '[message deleted]'
 }

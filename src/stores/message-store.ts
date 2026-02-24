@@ -16,6 +16,9 @@ interface MessageState {
   retryMessage: (roomId: string, tempId: string) => Promise<void>
   reset: () => void
 
+  applyEdit: (roomId: string, eventId: string, newBody: string) => void
+  applyRedaction: (roomId: string, eventId: string) => void
+
   // Selector helper
   getMessagesForRoom: (roomId: string) => DisplayMessage[]
 }
@@ -250,6 +253,36 @@ export const useMessageStore = create<MessageState>((set, get) => ({
         }
       })
     }
+  },
+
+  applyEdit: (roomId, eventId, newBody) => {
+    set((state) => {
+      const msgs = state.messagesByRoom[roomId] || []
+      return {
+        messagesByRoom: {
+          ...state.messagesByRoom,
+          [roomId]: msgs.map((m) =>
+            m.id === eventId ? { ...m, body: newBody, isEdited: true } : m
+          ),
+        },
+      }
+    })
+  },
+
+  applyRedaction: (roomId, eventId) => {
+    set((state) => {
+      const msgs = state.messagesByRoom[roomId] || []
+      return {
+        messagesByRoom: {
+          ...state.messagesByRoom,
+          [roomId]: msgs.map((m) =>
+            m.id === eventId
+              ? { ...m, isRedacted: true, body: '[message deleted]', isEdited: false }
+              : m
+          ),
+        },
+      }
+    })
   },
 
   reset: () => set({ messagesByRoom: {}, sentEventIds: new Set() }),
