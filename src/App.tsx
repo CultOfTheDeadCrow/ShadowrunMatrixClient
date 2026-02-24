@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router'
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectionStore } from '@/stores/connection-store'
 import { useRoomStore } from '@/stores/room-store'
@@ -8,6 +9,7 @@ import { LoginScreen } from '@/components/auth/LoginScreen'
 import { SyncScreen } from '@/components/auth/SyncScreen'
 import { TabBlockedScreen } from '@/components/auth/TabBlockedScreen'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { AdminLayout } from '@/admin/AdminLayout'
 import '@/styles/terminal.css'
 import '@/styles/crt.css'
 import '@/styles/rooms.css'
@@ -19,7 +21,7 @@ import '@/styles/voice.css'
 import '@/styles/media.css'
 import '@/styles/dossier.css'
 
-function App() {
+function AppRoot() {
   const { isAuthenticated, userId } = useAuthStore()
   const { isInitialSync, syncState } = useConnectionStore()
   const { loadRooms } = useRoomStore()
@@ -55,6 +57,17 @@ function App() {
 
   // 4. Authenticated and synced -> main app
   return <AppLayout />
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/admin/*" element={<AdminLayout />} />
+        <Route path="/*" element={<AppRoot />} />
+      </Routes>
+    </BrowserRouter>
+  )
 }
 
 export default App
