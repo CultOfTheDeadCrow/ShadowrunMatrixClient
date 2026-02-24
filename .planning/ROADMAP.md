@@ -24,7 +24,7 @@
 - [x] **Phase 7: Media Foundation** — Upload and display images and files in chat; authenticated MXC URL utility (completed 2026-02-23)
 - [x] **Phase 8: Message Management** — Inline editing with (edited) label; tombstone deletion; admin delete (completed 2026-02-24)
 - [x] **Phase 9: Runner Dossier** — Display name, avatar, and custom in-world profile fields; dossier panel (completed 2026-02-24)
-- [ ] **Phase 10: Admin Dashboard** — `/admin` route with auth guard; room and user management via Synapse API
+- [ ] **Phase 10: Admin Dashboard** — `/admin` route with auth guard; room and user management via Synapse API (4 plans)
 
 ## Phase Details
 
@@ -117,7 +117,13 @@ Plans:
   5. Admin can view a list of all registered users on the homeserver
   6. Admin can deactivate a user account from the users panel
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 10-01-PLAN.md — React Router v7 install, adminApi.ts helper, AdminLayout with auth guard, /admin route wired in App.tsx
+- [ ] 10-02-PLAN.md — RoomsPanel: room list, create modal, delete with async poll, inline type change
+- [ ] 10-03-PLAN.md — UsersPanel: user list, deactivate with confirmation; StatusBar [SYSOP] admin nav link
+- [ ] 10-04-PLAN.md — Final TypeScript/build check + end-to-end human verification of all 7 ADMIN requirements
 
 ---
 
@@ -133,7 +139,7 @@ Plans:
 | 7. Media Foundation | 4/4 | Complete    | 2026-02-23 |
 | 8. Message Management | 3/4 | Complete    | 2026-02-24 |
 | 9. Runner Dossier | 3/3 | Complete    | 2026-02-24 |
-| 10. Admin Dashboard | 0/TBD | Not started | — |
+| 10. Admin Dashboard | 0/4 | Not started | — |
 
 ---
 *Roadmap created: 2026-02-21*
