@@ -72,6 +72,18 @@ export function loadInitialTimeline(roomId: string): DisplayMessage[] {
         msgtype: msgtype ?? 'm.text',
       }
 
+      // Check for redacted events — SDK sets a flag on redacted timeline events
+      if (event.isRedacted()) {
+        base.isRedacted = true
+        base.body = '[message deleted]'
+        base.isEdited = false   // deleted trumps edited
+      } else if (event.replacingEvent()) {
+        // SDK aggregates edit content — getContent() already returns the latest body
+        // when a replacing event exists in the synced timeline
+        base.isEdited = true
+        base.body = event.getContent().body || base.body
+      }
+
       if (msgtype === 'm.image' || msgtype === 'm.file') {
         return {
           ...base,
