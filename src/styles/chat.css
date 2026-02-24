@@ -78,6 +78,7 @@
 /* Message Item */
 .message-item {
   margin-bottom: 0.25rem;
+  position: relative;
 }
 
 .message-header {
@@ -317,4 +318,74 @@
   font-size: 0.7rem;
   color: #00ff41;
   opacity: 0.4;
+}
+
+/* ---- Message Actions (hover bar) ---- */
+.message-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 0.4rem;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.message-item:hover .message-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.message-actions-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: rgba(0, 255, 65, 0.6);
+  cursor: pointer;
+  user-select: none;
+  background: #0a0a0a;
+  padding: 1px 4px;
+  border: 1px solid rgba(0, 255, 65, 0.2);
+}
+
+.message-actions-btn:hover {
+  color: #00ff41;
+  border-color: rgba(0, 255, 65, 0.6);
+  text-shadow: 0 0 4px rgba(0, 255, 65, 0.5);
+}
+
+/* ---- Tombstone (deleted message) ---- */
+.message-tombstone {
+  font-style: italic;
+  color: rgba(0, 255, 65, 0.3);
+}
+
+/* ---- Edited indicator ---- */
+.message-edited-indicator {
+  font-size: 0.6rem;
+  color: rgba(0, 255, 65, 0.4);
+  margin-left: 0.4rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ---- Inline edit textarea ---- */
+.message-edit-textarea {
+  width: 100%;
+  background: #0d0d0d;
+  color: #00ff41;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  padding: 2px 4px;
+  resize: none;
+  line-height: 1.4;
+  min-height: 1.4em;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.message-edit-textarea:focus {
+  border-color: rgba(0, 255, 65, 0.7);
+  box-shadow: 0 0 4px rgba(0, 255, 65, 0.2);
 }
