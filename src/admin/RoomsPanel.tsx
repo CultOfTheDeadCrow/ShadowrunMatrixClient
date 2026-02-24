@@ -213,8 +213,9 @@ export function RoomsPanel() {
         throw new Error(`Server returned ${res.status}`)
       }
       const data: SynapseRoomsResponse = await res.json() as SynapseRoomsResponse
+      const named = data.rooms.filter(r => r.name !== null)
       const withTypes: AdminRoomWithType[] = await Promise.all(
-        data.rooms.map(async room => ({
+        named.map(async room => ({
           ...room,
           roomType: await fetchRoomType(room.room_id),
         }))
