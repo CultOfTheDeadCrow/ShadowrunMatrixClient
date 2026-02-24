@@ -68,7 +68,13 @@ Plans:
   4. Admin user sees a delete action on any user's message and deleting it produces the same tombstone result
   5. On room load, previously edited messages show their latest body with the `(edited)` indicator and no orphan edit-event messages appear
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 08-01-PLAN.md — Type extensions, store actions (applyEdit/applyRedaction), SDK functions (sendEditMessage/sendRedaction/isRoomAdmin)
+- [ ] 08-02-PLAN.md — Event plumbing: fix useRoomTimeline m.replace routing + RoomEvent.Redaction listener; extend loadInitialTimeline
+- [ ] 08-03-PLAN.md — UI: MessageActions component, MessageItem edit/tombstone/indicator, CSS
+- [ ] 08-04-PLAN.md — Human verification: end-to-end message management sign-off
 
 ---
 
