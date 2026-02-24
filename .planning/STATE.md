@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 8 — Message Management
-Plan: 02 complete
+Plan: 03 complete
 Status: In progress
-Last activity: 2026-02-24 — Completed 08-02 event routing plumbing (m.replace routing, RoomEvent.Redaction listener, loadInitialTimeline edit/redaction state)
+Last activity: 2026-02-24 — Completed 08-03 message management UI (MessageActions component, inline edit textarea, tombstone render, edited indicator, prop threading ChatView→MessageItem)
 
-Progress: [████░░░░░░] 45% (v1.1)
+Progress: [█████░░░░░] 55% (v1.1)
 
 ## Performance Metrics
 
@@ -45,6 +45,7 @@ Progress: [████░░░░░░] 45% (v1.1)
 | Phase 07 P02 | 116 sec  | 2     | 6     |
 | Phase 07 P03 | 187 sec  | 2     | 2     |
 | Phase 08 P02 | 88 sec   | 2     | 2     |
+| Phase 08 P03 | 109 sec  | 2     | 6     |
 
 ## Accumulated Context
 
@@ -148,6 +149,9 @@ Recent decisions affecting current work:
 - [Phase 08-02]: m.replace routing must occur before the sender filter in handleTimeline — own edit confirmations have msgtype m.text + sender===userId and would be silently dropped
 - [Phase 08-02]: RoomEvent.Redaction is a distinct event from RoomEvent.Timeline — requires a dedicated listener; event.getAssociatedId() returns the redacted event's ID
 - [Phase 08-02]: loadInitialTimeline uses event.isRedacted() and event.replacingEvent() for SDK-aggregated state; isRedacted trumps isEdited (sets isEdited:false)
+- [Phase 08-03]: Per-button useGlitchHover(350) instances in MessageActions — avoids combined-textContent glitch artifact when [EDIT] and [DEL] render together
+- [Phase 08-03]: canEdit requires isOwn && isConfirmed && !isRedacted; canDelete requires (isOwn || isAdmin) && isConfirmed && !isRedacted — optimistic/sending messages show no actions
+- [Phase 08-03]: roomId threaded as explicit prop to MessageItem rather than adding _roomId to DisplayMessage — keeps display type free of routing concerns
 
 ### v1.1 Pre-Phase Context
 
@@ -186,8 +190,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 08-02-PLAN.md (event routing plumbing — m.replace and RoomEvent.Redaction)
-Resume file: .planning/phases/08-message-management/08-03-PLAN.md
+Stopped at: Completed 08-03-PLAN.md (message management UI — MessageActions, edit/delete/tombstone)
+Resume file: .planning/phases/09-runner-dossier/ (next phase)
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
