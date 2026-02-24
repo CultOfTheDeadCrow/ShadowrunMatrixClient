@@ -15,6 +15,8 @@ import type { DisplayMessage, MessageType } from '@/types/matrix'
 export function useRoomTimeline(roomId: string | null) {
   const loadRoomMessages = useMessageStore((s) => s.loadRoomMessages)
   const addMessage = useMessageStore((s) => s.addMessage)
+  const applyEdit = useMessageStore((s) => s.applyEdit)
+  const applyRedaction = useMessageStore((s) => s.applyRedaction)
 
   useEffect(() => {
     if (!roomId) return
@@ -50,6 +52,17 @@ export function useRoomTimeline(roomId: string | null) {
       const senderName = r?.getMember(sender)?.name || sender
       const msgtype = event.getContent().msgtype as MessageType | undefined
 
+      // Route m.replace (edit) events BEFORE the sender filter.
+      // Own edit confirmations have msgtype 'm.text' and sender === userId,
+      // so they would be silently dropped without this early check.
+      const relatesToRelType = event.getContent()?.['m.relates_to']?.rel_type
+      const relatesEventId = event.getContent()?.['m.relates_to']?.event_id
+      if (relatesToRelType === 'm.replace' && relatesEventId) {
+        const newBody = event.getContent()?.['m.new_content']?.body || ''
+        applyEdit(roomId, relatesEventId, newBody)
+        return
+      }
+
       // Skip own text messages — already shown optimistically via sendMessage.
       // Media events (m.image, m.file) have no optimistic counterpart so must
       // come through here to appear in the timeline.
@@ -80,9 +93,21 @@ export function useRoomTimeline(roomId: string | null) {
     // Subscribe to timeline events
     client.on(RoomEvent.Timeline, handleTimeline)
 
-    // CRITICAL: Clean up listener to prevent memory leaks
+    // Redaction events arrive on RoomEvent.Redaction — NOT on RoomEvent.Timeline.
+    // Must have a dedicated listener with cleanup.
+    const handleRedaction = (event: MatrixEvent, room: Room | undefined) => {
+      if (room?.roomId !== roomId) return
+      const redactedId = event.getAssociatedId()   // ID of the event being redacted
+      if (redactedId) {
+        applyRedaction(roomId, redactedId)
+      }
+    }
+    client.on(RoomEvent.Redaction, handleRedaction)
+
+    // CRITICAL: Clean up listeners to prevent memory leaks
     return () => {
       client.off(RoomEvent.Timeline, handleTimeline)
+      client.off(RoomEvent.Redaction, handleRedaction)
     }
-  }, [roomId, loadRoomMessages, addMessage])
+  }, [roomId, loadRoomMessages, addMessage, applyEdit, applyRedaction])
 }
