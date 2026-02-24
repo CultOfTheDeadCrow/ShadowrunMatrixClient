@@ -48,6 +48,7 @@ Progress: [█████░░░░░] 58% (v1.1)
 | Phase 08 P03 | 109 sec  | 2     | 6     |
 | Phase 09 P02 | 144 | 2 tasks | 3 files |
 | Phase 09-runner-dossier P03 | 240 | 1 tasks | 4 files |
+| Phase 10 P01 | 117 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -162,6 +163,9 @@ Recent decisions affecting current work:
 - [Phase 09]: dossier.css imported in DossierModal.tsx (component-local) rather than App.tsx global entry
 - [Phase 09-runner-dossier]: UserEvent.DisplayName listener reuses handlePresence tick in MemberPanel — triggers same presenceTick increment for display name changes as presence updates
 - [Phase 09-runner-dossier]: DossierModal rendered in AppLayout as final sibling after ConnectionOverlay — highest z-index (10001) ensures it renders above all overlays
+- [Phase 10-admin-dashboard]: react-router@^7 unified package used for BrowserRouter + Routes wiring; existing App logic extracted to AppRoot component
+- [Phase 10-admin-dashboard]: synapseAdminFetch() uses raw fetch() with Bearer token for /_synapse/admin/* — never SDK authedRequest (wrong path prefix)
+- [Phase 10-admin-dashboard]: AdminLayout returns null while checking admin status — silent redirect, no content flash before navigation
 
 ### v1.1 Pre-Phase Context
 

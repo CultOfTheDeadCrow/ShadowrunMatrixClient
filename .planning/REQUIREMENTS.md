@@ -32,8 +32,8 @@ Requirements for v1.1 milestone: Content, Profiles & Admin.
 
 ### Admin Dashboard
 
-- [ ] **ADMIN-01**: Server admin can navigate to a dedicated admin dashboard at `/admin`
-- [ ] **ADMIN-02**: Non-admin users are redirected away from the admin route
+- [x] **ADMIN-01**: Server admin can navigate to a dedicated admin dashboard at `/admin`
+- [x] **ADMIN-02**: Non-admin users are redirected away from the admin route
 - [ ] **ADMIN-03**: Admin can create new rooms and assign a room type (text/forum/voice)
 - [ ] **ADMIN-04**: Admin can delete existing rooms
 - [ ] **ADMIN-05**: Admin can change the type of an existing room
@@ -81,8 +81,8 @@ Which phases cover which requirements.
 | PROF-02 | Phase 9 | Complete |
 | PROF-03 | Phase 9 | Complete |
 | PROF-04 | Phase 9 | Complete |
-| ADMIN-01 | Phase 10 | Pending |
-| ADMIN-02 | Phase 10 | Pending |
+| ADMIN-01 | Phase 10 | Complete |
+| ADMIN-02 | Phase 10 | Complete |
 | ADMIN-03 | Phase 10 | Pending |
 | ADMIN-04 | Phase 10 | Pending |
 | ADMIN-05 | Phase 10 | Pending |

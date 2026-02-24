@@ -139,7 +139,7 @@ Plans:
 | 7. Media Foundation | 4/4 | Complete    | 2026-02-23 |
 | 8. Message Management | 3/4 | Complete    | 2026-02-24 |
 | 9. Runner Dossier | 3/3 | Complete    | 2026-02-24 |
-| 10. Admin Dashboard | 0/4 | Not started | — |
+| 10. Admin Dashboard | 1/4 | In Progress|  |
 
 ---
 *Roadmap created: 2026-02-21*
