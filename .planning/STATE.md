@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-23)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 8: Message Management)
+**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 9: Runner Dossier)
 
 ## Current Position
 
-Phase: 8 — Message Management
-Plan: 03 complete
+Phase: 9 — Runner Dossier
+Plan: 01 complete
 Status: In progress
-Last activity: 2026-02-24 — Completed 08-03 message management UI (MessageActions component, inline edit textarea, tombstone render, edited indicator, prop threading ChatView→MessageItem)
+Last activity: 2026-02-24 — Completed 09-01 profile API module (profile.ts with setDisplayName/setAvatarUrl/setRunnerDossier/getRunnerDossier) and dossier Zustand store (dossier-store.ts with useDossierStore)
 
-Progress: [█████░░░░░] 55% (v1.1)
+Progress: [█████░░░░░] 58% (v1.1)
 
 ## Performance Metrics
 
@@ -152,6 +152,9 @@ Recent decisions affecting current work:
 - [Phase 08-03]: Per-button useGlitchHover(350) instances in MessageActions — avoids combined-textContent glitch artifact when [EDIT] and [DEL] render together
 - [Phase 08-03]: canEdit requires isOwn && isConfirmed && !isRedacted; canDelete requires (isOwn || isAdmin) && isConfirmed && !isRedacted — optimistic/sending messages show no actions
 - [Phase 08-03]: roomId threaded as explicit prop to MessageItem rather than adding _roomId to DisplayMessage — keeps display type free of routing concerns
+- [Phase 09-01]: Raw fetch used for setRunnerDossier writes — client.setAccountData TypeScript generic blocks custom namespaces like net.shadowrun.runner_dossier
+- [Phase 09-01]: getAccountData read uses keyof AccountDataEvents type cast — safe read path without generic constraint issue
+- [Phase 09-01]: Dossier store is ephemeral (no persist middleware) — modal open/close state does not need to survive page reload
 
 ### v1.1 Pre-Phase Context
 
@@ -190,8 +193,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 08-03-PLAN.md (message management UI — MessageActions, edit/delete/tombstone)
-Resume file: .planning/phases/09-runner-dossier/ (next phase)
+Stopped at: Completed 09-01-PLAN.md (profile API + dossier store foundation)
+Resume file: .planning/phases/09-runner-dossier/ (09-02 next)
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*

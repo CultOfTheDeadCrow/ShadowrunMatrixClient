@@ -25,9 +25,9 @@ Requirements for v1.1 milestone: Content, Profiles & Admin.
 
 ### Runner Dossier
 
-- [ ] **PROF-01**: User can update their Matrix display name from within the app
-- [ ] **PROF-02**: User can upload and change their profile avatar image
-- [ ] **PROF-03**: User can set custom runner dossier fields: in-world handle, faction/role, and bio
+- [x] **PROF-01**: User can update their Matrix display name from within the app
+- [x] **PROF-02**: User can upload and change their profile avatar image
+- [x] **PROF-03**: User can set custom runner dossier fields: in-world handle, faction/role, and bio
 - [ ] **PROF-04**: User can view and edit their complete runner dossier in a dedicated panel
 
 ### Admin Dashboard
@@ -77,9 +77,9 @@ Which phases cover which requirements.
 | MSG-03 | Phase 8 | Complete |
 | MSG-04 | Phase 8 | Complete |
 | MSG-05 | Phase 8 | Complete |
-| PROF-01 | Phase 9 | Pending |
-| PROF-02 | Phase 9 | Pending |
-| PROF-03 | Phase 9 | Pending |
+| PROF-01 | Phase 9 | Complete |
+| PROF-02 | Phase 9 | Complete |
+| PROF-03 | Phase 9 | Complete |
 | PROF-04 | Phase 9 | Pending |
 | ADMIN-01 | Phase 10 | Pending |
 | ADMIN-02 | Phase 10 | Pending |
