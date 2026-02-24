@@ -92,7 +92,12 @@ Plans:
   3. User sets a custom in-world handle, faction/role, and bio; the values persist across sessions
   4. User can open their complete dossier (display name, avatar, handle, role, bio) from the member panel in a single dedicated edit panel
 
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 09-01-PLAN.md — Profile API module (profile.ts) and Zustand dossier store
+- [ ] 09-02-PLAN.md — DossierModal and AvatarEditor components + dossier.css
+- [ ] 09-03-PLAN.md — Entry point wiring (App.tsx, AppLayout, StatusBar, MemberPanel) + human verification
 
 ---
 
