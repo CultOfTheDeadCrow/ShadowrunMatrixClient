@@ -23,7 +23,7 @@
 
 - [x] **Phase 7: Media Foundation** — Upload and display images and files in chat; authenticated MXC URL utility (completed 2026-02-23)
 - [x] **Phase 8: Message Management** — Inline editing with (edited) label; tombstone deletion; admin delete (completed 2026-02-24)
-- [ ] **Phase 9: Runner Dossier** — Display name, avatar, and custom in-world profile fields; dossier panel
+- [x] **Phase 9: Runner Dossier** — Display name, avatar, and custom in-world profile fields; dossier panel (completed 2026-02-24)
 - [ ] **Phase 10: Admin Dashboard** — `/admin` route with auth guard; room and user management via Synapse API
 
 ## Phase Details
@@ -132,7 +132,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 7. Media Foundation | 4/4 | Complete    | 2026-02-23 |
 | 8. Message Management | 3/4 | Complete    | 2026-02-24 |
-| 9. Runner Dossier | 2/3 | In Progress|  |
+| 9. Runner Dossier | 3/3 | Complete   | 2026-02-24 |
 | 10. Admin Dashboard | 0/TBD | Not started | — |
 
 ---

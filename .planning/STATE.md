@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 9 — Runner Dossier
-Plan: 02 complete
+Plan: 03 auto-task complete; awaiting human-verify checkpoint
 Status: In progress
-Last activity: 2026-02-24 — Completed 09-02 DossierModal UI (DossierModal.tsx portal at z-index 10001, AvatarEditor.tsx with upload flow, dossier.css cyberpunk styles)
+Last activity: 2026-02-24 — Completed 09-03 Task 1 (wire entry points: dossier.css, AppLayout, StatusBar, MemberPanel); paused at Task 2 human-verify checkpoint
 
 Progress: [█████░░░░░] 58% (v1.1)
 
@@ -47,6 +47,7 @@ Progress: [█████░░░░░] 58% (v1.1)
 | Phase 08 P02 | 88 sec   | 2     | 2     |
 | Phase 08 P03 | 109 sec  | 2     | 6     |
 | Phase 09 P02 | 144 | 2 tasks | 3 files |
+| Phase 09-runner-dossier P03 | 240 | 1 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -159,6 +160,8 @@ Recent decisions affecting current work:
 - [Phase 09]: ReactDOM.createPortal renders dossier at z-index 10001 — above Lightbox (10000), glitch-flash (9999), CRT scanlines (9998)
 - [Phase 09]: AvatarViewOnly inner component avoids prop-drilling mxcToHttp/useAuthenticatedBlobUrl into parent component
 - [Phase 09]: dossier.css imported in DossierModal.tsx (component-local) rather than App.tsx global entry
+- [Phase 09-runner-dossier]: UserEvent.DisplayName listener reuses handlePresence tick in MemberPanel — triggers same presenceTick increment for display name changes as presence updates
+- [Phase 09-runner-dossier]: DossierModal rendered in AppLayout as final sibling after ConnectionOverlay — highest z-index (10001) ensures it renders above all overlays
 
 ### v1.1 Pre-Phase Context
 
@@ -197,8 +200,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 09-02-PLAN.md (DossierModal UI + AvatarEditor + dossier.css)
-Resume file: .planning/phases/09-runner-dossier/ (09-03 next)
+Stopped at: 09-03-PLAN.md Task 2 checkpoint:human-verify (Task 1 auto complete — 4 files wired, ef2461f)
+Resume file: .planning/phases/09-runner-dossier/09-03-PLAN.md (resume at Task 2 after human approval)
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
