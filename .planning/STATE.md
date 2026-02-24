@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 8 — Message Management
-Plan: 01 complete
+Plan: 02 complete
 Status: In progress
-Last activity: 2026-02-24 — Completed 08-01 message management data layer (types, store actions, SDK functions)
+Last activity: 2026-02-24 — Completed 08-02 event routing plumbing (m.replace routing, RoomEvent.Redaction listener, loadInitialTimeline edit/redaction state)
 
 Progress: [████░░░░░░] 45% (v1.1)
 
@@ -44,6 +44,7 @@ Progress: [████░░░░░░] 45% (v1.1)
 | Phase 07 P01 | 56 sec   | 2     | 2     |
 | Phase 07 P02 | 116 sec  | 2     | 6     |
 | Phase 07 P03 | 187 sec  | 2     | 2     |
+| Phase 08 P02 | 88 sec   | 2     | 2     |
 
 ## Accumulated Context
 
@@ -144,6 +145,9 @@ Recent decisions affecting current work:
 - [Phase 08-01]: applyRedaction sets isEdited:false — deleted state trumps edited state; avoids showing both indicators simultaneously
 - [Phase 08-01]: sendEditMessage fallback body prefixed with * for clients that do not support m.replace
 - [Phase 08-01]: isRoomAdmin is synchronous — reads from SDK in-memory room state (no API call needed since power levels are already synced)
+- [Phase 08-02]: m.replace routing must occur before the sender filter in handleTimeline — own edit confirmations have msgtype m.text + sender===userId and would be silently dropped
+- [Phase 08-02]: RoomEvent.Redaction is a distinct event from RoomEvent.Timeline — requires a dedicated listener; event.getAssociatedId() returns the redacted event's ID
+- [Phase 08-02]: loadInitialTimeline uses event.isRedacted() and event.replacingEvent() for SDK-aggregated state; isRedacted trumps isEdited (sets isEdited:false)
 
 ### v1.1 Pre-Phase Context
 
@@ -182,8 +186,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 08-01-PLAN.md (message management data layer)
-Resume file: .planning/phases/08-message-management/08-02-PLAN.md
+Stopped at: Completed 08-02-PLAN.md (event routing plumbing — m.replace and RoomEvent.Redaction)
+Resume file: .planning/phases/08-message-management/08-03-PLAN.md
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
