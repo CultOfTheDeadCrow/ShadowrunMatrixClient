@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-23)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 7: Media Foundation)
+**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 8: Message Management)
 
 ## Current Position
 
-Phase: 7 — Media Foundation
-Plan: 04 complete (phase complete)
-Status: Phase complete
-Last activity: 2026-02-23 — Completed 07-04 end-to-end media verification
+Phase: 8 — Message Management
+Plan: 01 complete
+Status: In progress
+Last activity: 2026-02-24 — Completed 08-01 message management data layer (types, store actions, SDK functions)
 
-Progress: [████░░░░░░] 40% (v1.1)
+Progress: [████░░░░░░] 45% (v1.1)
 
 ## Performance Metrics
 
@@ -140,6 +140,10 @@ Recent decisions affecting current work:
 - [Phase 07-04]: Own m.image/m.file events bypass sender filter — sender filter is for text dedup only; media events always pass through
 - [Phase 07-04]: Authenticated blob URL pattern: fetch(mxcHttpUrl, { headers: { Authorization } }) then URL.createObjectURL() — required for Synapse 1.146+ media endpoints
 - [Phase 07-04]: Download URL fallback when mediaInfo.w/h absent — skips aspect-ratio CSS to prevent layout glitch
+- [Phase 08-01]: applyRedaction uses .map() not .filter() — tombstone pattern preserves array length so sender-continuity grouping in MessageGroup is not broken
+- [Phase 08-01]: applyRedaction sets isEdited:false — deleted state trumps edited state; avoids showing both indicators simultaneously
+- [Phase 08-01]: sendEditMessage fallback body prefixed with * for clients that do not support m.replace
+- [Phase 08-01]: isRoomAdmin is synchronous — reads from SDK in-memory room state (no API call needed since power levels are already synced)
 
 ### v1.1 Pre-Phase Context
 
@@ -178,8 +182,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Session resumed, proceeding to plan Phase 8 (Message Management)
-Resume file: .planning/phases/08-message-management/08-CONTEXT.md
+Stopped at: Completed 08-01-PLAN.md (message management data layer)
+Resume file: .planning/phases/08-message-management/08-02-PLAN.md
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*

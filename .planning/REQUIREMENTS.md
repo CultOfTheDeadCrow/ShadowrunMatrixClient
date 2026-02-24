@@ -17,11 +17,11 @@ Requirements for v1.1 milestone: Content, Profiles & Admin.
 
 ### Message Management
 
-- [ ] **MSG-01**: User can edit their own previously sent messages
-- [ ] **MSG-02**: Edited messages show an "edited" indicator in the chat timeline
-- [ ] **MSG-03**: User can delete their own messages
-- [ ] **MSG-04**: Admin users can delete any user's message
-- [ ] **MSG-05**: Deleted messages are replaced with a tombstone placeholder in the timeline
+- [x] **MSG-01**: User can edit their own previously sent messages
+- [x] **MSG-02**: Edited messages show an "edited" indicator in the chat timeline
+- [x] **MSG-03**: User can delete their own messages
+- [x] **MSG-04**: Admin users can delete any user's message
+- [x] **MSG-05**: Deleted messages are replaced with a tombstone placeholder in the timeline
 
 ### Runner Dossier
 
@@ -72,11 +72,11 @@ Which phases cover which requirements.
 | MEDIA-03 | Phase 7 | Complete |
 | MEDIA-04 | Phase 7 | Complete |
 | MEDIA-05 | Phase 7 | Complete |
-| MSG-01 | Phase 8 | Pending |
-| MSG-02 | Phase 8 | Pending |
-| MSG-03 | Phase 8 | Pending |
-| MSG-04 | Phase 8 | Pending |
-| MSG-05 | Phase 8 | Pending |
+| MSG-01 | Phase 8 | Complete |
+| MSG-02 | Phase 8 | Complete |
+| MSG-03 | Phase 8 | Complete |
+| MSG-04 | Phase 8 | Complete |
+| MSG-05 | Phase 8 | Complete |
 | PROF-01 | Phase 9 | Pending |
 | PROF-02 | Phase 9 | Pending |
 | PROF-03 | Phase 9 | Pending |
