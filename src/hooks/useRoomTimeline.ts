@@ -123,30 +123,10 @@ export function useRoomTimeline(roomId: string | null) {
     }
     client.on(RoomEvent.Redaction, handleRedaction)
 
-    // Bug 1 fix: own edit events echo back via RoomEvent.LocalEchoUpdated, NOT
-    // RoomEvent.Timeline. The SDK processes own m.replace events through
-    // handleRemoteEcho() which emits LocalEchoUpdated instead of Timeline,
-    // so handleTimeline above never fires for them. We listen here to catch
-    // the confirmed edit and apply isEdited:true to the original message.
-    const handleLocalEchoUpdated = (
-      event: MatrixEvent,
-      room: Room | undefined
-    ) => {
-      if (room?.roomId !== roomId) return
-      const relatesToRelType = event.getContent()?.['m.relates_to']?.rel_type
-      const relatesEventId = event.getContent()?.['m.relates_to']?.event_id
-      if (relatesToRelType === 'm.replace' && relatesEventId) {
-        const newBody = event.getContent()?.['m.new_content']?.body || ''
-        applyEdit(roomId, relatesEventId, newBody)
-      }
-    }
-    client.on(RoomEvent.LocalEchoUpdated, handleLocalEchoUpdated)
-
     // CRITICAL: Clean up listeners to prevent memory leaks
     return () => {
       client.off(RoomEvent.Timeline, handleTimeline)
       client.off(RoomEvent.Redaction, handleRedaction)
-      client.off(RoomEvent.LocalEchoUpdated, handleLocalEchoUpdated)
     }
   }, [roomId, loadRoomMessages, addMessage, applyEdit, applyRedaction])
 }

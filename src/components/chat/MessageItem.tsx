@@ -10,6 +10,7 @@ import { MessageActions } from '@/components/chat/MessageActions'
 import { sendEditMessage, sendRedaction } from '@/lib/matrix/messaging'
 import { useMessageStore } from '@/stores/message-store'
 
+
 interface MessageItemProps {
   message: DisplayMessage
   showSender: boolean
@@ -21,7 +22,6 @@ interface MessageItemProps {
 
 export function MessageItem({ message: msg, showSender, onRetry, localUserId, isAdmin, roomId }: MessageItemProps) {
   const [isEditing, setIsEditing] = useState(false)
-  const applyEdit = useMessageStore((s) => s.applyEdit)
 
   const senderColor = getUserColor(msg.sender)
   const senderPresence = getUserPresence(msg.sender)
@@ -41,8 +41,9 @@ export function MessageItem({ message: msg, showSender, onRetry, localUserId, is
       setIsEditing(false)
       return
     }
-    // Optimistically mark as edited so the · edited indicator appears immediately
-    applyEdit(roomId, msg.id, trimmed)
+    // Optimistically mark as edited so the · edited indicator appears immediately.
+    // Use getState() (non-reactive) to avoid subscribing MessageItem to the store.
+    useMessageStore.getState().applyEdit(roomId, msg.id, trimmed)
     setIsEditing(false)
     try {
       await sendEditMessage(roomId, msg.id, trimmed)
