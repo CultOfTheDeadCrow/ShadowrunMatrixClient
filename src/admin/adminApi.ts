@@ -1,20 +1,16 @@
-import { getMatrixClient } from '@/lib/matrix/client'
+import { useAuthStore } from '@/stores/auth-store'
 
 /**
  * Raw fetch() helper for Synapse Admin API.
  * Uses /_synapse/admin/* prefix — NOT /_matrix/*.
- * Never use client.http.authedRequest() for admin routes (wrong prefix).
+ * Reads credentials directly from auth store (works on fresh page load).
  */
 export async function synapseAdminFetch(
   path: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  const client = getMatrixClient()
-  if (!client) throw new Error('Matrix client not initialized')
-
-  const baseUrl = client.getHomeserverUrl()
-  const token = client.getAccessToken()
-  if (!token) throw new Error('No access token')
+  const { accessToken: token, homeserverUrl: baseUrl } = useAuthStore.getState()
+  if (!token || !baseUrl) throw new Error('Not authenticated')
 
   return fetch(`${baseUrl}${path}`, {
     ...options,
