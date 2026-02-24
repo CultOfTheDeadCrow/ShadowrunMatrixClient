@@ -4,9 +4,12 @@ import { MessageItem } from './MessageItem'
 interface MessageGroupProps {
   messages: DisplayMessage[]
   onRetry?: (tempId: string) => void
+  roomId: string
+  localUserId: string | null
+  isAdmin: boolean
 }
 
-export function MessageGroup({ messages, onRetry }: MessageGroupProps) {
+export function MessageGroup({ messages, onRetry, roomId, localUserId, isAdmin }: MessageGroupProps) {
   if (messages.length === 0) return null
 
   return (
@@ -17,6 +20,9 @@ export function MessageGroup({ messages, onRetry }: MessageGroupProps) {
           message={msg}
           showSender={index === 0}
           onRetry={onRetry ? () => onRetry(msg.id) : undefined}
+          roomId={roomId}
+          localUserId={localUserId}
+          isAdmin={isAdmin}
         />
       ))}
     </div>

@@ -7,6 +7,7 @@ import { useMessageStore } from '@/stores/message-store'
 import { useRoomStore } from '@/stores/room-store'
 import { usePresenceStore } from '@/stores/presence-store'
 import { getMatrixClient } from '@/lib/matrix/client'
+import { isRoomAdmin } from '@/lib/matrix/messaging'
 import { MessageList } from './MessageList'
 import { MessageComposer } from './MessageComposer'
 import { TypingIndicator } from './TypingIndicator'
@@ -147,6 +148,11 @@ export function ChatView({ roomId }: ChatViewProps) {
     }
   }, [roomId])
 
+  // Derive local user identity and admin status for message action controls
+  const client = getMatrixClient()
+  const localUserId = client?.getUserId() ?? null
+  const isAdmin = isRoomAdmin(roomId)
+
   const handleSend = (text: string) => {
     sendMessage(roomId, text)
   }
@@ -181,6 +187,9 @@ export function ChatView({ roomId }: ChatViewProps) {
         onRetry={handleRetry}
         isLoadingHistory={isLoadingHistory}
         canPaginate={canPaginate}
+        roomId={roomId}
+        localUserId={localUserId}
+        isAdmin={isAdmin}
       />
 
       {/* System messages (connect/disconnect events) */}

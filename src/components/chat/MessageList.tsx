@@ -9,6 +9,9 @@ interface MessageListProps {
   onRetry: (tempId: string) => void
   isLoadingHistory?: boolean
   canPaginate?: boolean
+  roomId: string
+  localUserId: string | null
+  isAdmin: boolean
 }
 
 interface MessageGroupData {
@@ -19,7 +22,7 @@ interface MessageGroupData {
 }
 
 export const MessageList = forwardRef<HTMLDivElement, MessageListProps>(
-  ({ messages, onRetry, isLoadingHistory = false, canPaginate = true }, ref) => {
+  ({ messages, onRetry, isLoadingHistory = false, canPaginate = true, roomId, localUserId, isAdmin }, ref) => {
     const scrollContainerRef = useRef<HTMLDivElement>(null)
     const wasAtBottomRef = useRef(true)
 
@@ -152,6 +155,9 @@ export const MessageList = forwardRef<HTMLDivElement, MessageListProps>(
                   key={item.key}
                   messages={item.messages!}
                   onRetry={onRetry}
+                  roomId={roomId}
+                  localUserId={localUserId}
+                  isAdmin={isAdmin}
                 />
               )
             )}
