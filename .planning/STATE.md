@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 ## Current Position
 
 Phase: 9 — Runner Dossier
-Plan: 01 complete
+Plan: 02 complete
 Status: In progress
-Last activity: 2026-02-24 — Completed 09-01 profile API module (profile.ts with setDisplayName/setAvatarUrl/setRunnerDossier/getRunnerDossier) and dossier Zustand store (dossier-store.ts with useDossierStore)
+Last activity: 2026-02-24 — Completed 09-02 DossierModal UI (DossierModal.tsx portal at z-index 10001, AvatarEditor.tsx with upload flow, dossier.css cyberpunk styles)
 
 Progress: [█████░░░░░] 58% (v1.1)
 
@@ -46,6 +46,7 @@ Progress: [█████░░░░░] 58% (v1.1)
 | Phase 07 P03 | 187 sec  | 2     | 2     |
 | Phase 08 P02 | 88 sec   | 2     | 2     |
 | Phase 08 P03 | 109 sec  | 2     | 6     |
+| Phase 09 P02 | 144 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -155,6 +156,9 @@ Recent decisions affecting current work:
 - [Phase 09-01]: Raw fetch used for setRunnerDossier writes — client.setAccountData TypeScript generic blocks custom namespaces like net.shadowrun.runner_dossier
 - [Phase 09-01]: getAccountData read uses keyof AccountDataEvents type cast — safe read path without generic constraint issue
 - [Phase 09-01]: Dossier store is ephemeral (no persist middleware) — modal open/close state does not need to survive page reload
+- [Phase 09]: ReactDOM.createPortal renders dossier at z-index 10001 — above Lightbox (10000), glitch-flash (9999), CRT scanlines (9998)
+- [Phase 09]: AvatarViewOnly inner component avoids prop-drilling mxcToHttp/useAuthenticatedBlobUrl into parent component
+- [Phase 09]: dossier.css imported in DossierModal.tsx (component-local) rather than App.tsx global entry
 
 ### v1.1 Pre-Phase Context
 
@@ -193,8 +197,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 09-01-PLAN.md (profile API + dossier store foundation)
-Resume file: .planning/phases/09-runner-dossier/ (09-02 next)
+Stopped at: Completed 09-02-PLAN.md (DossierModal UI + AvatarEditor + dossier.css)
+Resume file: .planning/phases/09-runner-dossier/ (09-03 next)
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
