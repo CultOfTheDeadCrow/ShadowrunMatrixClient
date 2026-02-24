@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-02-23)
 Phase: 10 — Admin Dashboard
 Plan: 03 complete; next: 10-04-PLAN.md (polish/final)
 Status: In progress
-Last activity: 2026-02-24 — Completed 10-03 (UsersPanel, isAdmin Zustand flag, StatusBar [SYSOP] link, ADMIN-06/07 satisfied)
+Last activity: 2026-02-24 — Completed 10-02 (RoomsPanel: room list, create modal, inline type-change, delete poll — ADMIN-03/04/05 satisfied); 10-03 also complete; 10-04 next
 
 Progress: [██████░░░░] 63% (v1.1)
 
@@ -50,6 +50,7 @@ Progress: [██████░░░░] 63% (v1.1)
 | Phase 09-runner-dossier P03 | 240 | 1 tasks | 4 files |
 | Phase 10 P01 | 300 | 3 tasks | 6 files |
 | Phase 10-admin-dashboard P03 | 151 | 2 tasks | 5 files |
+| Phase 10 P02 | 256 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -172,6 +173,10 @@ Recent decisions affecting current work:
 - [Phase 10-admin-dashboard]: isAdmin Zustand flag added to auth-store (not persisted) — set in AdminLayout after server_version 200 response; re-verified each session
 - [Phase 10-admin-dashboard]: StatusBar reads isAdmin via useAuthStore selector; admin.css imported in StatusBar so .admin-nav-link styles load outside /admin route
 - [Phase 10-admin-dashboard]: Separate DeactivateButton sub-component so each table row gets independent useGlitchHover(350) instance — avoids combined-textContent glitch artifact
+- [Phase 10]: Room list loaded from Synapse Admin API; type resolved from local SDK state (no extra API call)
+- [Phase 10]: Matrix Client createRoom() used (not Admin API) — ensures admin membership with correct power levels
+- [Phase 10]: Delete polling: DELETE returns delete_id; poll delete_status every 1500ms until complete/failed; 90s timeout
+- [Phase 10]: Inline type-change: optimistic update + sendStateEvent; reverts on error; sidebar re-groups via existing room-store sync listener
 
 ### v1.1 Pre-Phase Context
 
