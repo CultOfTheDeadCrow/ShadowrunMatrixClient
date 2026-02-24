@@ -203,7 +203,7 @@ export function RoomsPanel() {
     setError(null)
     try {
       const res = await synapseAdminFetch(
-        '/_synapse/admin/v2/rooms?limit=100&order_by=name'
+        '/_synapse/admin/v1/rooms?limit=100&order_by=name'
       )
       if (!res.ok) {
         throw new Error(`Server returned ${res.status}`)
