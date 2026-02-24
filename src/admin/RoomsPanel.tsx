@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { synapseAdminFetch } from './adminApi'
+import { useAuthStore } from '@/stores/auth-store'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -27,12 +28,14 @@ interface SynapseRoomsResponse {
 
 async function fetchRoomType(roomId: string): Promise<RoomType> {
   try {
+    // Use admin API — no room membership required
     const res = await synapseAdminFetch(
-      `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/net.shadowrun.room_type`
+      `/_synapse/admin/v1/rooms/${encodeURIComponent(roomId)}/state`
     )
     if (!res.ok) return 'text'
-    const data = await res.json() as { type?: string }
-    const t = data.type
+    const data = await res.json() as { state: Array<{ type: string; content: Record<string, unknown> }> }
+    const ev = data.state.find(e => e.type === 'net.shadowrun.room_type')
+    const t = ev?.content?.type
     if (t === 'text' || t === 'forum' || t === 'voice') return t
     return 'text'
   } catch {
@@ -245,6 +248,12 @@ export function RoomsPanel() {
     })
 
     try {
+      // Ensure admin is a room member before setting state (admin API may list rooms we're not in)
+      const { userId } = useAuthStore.getState()
+      await synapseAdminFetch(
+        `/_synapse/admin/v1/join/${encodeURIComponent(roomId)}`,
+        { method: 'POST', body: JSON.stringify({ user_id: userId }) }
+      )
       const res = await synapseAdminFetch(
         `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/net.shadowrun.room_type`,
         { method: 'PUT', body: JSON.stringify({ type: newType }) }
