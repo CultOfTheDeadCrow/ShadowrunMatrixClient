@@ -120,7 +120,7 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 10-01-PLAN.md — React Router v7 install, adminApi.ts helper, AdminLayout with auth guard, /admin route wired in App.tsx
+- [x] 10-01-PLAN.md — React Router v7 install, adminApi.ts helper, AdminLayout with auth guard, /admin route wired in App.tsx
 - [ ] 10-02-PLAN.md — RoomsPanel: room list, create modal, delete with async poll, inline type change
 - [ ] 10-03-PLAN.md — UsersPanel: user list, deactivate with confirmation; StatusBar [SYSOP] admin nav link
 - [ ] 10-04-PLAN.md — Final TypeScript/build check + end-to-end human verification of all 7 ADMIN requirements
@@ -139,7 +139,7 @@ Plans:
 | 7. Media Foundation | 4/4 | Complete    | 2026-02-23 |
 | 8. Message Management | 3/4 | Complete    | 2026-02-24 |
 | 9. Runner Dossier | 3/3 | Complete    | 2026-02-24 |
-| 10. Admin Dashboard | 1/4 | In Progress|  |
+| 10. Admin Dashboard | 2/4 | In Progress|  |
 
 ---
 *Roadmap created: 2026-02-21*

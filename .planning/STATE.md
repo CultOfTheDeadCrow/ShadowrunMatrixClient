@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-23)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 9: Runner Dossier)
+**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 10: Admin Dashboard)
 
 ## Current Position
 
-Phase: 9 — Runner Dossier
-Plan: 03 auto-task complete; awaiting human-verify checkpoint
+Phase: 10 — Admin Dashboard
+Plan: 03 complete; next: 10-04-PLAN.md (polish/final)
 Status: In progress
-Last activity: 2026-02-24 — Completed 09-03 Task 1 (wire entry points: dossier.css, AppLayout, StatusBar, MemberPanel); paused at Task 2 human-verify checkpoint
+Last activity: 2026-02-24 — Completed 10-03 (UsersPanel, isAdmin Zustand flag, StatusBar [SYSOP] link, ADMIN-06/07 satisfied)
 
-Progress: [█████░░░░░] 58% (v1.1)
+Progress: [██████░░░░] 63% (v1.1)
 
 ## Performance Metrics
 
@@ -48,7 +48,8 @@ Progress: [█████░░░░░] 58% (v1.1)
 | Phase 08 P03 | 109 sec  | 2     | 6     |
 | Phase 09 P02 | 144 | 2 tasks | 3 files |
 | Phase 09-runner-dossier P03 | 240 | 1 tasks | 4 files |
-| Phase 10 P01 | 117 | 2 tasks | 6 files |
+| Phase 10 P01 | 300 | 3 tasks | 6 files |
+| Phase 10-admin-dashboard P03 | 151 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -166,6 +167,11 @@ Recent decisions affecting current work:
 - [Phase 10-admin-dashboard]: react-router@^7 unified package used for BrowserRouter + Routes wiring; existing App logic extracted to AppRoot component
 - [Phase 10-admin-dashboard]: synapseAdminFetch() uses raw fetch() with Bearer token for /_synapse/admin/* — never SDK authedRequest (wrong path prefix)
 - [Phase 10-admin-dashboard]: AdminLayout returns null while checking admin status — silent redirect, no content flash before navigation
+- [Phase 10-admin-dashboard]: synapseAdminFetch reads from useAuthStore.getState() (not getMatrixClient()) — auth-store is Zustand persisted and available on fresh page load before Matrix client initializes
+- [Phase 10-admin-dashboard]: CORS for /_synapse/admin/* confirmed pre-configured on Synapse instance — no homeserver.yaml changes required
+- [Phase 10-admin-dashboard]: isAdmin Zustand flag added to auth-store (not persisted) — set in AdminLayout after server_version 200 response; re-verified each session
+- [Phase 10-admin-dashboard]: StatusBar reads isAdmin via useAuthStore selector; admin.css imported in StatusBar so .admin-nav-link styles load outside /admin route
+- [Phase 10-admin-dashboard]: Separate DeactivateButton sub-component so each table row gets independent useGlitchHover(350) instance — avoids combined-textContent glitch artifact
 
 ### v1.1 Pre-Phase Context
 
@@ -204,8 +210,8 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: 09-03-PLAN.md Task 2 checkpoint:human-verify (Task 1 auto complete — 4 files wired, ef2461f)
-Resume file: .planning/phases/09-runner-dossier/09-03-PLAN.md (resume at Task 2 after human approval)
+Stopped at: 10-03-PLAN.md complete — 2 tasks done (UsersPanel created, isAdmin flag and [SYSOP] StatusBar link wired)
+Resume file: .planning/phases/10-admin-dashboard/10-04-PLAN.md (admin polish/final)
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
