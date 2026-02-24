@@ -51,6 +51,7 @@ Progress: [██████░░░░] 63% (v1.1)
 | Phase 10 P01 | 300 | 3 tasks | 6 files |
 | Phase 10-admin-dashboard P03 | 151 | 2 tasks | 5 files |
 | Phase 10 P02 | 256 | 2 tasks | 2 files |
+| Phase 10-admin-dashboard P04 | 2 | 1 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -177,6 +178,7 @@ Recent decisions affecting current work:
 - [Phase 10]: Matrix Client createRoom() used (not Admin API) — ensures admin membership with correct power levels
 - [Phase 10]: Delete polling: DELETE returns delete_id; poll delete_status every 1500ms until complete/failed; 90s timeout
 - [Phase 10]: Inline type-change: optimistic update + sendStateEvent; reverts on error; sidebar re-groups via existing room-store sync listener
+- [Phase 10-admin-dashboard]: Pre-existing Vite chunk size advisory (Matrix SDK WASM ~5.5MB) confirmed not a new issue — build verified clean
 
 ### v1.1 Pre-Phase Context
 
