@@ -85,3 +85,67 @@ export function loadInitialTimeline(roomId: string): DisplayMessage[] {
 
   return messages
 }
+
+/**
+ * Send an edit to a previously sent message.
+ * Creates an m.replace relationship event per Matrix Client-Server spec v1.9.
+ *
+ * @param roomId - Room containing the original message
+ * @param originalEventId - Event ID of the message being edited
+ * @param newBody - New plaintext body to replace the original
+ */
+export async function sendEditMessage(
+  roomId: string,
+  originalEventId: string,
+  newBody: string
+): Promise<{ event_id: string }> {
+  const client = getMatrixClient()
+  if (!client) throw new Error('Matrix client not initialized')
+
+  return await client.sendEvent(roomId, 'm.room.message', {
+    msgtype: 'm.text',
+    body: `* ${newBody}`,        // fallback body for clients that don't support edits
+    'm.new_content': {
+      msgtype: 'm.text',
+      body: newBody,
+    },
+    'm.relates_to': {
+      rel_type: 'm.replace',
+      event_id: originalEventId,
+    },
+  })
+}
+
+/**
+ * Redact (delete) a message event.
+ * Uses the Matrix spec redaction mechanism — server removes content server-side.
+ * Do NOT use custom state events for deletion; this is the correct spec mechanism.
+ *
+ * @param roomId - Room containing the message
+ * @param eventId - Event ID to redact
+ */
+export async function sendRedaction(
+  roomId: string,
+  eventId: string
+): Promise<void> {
+  const client = getMatrixClient()
+  if (!client) throw new Error('Matrix client not initialized')
+
+  await client.redactEvent(roomId, eventId)
+}
+
+/**
+ * Check if the local user has admin power level (>= 100) in a specific room.
+ * Power levels are room-scoped — this is per-room, not global.
+ *
+ * @param roomId - Room to check power level in
+ * @returns true if local user's power level in the room is >= 100
+ */
+export function isRoomAdmin(roomId: string): boolean {
+  const client = getMatrixClient()
+  if (!client) return false
+  const room = client.getRoom(roomId)
+  const userId = client.getUserId()
+  if (!room || !userId) return false
+  return (room.getMember(userId)?.powerLevel ?? 0) >= 100
+}
