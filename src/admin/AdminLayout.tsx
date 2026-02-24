@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router'
 import { useAuthStore } from '@/stores/auth-store'
 import { synapseAdminFetch } from './adminApi'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
+import { RoomsPanel } from './RoomsPanel'
+import { UsersPanel } from './UsersPanel'
 import './admin.css'
 
 type AdminTab = 'rooms' | 'users'
@@ -30,6 +32,7 @@ export function AdminLayout() {
         } else {
           setIsAdmin(true)
           setChecking(false)
+          useAuthStore.getState().setIsAdmin(true)
         }
       })
       .catch(() => navigate('/', { replace: true }))
@@ -65,12 +68,12 @@ export function AdminLayout() {
         </button>
       </div>
 
-      {/* Panel area — RoomsPanel and UsersPanel slot in here */}
+      {/* Panel area */}
       <div className="admin-panel-area">
         {activeTab === 'rooms' ? (
-          <div className="admin-panel-placeholder">// ROOMS PANEL — Plan 10-02</div>
+          <RoomsPanel />
         ) : (
-          <div className="admin-panel-placeholder">// USERS PANEL — Plan 10-03</div>
+          <UsersPanel />
         )}
       </div>
     </div>

@@ -8,8 +8,10 @@ interface AuthState {
   deviceId: string | null
   homeserverUrl: string | null
   isAuthenticated: boolean
+  isAdmin: boolean
   setAuth: (session: MatrixSessionData) => void
   clearAuth: () => void
+  setIsAdmin: (v: boolean) => void
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -20,6 +22,7 @@ export const useAuthStore = create<AuthState>()(
       deviceId: null,
       homeserverUrl: null,
       isAuthenticated: false,
+      isAdmin: false,
       setAuth: (session) =>
         set({
           accessToken: session.accessToken,
@@ -35,7 +38,9 @@ export const useAuthStore = create<AuthState>()(
           deviceId: null,
           homeserverUrl: null,
           isAuthenticated: false,
+          isAdmin: false,
         }),
+      setIsAdmin: (v) => set({ isAdmin: v }),
     }),
     {
       name: 'shadowrun-auth-storage',

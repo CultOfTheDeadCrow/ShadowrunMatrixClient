@@ -5,9 +5,11 @@ import { PresenceGlow } from '@/components/presence/PresenceGlow'
 import { PresenceSelector } from '@/components/presence/PresenceSelector'
 import { useCRTToggle } from '@/hooks/useCRTToggle'
 import { useDossierStore } from '@/stores/dossier-store'
+import '@/admin/admin.css'
 
 export function StatusBar() {
   const { homeserverUrl, userId } = useAuthStore()
+  const isAdmin = useAuthStore((s) => s.isAdmin)
   const { syncState } = useConnectionStore()
   const ownPresence = usePresenceStore((s) => s.ownPresence)
   const { crtEnabled, toggleCRT } = useCRTToggle()
@@ -25,6 +27,11 @@ export function StatusBar() {
         )}
       </div>
       <div className="status-bar-right">
+        {isAdmin && (
+          <a href="/admin" className="admin-nav-link" title="System console">
+            [SYSOP]
+          </a>
+        )}
         <button
           className="crt-toggle-btn"
           onClick={toggleCRT}
