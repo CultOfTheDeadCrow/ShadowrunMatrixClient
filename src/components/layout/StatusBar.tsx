@@ -4,12 +4,14 @@ import { usePresenceStore } from '@/stores/presence-store'
 import { PresenceGlow } from '@/components/presence/PresenceGlow'
 import { PresenceSelector } from '@/components/presence/PresenceSelector'
 import { useCRTToggle } from '@/hooks/useCRTToggle'
+import { useDossierStore } from '@/stores/dossier-store'
 
 export function StatusBar() {
   const { homeserverUrl, userId } = useAuthStore()
   const { syncState } = useConnectionStore()
   const ownPresence = usePresenceStore((s) => s.ownPresence)
   const { crtEnabled, toggleCRT } = useCRTToggle()
+  const { open: openDossier } = useDossierStore()
 
   const isReconnecting = syncState === 'RECONNECTING' || syncState === 'ERROR'
 
@@ -32,7 +34,14 @@ export function StatusBar() {
         </button>
         <PresenceSelector />
         <PresenceGlow presence={ownPresence}>
-          <span className="terminal-dim">{userId}</span>
+          <span
+            className="terminal-dim status-bar-identity"
+            style={{ cursor: 'pointer' }}
+            onClick={() => userId && openDossier(userId)}
+            title="Open runner dossier"
+          >
+            {userId}
+          </span>
         </PresenceGlow>
       </div>
     </div>

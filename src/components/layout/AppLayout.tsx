@@ -1,6 +1,8 @@
 import { RoomList } from '@/components/rooms/RoomList'
 import { StatusBar } from './StatusBar'
 import { ConnectionOverlay } from '@/components/shared/ConnectionOverlay'
+import { DossierModal } from '@/components/dossier/DossierModal'
+import { useDossierStore } from '@/stores/dossier-store'
 import { ChatView } from '@/components/chat/ChatView'
 import { ForumView } from '@/components/forum/ForumView'
 import { VoiceBar } from '@/components/voice/VoiceBar'
@@ -26,6 +28,8 @@ export function AppLayout() {
   const isInSession = useVoiceStore((state) => state.isInSession)
 
   const { disconnectVoice, toggleMute } = useVoiceSession()
+
+  const { isOpen: isDossierOpen, targetUserId: dossierUserId, close: closeDossier } = useDossierStore()
 
   // Cyberpunk ambient glitch — fires unprompted on random interactive elements every 30-60s
   useAmbientGlitch(true)
@@ -92,6 +96,11 @@ export function AppLayout() {
 
       {/* Connection overlay (conditionally rendered) */}
       <ConnectionOverlay />
+
+      {/* Runner dossier modal (conditionally rendered) */}
+      {isDossierOpen && dossierUserId && (
+        <DossierModal userId={dossierUserId} onClose={closeDossier} />
+      )}
     </div>
   )
 }

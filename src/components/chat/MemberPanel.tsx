@@ -3,6 +3,7 @@ import { UserEvent, RoomStateEvent } from 'matrix-js-sdk'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { getRoomMembersWithPresence } from '@/lib/matrix/presence'
 import { usePresenceStore } from '@/stores/presence-store'
+import { useDossierStore } from '@/stores/dossier-store'
 import { PresenceGlow } from '@/components/presence/PresenceGlow'
 import {
   PRESENCE_SECTION_ORDER,
@@ -25,6 +26,7 @@ export function MemberPanel({ roomId }: MemberPanelProps) {
   const isMemberPanelVisible = usePresenceStore((s) => s.isMemberPanelVisible)
   // Read own presence from store so it reflects immediately without waiting for server ACK
   const ownPresence = usePresenceStore((s) => s.ownPresence)
+  const { open: openDossier } = useDossierStore()
   const [members, setMembers] = useState<MemberWithPresence[]>([])
   // Counter used to force re-render when presence events fire
   const [presenceTick, setPresenceTick] = useState(0)
@@ -65,6 +67,7 @@ export function MemberPanel({ roomId }: MemberPanelProps) {
         const user = client.getUser(member.userId)
         if (user) {
           user.on(UserEvent.Presence, handlePresence)
+          user.on(UserEvent.DisplayName, handlePresence)
           listeningUsers.add(member.userId)
         }
       })
@@ -90,6 +93,7 @@ export function MemberPanel({ roomId }: MemberPanelProps) {
         const user = client.getUser(userId)
         if (user) {
           user.off(UserEvent.Presence, handlePresence)
+          user.off(UserEvent.DisplayName, handlePresence)
         }
       })
       if (roomState) {
@@ -124,7 +128,12 @@ export function MemberPanel({ roomId }: MemberPanelProps) {
               {PRESENCE_SECTION_LABELS[status]}
             </div>
             {group.map((member) => (
-              <div key={member.userId} className="member-item">
+              <div
+                key={member.userId}
+                className="member-item member-item--clickable"
+                onClick={() => openDossier(member.userId)}
+                style={{ cursor: 'pointer' }}
+              >
                 <PresenceGlow presence={member.presence}>
                   {member.displayName}
                 </PresenceGlow>
