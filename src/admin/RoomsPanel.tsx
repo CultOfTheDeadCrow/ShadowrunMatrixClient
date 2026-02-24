@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom'
-import { getMatrixClient } from '@/lib/matrix/client'
 import { synapseAdminFetch } from './adminApi'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 
@@ -26,16 +25,19 @@ interface SynapseRoomsResponse {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function resolveRoomType(roomId: string): RoomType {
-  const client = getMatrixClient()
-  if (!client) return 'text'
-  const room = client.getRoom(roomId)
-  if (!room) return 'text'
-  const typeEvent = room.currentState.getStateEvents('net.shadowrun.room_type', '')
-  if (!typeEvent) return 'text'
-  const t = typeEvent.getContent()?.type
-  if (t === 'text' || t === 'forum' || t === 'voice') return t
-  return 'text'
+async function fetchRoomType(roomId: string): Promise<RoomType> {
+  try {
+    const res = await synapseAdminFetch(
+      `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/net.shadowrun.room_type`
+    )
+    if (!res.ok) return 'text'
+    const data = await res.json() as { type?: string }
+    const t = data.type
+    if (t === 'text' || t === 'forum' || t === 'voice') return t
+    return 'text'
+  } catch {
+    return 'text'
+  }
 }
 
 // ── Delete Confirmation Modal ─────────────────────────────────────────────────
@@ -209,10 +211,12 @@ export function RoomsPanel() {
         throw new Error(`Server returned ${res.status}`)
       }
       const data: SynapseRoomsResponse = await res.json() as SynapseRoomsResponse
-      const withTypes: AdminRoomWithType[] = data.rooms.map(room => ({
-        ...room,
-        roomType: resolveRoomType(room.room_id),
-      }))
+      const withTypes: AdminRoomWithType[] = await Promise.all(
+        data.rooms.map(async room => ({
+          ...room,
+          roomType: await fetchRoomType(room.room_id),
+        }))
+      )
       setRooms(withTypes)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load rooms')
@@ -229,9 +233,6 @@ export function RoomsPanel() {
   // ── Inline type change ────────────────────────────────────────────────────
 
   async function handleTypeChange(roomId: string, newType: RoomType) {
-    const client = getMatrixClient()
-    if (!client) return
-
     // Optimistic update
     setRooms(prev =>
       prev.map(r => r.room_id === roomId ? { ...r, roomType: newType } : r)
@@ -244,11 +245,16 @@ export function RoomsPanel() {
     })
 
     try {
-      await client.sendStateEvent(roomId, 'net.shadowrun.room_type', { type: newType }, '')
+      const res = await synapseAdminFetch(
+        `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/net.shadowrun.room_type`,
+        { method: 'PUT', body: JSON.stringify({ type: newType }) }
+      )
+      if (!res.ok) throw new Error(`Failed (${res.status})`)
     } catch (err) {
       // Revert optimistic update
+      const reverted = await fetchRoomType(roomId)
       setRooms(prev =>
-        prev.map(r => r.room_id === roomId ? { ...r, roomType: resolveRoomType(roomId) } : r)
+        prev.map(r => r.room_id === roomId ? { ...r, roomType: reverted } : r)
       )
       setTypeErrors(prev => ({
         ...prev,
@@ -312,21 +318,27 @@ export function RoomsPanel() {
   // ── Create room ───────────────────────────────────────────────────────────
 
   async function handleCreateRoom() {
-    const client = getMatrixClient()
-    if (!client) return
     setCreating(true)
     setCreateError(null)
 
     try {
-      // Use Matrix Client API for proper membership setup
-      const { room_id } = await client.createRoom({
-        name: createName.trim(),
-        preset: 'private_chat' as Parameters<typeof client.createRoom>[0]['preset'],
-        visibility: 'private' as Parameters<typeof client.createRoom>[0]['visibility'],
+      // Create room via Matrix Client API using admin's auth token
+      const createRes = await synapseAdminFetch('/_matrix/client/v3/createRoom', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: createName.trim(),
+          preset: 'private_chat',
+          visibility: 'private',
+        }),
       })
+      if (!createRes.ok) throw new Error(`Create failed (${createRes.status})`)
+      const { room_id } = await createRes.json() as { room_id: string }
 
       // Set room type state event
-      await client.sendStateEvent(room_id, 'net.shadowrun.room_type', { type: createType }, '')
+      await synapseAdminFetch(
+        `/_matrix/client/v3/rooms/${encodeURIComponent(room_id)}/state/net.shadowrun.room_type`,
+        { method: 'PUT', body: JSON.stringify({ type: createType }) }
+      )
 
       // Reload list to show new room
       await loadRooms()
