@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { synapseAdminFetch } from './adminApi'
-import { useAuthStore } from '@/stores/auth-store'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -248,11 +247,11 @@ export function RoomsPanel() {
     })
 
     try {
-      // Ensure admin is a room member before setting state (admin API may list rooms we're not in)
-      const { userId } = useAuthStore.getState()
+      // Elevate admin to room admin (power level 100) so state events can be set.
+      // Also joins the admin to the room if they're not already a member.
       await synapseAdminFetch(
-        `/_synapse/admin/v1/join/${encodeURIComponent(roomId)}`,
-        { method: 'POST', body: JSON.stringify({ user_id: userId }) }
+        `/_synapse/admin/v1/rooms/${encodeURIComponent(roomId)}/make_room_admin`,
+        { method: 'POST', body: JSON.stringify({}) }
       )
       const res = await synapseAdminFetch(
         `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/net.shadowrun.room_type`,
