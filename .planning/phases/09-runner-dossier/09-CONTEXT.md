@@ -23,13 +23,16 @@ Users build and view their in-world runner identity: Matrix display name, avatar
 - Edit mode is exclusive to your own dossier — other users' dossiers are always read-only
 
 ### Custom fields visibility
-- All custom fields (handle, faction/role, bio) are visible in both self and other-user read-only views
+- Custom fields (handle, faction/role, bio) are visible ONLY in your own dossier edit/view (account_data is private per Matrix spec — cannot be read by other users)
+- Other-user read-only dossier shows: display name + avatar only (standard Matrix profile)
 - Fields are hidden entirely when empty (no placeholder text shown for unset fields)
 - Custom fields only surface inside the dossier modal — not in the member list or chat
+- **Amendment (2026-02-24):** Cross-user custom field visibility requires a custom backend (not in this phase). Deferred to future infrastructure phase.
 
 ### Field storage
-- Custom runner fields stored via Matrix custom namespace (account_data or profile extensions)
-- Fields are tied to Matrix identity, not browser storage — persist across devices and sessions
+- Custom runner fields stored via Matrix account_data (custom namespace `net.shadowrun.runner_dossier`)
+- Fields are private per Matrix spec — visible only to the authenticated owner
+- Cross-user visibility deferred to a future "Runner Dossier Backend" phase (custom API + database)
 
 ### Editing model
 - Single Save button commits all field changes at once (display name, custom fields)
@@ -66,6 +69,7 @@ Users build and view their in-world runner identity: Matrix display name, avatar
 ## Deferred Ideas
 
 - **Character sheets with dice throws** — Future milestone: dossier expands to include character stats, abilities, and interactive dice-roll buttons
+- **Cross-user custom field visibility** — Requires a custom backend (Node.js API + SQLite/PostgreSQL on Hetzner) with Matrix auth integration. Plan as a dedicated "Runner Dossier Backend" phase before character sheet milestone.
 - **CRT flicker reduction** — User noted a desire to reduce the flickering effect when the CRT filter is active; this is a separate visual/performance fix unrelated to runner dossier
 
 </deferred>
