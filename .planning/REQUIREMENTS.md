@@ -34,11 +34,11 @@ Requirements for v1.1 milestone: Content, Profiles & Admin.
 
 - [x] **ADMIN-01**: Server admin can navigate to a dedicated admin dashboard at `/admin`
 - [x] **ADMIN-02**: Non-admin users are redirected away from the admin route
-- [ ] **ADMIN-03**: Admin can create new rooms and assign a room type (text/forum/voice)
-- [ ] **ADMIN-04**: Admin can delete existing rooms
-- [ ] **ADMIN-05**: Admin can change the type of an existing room
-- [ ] **ADMIN-06**: Admin can view a list of all registered users on the homeserver
-- [ ] **ADMIN-07**: Admin can deactivate a user account
+- [x] **ADMIN-03**: Admin can create new rooms and assign a room type (text/forum/voice)
+- [x] **ADMIN-04**: Admin can delete existing rooms
+- [x] **ADMIN-05**: Admin can change the type of an existing room
+- [x] **ADMIN-06**: Admin can view a list of all registered users on the homeserver
+- [x] **ADMIN-07**: Admin can deactivate a user account
 
 ## Future Requirements
 
@@ -83,11 +83,11 @@ Which phases cover which requirements.
 | PROF-04 | Phase 9 | Complete |
 | ADMIN-01 | Phase 10 | Complete |
 | ADMIN-02 | Phase 10 | Complete |
-| ADMIN-03 | Phase 10 | Pending |
-| ADMIN-04 | Phase 10 | Pending |
-| ADMIN-05 | Phase 10 | Pending |
-| ADMIN-06 | Phase 10 | Pending |
-| ADMIN-07 | Phase 10 | Pending |
+| ADMIN-03 | Phase 10 | Complete |
+| ADMIN-04 | Phase 10 | Complete |
+| ADMIN-05 | Phase 10 | Complete |
+| ADMIN-06 | Phase 10 | Complete |
+| ADMIN-07 | Phase 10 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 21 total

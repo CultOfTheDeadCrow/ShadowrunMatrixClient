@@ -76,6 +76,23 @@ export function useScrollPagination(
           const sender = event.getSender() || 'Unknown'
           const senderName = room.getMember(sender)?.name || sender
 
+          // Bug 2 fix: redacted events must surface as tombstones even in pagination.
+          // event.getContent() returns {} for redacted events (content stripped by server),
+          // so body/msgtype would be empty without this explicit check.
+          if (event.isRedacted()) {
+            return {
+              id: event.getId() || `temp_${Date.now()}`,
+              body: '[message deleted]',
+              sender,
+              senderName,
+              timestamp: event.getTs(),
+              status: 'sent' as const,
+              isOptimistic: false,
+              isRedacted: true as const,
+              isEdited: false,
+            }
+          }
+
           return {
             id: event.getId() || `temp_${Date.now()}`,
             body: event.getContent().body || '',

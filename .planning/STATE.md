@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-23)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Milestone v1.1 — Content, Profiles & Admin (Phase 10: Admin Dashboard)
+**Current focus:** Milestone v1.1 — COMPLETE (Phases 7–10 all done)
 
 ## Current Position
 
-Phase: 10 — Admin Dashboard
-Plan: 03 complete; next: 10-04-PLAN.md (polish/final)
-Status: In progress
-Last activity: 2026-02-24 — Completed 10-02 (RoomsPanel: room list, create modal, inline type-change, delete poll — ADMIN-03/04/05 satisfied); 10-03 also complete; 10-04 next
+Phase: 10 — Admin Dashboard — COMPLETE
+Plan: 04 complete; Phase 10 fully done
+Status: Milestone v1.1 complete
+Last activity: 2026-02-24 — Completed 10-04 (end-to-end verification — all 7 ADMIN requirements approved); Phase 10 and v1.1 milestone done
 
-Progress: [██████░░░░] 63% (v1.1)
+Progress: [██████████] 100% (v1.1)
 
 ## Performance Metrics
 
