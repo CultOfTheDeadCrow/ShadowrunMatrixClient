@@ -72,8 +72,14 @@ export function loadInitialTimeline(roomId: string): DisplayMessage[] {
         msgtype: msgtype ?? 'm.text',
       }
 
-      // Check for redacted events — SDK sets a flag on redacted timeline events
-      if (event.isRedacted()) {
+      // Check for redacted events. Two signals needed:
+      // 1. event.isRedacted() — set when SDK has processed the redaction event in memory
+      // 2. event.getUnsigned()?.redacted_because — set by the server on the stripped event
+      //    even when the redaction event itself is outside the current sync window.
+      //    This covers admin-redacted events from other users where the SDK may not
+      //    have the redaction event in its local timeline but the server has flagged it.
+      const isEventRedacted = event.isRedacted() || Boolean(event.getUnsigned()?.['redacted_because'])
+      if (isEventRedacted) {
         base.isRedacted = true
         base.body = '[message deleted]'
         base.isEdited = false   // deleted trumps edited
