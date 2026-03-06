@@ -1,17 +1,17 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.1
-milestone_name: Content, Profiles & Admin
-status: completed
-stopped_at: 10-03-PLAN.md complete — 2 tasks done (UsersPanel created, isAdmin flag and [SYSOP] StatusBar link wired)
-last_updated: "2026-03-06T19:57:17.412Z"
-last_activity: 2026-02-24 — Completed 10-04 (end-to-end verification — all 7 ADMIN requirements approved); Phase 10 and v1.1 milestone done
+milestone: v1.2
+milestone_name: Runner Sheets & Dice
+status: defining_requirements
+stopped_at: —
+last_updated: "2026-03-06"
+last_activity: 2026-03-06 — Milestone v1.2 started; defining requirements
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 15
-  completed_plans: 15
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-06)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** v1.1 archived — planning next milestone (v1.2)
+**Current focus:** Milestone v1.2 — Runner Sheets & Dice (defining requirements)
 
 ## Current Position
 
-Phase: 10 — Admin Dashboard — COMPLETE
-Plan: 04 complete; Phase 10 fully done
-Status: Milestone v1.1 complete
-Last activity: 2026-02-24 — Completed 10-04 (end-to-end verification — all 7 ADMIN requirements approved); Phase 10 and v1.1 milestone done
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-03-06 — Milestone v1.2 started
 
-Progress: [██████████] 100% (v1.1)
+Progress: [░░░░░░░░░░] 0% (v1.2)
 
 ## Performance Metrics
 

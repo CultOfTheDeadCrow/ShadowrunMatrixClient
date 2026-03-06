@@ -4,7 +4,7 @@
 
 A cyberpunk-themed Matrix chat client for a small private tabletop RPG group (~8 people). Connects to a self-hosted Synapse homeserver and provides real-time text chat with inline media (images + files), forum-style threaded discussions, peer-to-peer voice chat, presence awareness, runner dossier profiles, and a server admin dashboard — all wrapped in an immersive retro-futuristic terminal aesthetic with CRT effects, glitch animations, and a theatrical boot sequence.
 
-**v1.0 shipped 2026-02-22. v1.1 shipped 2026-02-24.**
+**v1.0 shipped 2026-02-22. v1.1 shipped 2026-02-24. v1.2 in progress.**
 
 ## Core Value
 
@@ -43,9 +43,14 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 
 ### Active
 
-<!-- Next milestone scope — define with /gsd:new-milestone -->
+<!-- Current scope — v1.2 milestone -->
 
-(none yet — planning v1.2)
+- [ ] Character sheet backend service — CouchDB + Node middleware, Matrix token auth, containerized alongside Synapse
+- [ ] Character sheet panel — in-app panel with SR attributes, skills, derived values, gear/augmentations; own sheet editable
+- [ ] Cross-user sheet viewing — any party member can view any other's sheet read-only; GM can edit any sheet
+- [ ] GM designation per room — stored in backend, GM has full edit access to all sheets in that room
+- [ ] Dice roll dialog — click skill → pool preview + boni/mali modifiers → post full SR result to chat
+- [ ] SR dice math — hits (5+), glitch (>half 1s), critical glitch flag, limit applied; edition configurable (SR5/SR6)
 
 ### Out of Scope
 
@@ -128,5 +133,16 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 | Raw fetch() for all Synapse Admin API calls | authedRequest uses wrong path prefix for /_synapse/admin/* | ✓ Good — correct; SDK authedRequest is /_matrix/* only |
 | Separate DeactivateButton sub-component per user row | Each row needs independent useGlitchHover instance; combined textContent produces glitch artifact | ✓ Good — same pattern as Phase 8 MessageActions fix |
 
+## Current Milestone: v1.2 Runner Sheets & Dice
+
+**Goal:** Give runners a living character sheet inside the terminal — full SR attributes and skills, clickable dice rolls with SR5/SR6 math posted to chat, and a shared CouchDB backend so all party members can view each other's sheets.
+
+**Target features:**
+- Character sheet service: CouchDB + Node middleware (Matrix token auth), containerized
+- Sheet panel: core attributes, skills, derived values, gear — editable for own, read-only for others
+- GM designation per room with edit access to all sheets
+- Dice roll dialog: build pool, add modifiers, post SR result (hits, glitch, crit glitch, limit) to chat
+- Edition config: SR5 (limits) vs SR6 (edge) rules toggleable per group
+
 ---
-*Last updated: 2026-03-06 after v1.1 milestone*
+*Last updated: 2026-03-06 after v1.2 milestone start*
