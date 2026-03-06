@@ -1,11 +1,27 @@
+---
+gsd_state_version: 1.0
+milestone: v1.1
+milestone_name: Content, Profiles & Admin
+status: completed
+stopped_at: 10-03-PLAN.md complete — 2 tasks done (UsersPanel created, isAdmin flag and [SYSOP] StatusBar link wired)
+last_updated: "2026-03-06T19:57:17.412Z"
+last_activity: 2026-02-24 — Completed 10-04 (end-to-end verification — all 7 ADMIN requirements approved); Phase 10 and v1.1 milestone done
+progress:
+  total_phases: 4
+  completed_phases: 4
+  total_plans: 15
+  completed_plans: 15
+  percent: 100
+---
+
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-02-23)
+See: .planning/PROJECT.md (updated 2026-03-06)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Milestone v1.1 — COMPLETE (Phases 7–10 all done)
+**Current focus:** v1.1 archived — planning next milestone (v1.2)
 
 ## Current Position
 
