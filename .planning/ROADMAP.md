@@ -33,7 +33,7 @@
 
 - [x] **Phase 11: Sheet Backend Service** — CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse (completed 2026-03-07)
 - [x] **Phase 12: Character Sheet Panel** — In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others (completed 2026-03-07)
-- [ ] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets
+- [x] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets (completed 2026-03-07)
 - [ ] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5/SR6 math (hits, glitch, crit glitch, limit) → result posted to active chat room
 
 ### Phase 11: Sheet Backend Service
@@ -66,7 +66,7 @@ Plans:
 
 **Goal:** Party members view any sheet read-only; GM designation per room grants full edit access to all sheets
 **Depends on:** Phase 12
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 
 Plans:
 - [ ] 13-01-PLAN.md — isGm in auth-store + checkGm wiring in App.tsx + SheetPanel edit gate expansion (Wave 1)

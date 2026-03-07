@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
-stopped_at: Phase 13 context gathered
-last_updated: "2026-03-07T14:19:07.684Z"
+stopped_at: Completed 13-cross-user-gm-access-01-PLAN.md
+last_updated: "2026-03-07T16:37:34.552Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 4
-  completed_phases: 2
-  total_plans: 6
-  completed_plans: 6
+  completed_phases: 3
+  total_plans: 8
+  completed_plans: 8
   percent: 0
 ---
 
@@ -74,6 +74,8 @@ Progress: [░░░░░░░░░░] 0% (v1.2)
 | Phase 12-sheet-panel P01 | 77 | 2 tasks | 2 files |
 | Phase 12-sheet-panel P02 | 104 | 2 tasks | 2 files |
 | Phase 12-sheet-panel P03 | 50 | 2 tasks | 2 files |
+| Phase 13-cross-user-gm-access P02 | 52 | 1 tasks | 1 files |
+| Phase 13-cross-user-gm-access P01 | 78 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -211,6 +213,11 @@ Recent decisions affecting current work:
 - [Phase 12-sheet-panel]: SheetPanel wired into AppLayout after DossierModal at z-index 10002 — above DossierModal portal at 10001
 - [Phase 12-sheet-panel]: MemberRow sub-component defined in same file as MemberPanel for per-instance useGlitchHover(350) without separate file proliferation (12-03)
 - [Phase 12-sheet-panel]: [SHEET] buttons use MemberRow sub-component pattern (e.stopPropagation) and StatusBar component-level hook; same pattern as DeactivateButton (12-03)
+- [Phase 13-02]: GM check keyed by userId not token — power level is a user property; same user with different tokens gets same GM status
+- [Phase 13-02]: Own-sheet writes bypass isRequesterGm() entirely — no Synapse calls when req.userId === userId
+- [Phase 13-02]: Fail-closed on Synapse errors — 403 is safer than 500 for authorization failures (backend GM gate)
+- [Phase 13-cross-user-gm-access]: isGm derives from Matrix power level >=50 in any joined room — no new roles system needed
+- [Phase 13-cross-user-gm-access]: isGm not persisted (follows isAdmin pattern) — re-derived each login via checkGm(client)
 
 ### v1.1 Pre-Phase Context
 
@@ -252,9 +259,9 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07T14:19:07.682Z
-Stopped at: Phase 13 context gathered
-Resume file: .planning/phases/13-cross-user-gm-access/13-CONTEXT.md
+Last session: 2026-03-07T16:37:34.551Z
+Stopped at: Completed 13-cross-user-gm-access-01-PLAN.md
+Resume file: None
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
