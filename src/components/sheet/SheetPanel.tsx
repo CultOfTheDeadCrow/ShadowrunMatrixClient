@@ -6,6 +6,7 @@ import { CharacterSheet, SheetAttributes, SheetSkill } from '@/lib/sheets/api'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { mxcToHttp, useAuthenticatedBlobUrl } from '@/lib/matrix/media'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
+import { deriveStats } from '@/lib/dice/sr5'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -15,24 +16,6 @@ const DEFAULT_SHEET: CharacterSheet = {
   attributes: { BOD: 1, AGI: 1, REA: 1, STR: 1, WIL: 1, LOG: 1, INT: 1, CHA: 1, EDG: 1, ESS: 6 },
   skills: [],
   gear: [],
-}
-
-// ─── Derived Stats ─────────────────────────────────────────────────────────────
-
-function deriveStats(attrs: SheetAttributes) {
-  const { BOD, AGI: _AGI, REA, STR, WIL, LOG, INT, CHA, EDG: _EDG, ESS } = attrs
-  return {
-    physicalLimit:   Math.floor((STR * 2 + BOD + REA) / 3),
-    mentalLimit:     Math.floor((LOG * 2 + INT + WIL) / 3),
-    socialLimit:     Math.floor((CHA * 2 + WIL + Math.floor(ESS)) / 3),
-    composure:       WIL + CHA,
-    judgeIntentions: INT + CHA,
-    memory:          LOG + WIL,
-    liftCarry:       BOD + STR,
-    initiative:      `${REA + INT} + 1d6`,
-    physicalMonitor: Math.ceil(BOD / 2) + 8,
-    stunMonitor:     Math.ceil(WIL / 2) + 8,
-  }
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -68,11 +51,6 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
   // Avatar authenticated blob URL
   const avatarHttpUrl = avatarMxcUri ? mxcToHttp(avatarMxcUri, 80, 80) : null
   const [blobUrl] = useAuthenticatedBlobUrl(avatarHttpUrl)
-
-  // Add-row local state (skills)
-  const [newSkillName, setNewSkillName] = useState('')
-  const [newSkillRating, setNewSkillRating] = useState(1)
-  const [newSkillAttr, setNewSkillAttr] = useState('AGI')
 
   // Per-button glitch hooks — separate instances required
   const glitchEdit = useGlitchHover(350)
@@ -169,14 +147,7 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
   }
 
   function handleAddSkill() {
-    if (!newSkillName.trim()) return
-    setEditData((d) => d ? {
-      ...d,
-      skills: [...d.skills, { name: newSkillName.trim(), rating: newSkillRating, linked_attr: newSkillAttr }],
-    } : d)
-    setNewSkillName('')
-    setNewSkillRating(1)
-    setNewSkillAttr('AGI')
+    setEditData((d) => d ? { ...d, skills: [...d.skills, { name: '', rating: 1, linked_attr: 'AGI' }] } : d)
   }
 
   function handleAddGear() {
@@ -421,35 +392,9 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
                 </div>
               ))}
 
-              {/* Add row — edit mode only */}
+              {/* Add skill button — edit mode only */}
               {mode === 'edit' && (
-                <div className="sheet-skill-add-row">
-                  <input
-                    type="text"
-                    className="sheet-input-text"
-                    placeholder="New skill name"
-                    value={newSkillName}
-                    onChange={(e) => setNewSkillName(e.target.value)}
-                  />
-                  <input
-                    type="number"
-                    className="sheet-input-number"
-                    value={newSkillRating}
-                    onChange={(e) => setNewSkillRating(Number(e.target.value))}
-                    min={1}
-                    max={12}
-                  />
-                  <select
-                    className="sheet-select"
-                    value={newSkillAttr}
-                    onChange={(e) => setNewSkillAttr(e.target.value)}
-                  >
-                    {SR5_LINKED_ATTRS.map((a) => (
-                      <option key={a} value={a}>{a}</option>
-                    ))}
-                  </select>
-                  <button className="sheet-btn" onClick={handleAddSkill}>[+]</button>
-                </div>
+                <button className="sheet-add-btn" onClick={handleAddSkill}>[+ ADD SKILL]</button>
               )}
             </div>
           </div>
