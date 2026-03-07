@@ -4,7 +4,7 @@ milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
 stopped_at: Completed 11-sheet-backend-service 11-03-PLAN.md
-last_updated: "2026-03-07T06:27:30.123Z"
+last_updated: "2026-03-07T06:31:35.013Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 4
