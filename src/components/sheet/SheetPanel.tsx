@@ -7,6 +7,7 @@ import { getMatrixClient } from '@/lib/matrix/client'
 import { mxcToHttp, useAuthenticatedBlobUrl } from '@/lib/matrix/media'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 import { deriveStats } from '@/lib/dice/sr5'
+import { DiceRollDialog } from '@/components/dice/DiceRollDialog'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -43,6 +44,7 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
   const [editData, setEditData] = useState<CharacterSheet | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [diceSkill, setDiceSkill] = useState<SheetSkill | null>(null)
 
   // Profile state
   const [displayName, setDisplayName] = useState<string>(userId)
@@ -353,7 +355,11 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
             <div className="sheet-section-title">SKILLS</div>
             <div className="sheet-skill-list">
               {(activeSkills ?? []).map((skill, idx) => (
-                <div key={idx} className="sheet-skill-row">
+                <div
+                  key={idx}
+                  className={`sheet-skill-row${mode === 'view' ? ' sheet-skill-row--clickable' : ''}`}
+                  onClick={mode === 'view' ? () => setDiceSkill(skill) : undefined}
+                >
                   {mode === 'edit' ? (
                     <>
                       <input
@@ -452,6 +458,14 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
         <div className="sheet-footer">
           <div className="sheet-error">{saveError}</div>
         </div>
+      )}
+
+      {diceSkill && activeAttrs && (
+        <DiceRollDialog
+          skill={diceSkill}
+          attrs={activeAttrs}
+          onClose={() => setDiceSkill(null)}
+        />
       )}
     </aside>
   )

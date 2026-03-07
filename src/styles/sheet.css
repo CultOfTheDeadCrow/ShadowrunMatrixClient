@@ -269,6 +269,15 @@
   color: #ff4141;
 }
 
+.sheet-skill-row--clickable {
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.sheet-skill-row--clickable:hover {
+  background: rgba(0, 255, 65, 0.06);
+}
+
 .sheet-skill-add-row {
   display: flex;
   align-items: center;
