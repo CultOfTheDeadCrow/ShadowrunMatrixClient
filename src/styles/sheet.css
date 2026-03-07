@@ -1,0 +1,436 @@
+/* ─── Sheet Panel — Character Sheet overlay ───────────────────────────────── */
+
+/* Imported component-local in SheetPanel.tsx (like dossier.css in DossierModal.tsx) */
+
+.sheet-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(360px, 100vw);
+  height: 100vh;
+  background: #0d0d0d;
+  border-left: 1px solid rgba(0, 255, 65, 0.3);
+  color: #00ff41;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  z-index: 10002;
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-panel--visible {
+  transform: translateX(0);
+}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
+
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+  flex-shrink: 0;
+}
+
+.sheet-header-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.sheet-header-avatar--initials {
+  width: 40px;
+  height: 40px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #00ff41;
+  background: #111;
+  flex-shrink: 0;
+}
+
+.sheet-header-identity {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sheet-header-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #00ff41;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-header-userid {
+  font-size: 11px;
+  color: rgba(0, 255, 65, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ─── Buttons ─────────────────────────────────────────────────────────────── */
+
+.sheet-btn {
+  background: transparent;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  color: #00ff41;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.sheet-btn:hover {
+  border-color: #00ff41;
+  color: #fff;
+}
+
+.sheet-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sheet-btn--close {
+  border-color: rgba(0, 255, 65, 0.2);
+  font-size: 14px;
+}
+
+/* ─── Body ────────────────────────────────────────────────────────────────── */
+
+.sheet-body {
+  flex: 1;
+  padding: 0 14px 24px;
+  overflow-y: auto;
+}
+
+/* ─── Sections ────────────────────────────────────────────────────────────── */
+
+.sheet-section {
+  margin-top: 18px;
+}
+
+.sheet-section-title {
+  font-size: 11px;
+  color: rgba(0, 255, 65, 0.6);
+  border-bottom: 1px solid rgba(0, 255, 65, 0.15);
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+  letter-spacing: 0.08em;
+}
+
+/* ─── Attributes ──────────────────────────────────────────────────────────── */
+
+.sheet-attr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.sheet-attr-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(0, 255, 65, 0.04);
+  border: 1px solid rgba(0, 255, 65, 0.12);
+  padding: 6px 4px;
+  border-radius: 1px;
+}
+
+.sheet-attr-label {
+  font-size: 10px;
+  color: rgba(0, 255, 65, 0.5);
+  letter-spacing: 0.1em;
+}
+
+.sheet-attr-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #00ff41;
+  line-height: 1.2;
+}
+
+.sheet-attr-input {
+  width: 48px;
+  text-align: center;
+  background: #111;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  color: #00ff41;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 2px;
+  border-radius: 0;
+}
+
+.sheet-attr-input:focus {
+  outline: none;
+  border-color: #00ff41;
+}
+
+/* ─── Derived Stats ───────────────────────────────────────────────────────── */
+
+.sheet-derived-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.sheet-derived-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(0, 255, 65, 0.08);
+}
+
+.sheet-derived-label {
+  font-size: 11px;
+  color: rgba(0, 255, 65, 0.5);
+}
+
+.sheet-derived-value {
+  font-size: 13px;
+  color: #00ff41;
+  font-weight: 600;
+}
+
+/* ─── Skills ──────────────────────────────────────────────────────────────── */
+
+.sheet-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sheet-skill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: rgba(0, 255, 65, 0.03);
+  border: 1px solid rgba(0, 255, 65, 0.1);
+}
+
+.sheet-skill-name {
+  flex: 1;
+  font-size: 12px;
+  color: #00ff41;
+}
+
+.sheet-skill-rating {
+  font-size: 12px;
+  color: #00ff41;
+  min-width: 24px;
+  text-align: center;
+}
+
+.sheet-skill-attr {
+  font-size: 10px;
+  color: rgba(0, 255, 65, 0.6);
+  border: 1px solid rgba(0, 255, 65, 0.2);
+  padding: 1px 4px;
+  background: transparent;
+}
+
+.sheet-skill-remove {
+  background: transparent;
+  border: none;
+  color: rgba(255, 65, 65, 0.7);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.sheet-skill-remove:hover {
+  color: #ff4141;
+}
+
+.sheet-skill-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 6px;
+  border: 1px dashed rgba(0, 255, 65, 0.2);
+}
+
+/* ─── Shared Inputs ───────────────────────────────────────────────────────── */
+
+.sheet-input-text {
+  flex: 1;
+  background: #111;
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  color: #00ff41;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+
+.sheet-input-text:focus {
+  outline: none;
+  border-color: #00ff41;
+}
+
+.sheet-input-number {
+  width: 48px;
+  background: #111;
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  color: #00ff41;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 4px;
+  text-align: center;
+}
+
+.sheet-select {
+  background: #111;
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  color: #00ff41;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 4px;
+}
+
+.sheet-select:focus {
+  outline: none;
+  border-color: #00ff41;
+}
+
+/* ─── Gear ────────────────────────────────────────────────────────────────── */
+
+.sheet-gear-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sheet-gear-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 6px;
+  background: rgba(0, 255, 65, 0.03);
+  border: 1px solid rgba(0, 255, 65, 0.1);
+}
+
+.sheet-gear-name {
+  font-size: 12px;
+  color: #00ff41;
+  flex-shrink: 0;
+  min-width: 80px;
+}
+
+.sheet-gear-notes {
+  flex: 1;
+  font-size: 11px;
+  color: rgba(0, 255, 65, 0.6);
+}
+
+/* ─── Add Button ──────────────────────────────────────────────────────────── */
+
+.sheet-add-btn {
+  margin-top: 8px;
+  background: transparent;
+  border: 1px dashed rgba(0, 255, 65, 0.3);
+  color: rgba(0, 255, 65, 0.6);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 4px 10px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.sheet-add-btn:hover {
+  border-color: #00ff41;
+  color: #00ff41;
+}
+
+/* ─── Status States ───────────────────────────────────────────────────────── */
+
+.sheet-error {
+  font-size: 11px;
+  color: #ff4141;
+  padding: 6px 14px;
+  background: rgba(255, 65, 65, 0.08);
+  margin-top: 8px;
+}
+
+.sheet-loading {
+  padding: 24px 14px;
+  color: rgba(0, 255, 65, 0.5);
+  font-size: 13px;
+}
+
+.sheet-empty {
+  padding: 24px 14px;
+  color: rgba(0, 255, 65, 0.4);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+/* ─── Footer ──────────────────────────────────────────────────────────────── */
+
+.sheet-footer {
+  padding: 8px 14px;
+  flex-shrink: 0;
+  border-top: 1px solid rgba(0, 255, 65, 0.1);
+}
+
+/* ─── External Trigger Buttons ───────────────────────────────────────────── */
+
+/* [SHEET] button on member rows in MemberPanel */
+.member-sheet-btn {
+  background: transparent;
+  border: 1px solid rgba(0, 255, 65, 0.25);
+  color: rgba(0, 255, 65, 0.7);
+  font-family: inherit;
+  font-size: 10px;
+  padding: 1px 5px;
+  cursor: pointer;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.member-sheet-btn:hover {
+  border-color: #00ff41;
+  color: #00ff41;
+}
+
+/* [SHEET] button in StatusBar */
+.status-sheet-btn {
+  background: transparent;
+  border: none;
+  color: rgba(0, 255, 65, 0.7);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+.status-sheet-btn:hover {
+  color: #00ff41;
+}
