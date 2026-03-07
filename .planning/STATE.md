@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
-stopped_at: Completed 14-dice-roll-system-01-PLAN.md
-last_updated: "2026-03-07T20:40:01.420Z"
+stopped_at: Completed 14-dice-roll-system-02-PLAN.md
+last_updated: "2026-03-07T21:10:59.217Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -77,6 +77,7 @@ Progress: [░░░░░░░░░░] 0% (v1.2)
 | Phase 13-cross-user-gm-access P02 | 52 | 1 tasks | 1 files |
 | Phase 13-cross-user-gm-access P01 | 78 | 2 tasks | 3 files |
 | Phase 14-dice-roll-system P01 | 71 | 2 tasks | 2 files |
+| Phase 14-dice-roll-system P02 | 31 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -222,6 +223,7 @@ Recent decisions affecting current work:
 - [Phase 14-dice-roll-system]: sr5.ts has zero React dependency — pure TypeScript only; enables future unit testing without jsdom
 - [Phase 14-dice-roll-system]: Glitch threshold: ones > Math.floor(pool/2) (strict greater-than, SR5 rules)
 - [Phase 14-dice-roll-system]: limitTypeForAttr returns null for EDG/ESS/MAG/RES — no limit cap for those attributes
+- [Phase 14-dice-roll-system]: DiceRollDialog uses ReactDOM.createPortal at z-index 10003; direct client.sendEvent() for roll results bypasses message-store; pool floored at 1 via Math.max
 
 ### v1.1 Pre-Phase Context
 
@@ -263,8 +265,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07T20:40:01.418Z
-Stopped at: Completed 14-dice-roll-system-01-PLAN.md
+Last session: 2026-03-07T21:10:59.215Z
+Stopped at: Completed 14-dice-roll-system-02-PLAN.md
 Resume file: None
 
 ---
