@@ -36,6 +36,50 @@
 - [ ] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets
 - [ ] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5/SR6 math (hits, glitch, crit glitch, limit) → result posted to active chat room
 
+### Phase 11: Sheet Backend Service
+
+**Goal:** CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse
+**Depends on:** Phase 10
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 11 to break down)
+
+---
+
+### Phase 12: Character Sheet Panel
+
+**Goal:** In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others
+**Depends on:** Phase 11
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 12 to break down)
+
+---
+
+### Phase 13: Cross-User Viewing & GM Access
+
+**Goal:** Party members view any sheet read-only; GM designation per room grants full edit access to all sheets
+**Depends on:** Phase 12
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 13 to break down)
+
+---
+
+### Phase 14: Dice Roll System
+
+**Goal:** Click skill → pool builder + modifiers → SR5/SR6 math (hits, glitch, crit glitch, limit) → result posted to active chat room
+**Depends on:** Phase 12
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 14 to break down)
+
+---
+
 ## Progress
 
 | Milestone | Phases | Plans | Status | Shipped |
