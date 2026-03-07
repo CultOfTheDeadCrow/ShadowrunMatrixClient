@@ -34,7 +34,7 @@
 - [x] **Phase 11: Sheet Backend Service** — CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse (completed 2026-03-07)
 - [x] **Phase 12: Character Sheet Panel** — In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others (completed 2026-03-07)
 - [x] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets (completed 2026-03-07)
-- [ ] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5/SR6 math (hits, glitch, crit glitch, limit) → result posted to active chat room
+- [ ] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5 math (hits, glitch, crit glitch, limit) → result posted to active chat room
 
 ### Phase 11: Sheet Backend Service
 
@@ -76,12 +76,14 @@ Plans:
 
 ### Phase 14: Dice Roll System
 
-**Goal:** Click skill → pool builder + modifiers → SR5/SR6 math (hits, glitch, crit glitch, limit) → result posted to active chat room
+**Goal:** Click skill → pool builder + modifiers → SR5 math (hits, glitch, crit glitch, limit) → result posted to active chat room
 **Depends on:** Phase 12
-**Plans:** 0 plans
+**Plans:** 3 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 14 to break down)
+- [ ] 14-01-PLAN.md — SR5 pure math library (sr5.ts) + deriveStats extracted from SheetPanel (Wave 1)
+- [ ] 14-02-PLAN.md — DiceRollDialog portal component + dice.css (Wave 2)
+- [ ] 14-03-PLAN.md — SheetPanel skill row click wiring + end-to-end human verify (Wave 3)
 
 ---
 
@@ -95,4 +97,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-07 — Phase 13 planned (2 plans, 1 wave)*
+*Last updated: 2026-03-07 — Phase 14 planned (3 plans, 3 waves)*
