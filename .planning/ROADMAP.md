@@ -35,6 +35,7 @@
 - [x] **Phase 12: Character Sheet Panel** — In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others (completed 2026-03-07)
 - [x] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets (completed 2026-03-07)
 - [x] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5 math (hits, glitch, crit glitch, limit) → result posted to active chat room (completed 2026-03-07)
+- [ ] **Phase 15: v1.2 Cleanup** — Fix isGm reload flash, remove orphaned GET /sheets/ endpoint, clean stale comment, patch missing SUMMARY frontmatter
 
 ### Phase 11: Sheet Backend Service
 
@@ -87,14 +88,25 @@ Plans:
 
 ---
 
+### Phase 15: v1.2 Cleanup
+
+**Goal:** Address accumulated tech debt from v1.2 audit — fix isGm reload flash, remove orphaned GET /sheets/ endpoint, clean stale backend comment, patch missing SUMMARY frontmatter
+**Depends on:** Phase 14
+**Gap Closure:** Closes tech debt items from v1.2 audit
+
+Plans:
+- [ ] 15-01-PLAN.md — All 4 cleanup tasks (Wave 1)
+
+---
+
 ## Progress
 
 | Milestone | Phases | Plans | Status | Shipped |
 |-----------|--------|-------|--------|---------|
 | v1.0 MVP | 6 | 23/23 | Complete | 2026-02-22 |
 | v1.1 Content, Profiles & Admin | 4 | 15/15 | Complete | 2026-02-24 |
-| v1.2 Runner Sheets & Dice | 4 | 0/? | In Progress | — |
+| v1.2 Runner Sheets & Dice | 5 | 0/? | In Progress | — |
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-07 — Phase 14 planned (3 plans, 3 waves)*
+*Last updated: 2026-03-07 — Phase 15 added (gap closure, 1 plan)*
