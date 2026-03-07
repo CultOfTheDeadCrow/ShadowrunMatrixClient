@@ -1,6 +1,7 @@
 import '@/styles/sheet.css'
 import { useEffect, useState } from 'react'
 import { useSheetStore } from '@/stores/sheet-store'
+import { useAuthStore } from '@/stores/auth-store'
 import { CharacterSheet, SheetAttributes, SheetSkill } from '@/lib/sheets/api'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { mxcToHttp, useAuthenticatedBlobUrl } from '@/lib/matrix/media'
@@ -45,6 +46,7 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
   // Ownership check
   const selfId = getMatrixClient()?.getUserId() ?? null
   const isOwn = userId === selfId
+  const isGm = useAuthStore((s) => s.isGm)
 
   // Store selectors — granular, one selector per value
   const sheet = useSheetStore((s) => s.sheetsByUserId[userId])
@@ -210,7 +212,7 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
           <div className="sheet-header-userid">{userId}</div>
         </div>
         <div className="sheet-header-actions">
-          {mode === 'view' && isOwn && (
+          {mode === 'view' && (isOwn || isGm) && (
             <button className="sheet-btn" {...glitchEdit} onClick={handleEditClick}>[EDIT]</button>
           )}
           {mode === 'edit' && (
@@ -231,7 +233,7 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
       {isLoading && <div className="sheet-loading">// LOADING...</div>}
 
       {/* Others' sheet — null (no sheet on file) */}
-      {!isLoading && sheet === null && !isOwn && (
+      {!isLoading && sheet === null && !isOwn && !isGm && (
         <div className="sheet-body">
           <div className="sheet-empty">NO SHEET ON FILE.</div>
         </div>
@@ -244,8 +246,8 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
         </div>
       )}
 
-      {/* Sheet body — own sheet always visible (shows defaults if null); others' only when loaded */}
-      {!isLoading && (sheet !== null || isOwn) && activeAttrs && (
+      {/* Sheet body — own sheet always visible (shows defaults if null); others' only when loaded; GM sees body even when null */}
+      {!isLoading && (sheet !== null || isOwn || isGm) && activeAttrs && (
         <div className="sheet-body">
           {/* ── Attributes ── */}
           <div className="sheet-section">

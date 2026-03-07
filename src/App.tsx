@@ -25,6 +25,7 @@ function AppRoot() {
   const { isAuthenticated, userId } = useAuthStore()
   const { isInitialSync, syncState } = useConnectionStore()
   const { loadRooms } = useRoomStore()
+  const checkGm = useAuthStore((s) => s.checkGm)
 
   // Multi-tab detection
   const isDuplicate = useMultiTabDetection(userId)
@@ -36,8 +37,9 @@ function AppRoot() {
   useEffect(() => {
     if (client && isReady && syncState === 'SYNCING') {
       loadRooms(client)
+      checkGm(client)
     }
-  }, [client, isReady, syncState, loadRooms])
+  }, [client, isReady, syncState, loadRooms, checkGm])
 
   // Routing logic
   // 1. Multi-tab block
