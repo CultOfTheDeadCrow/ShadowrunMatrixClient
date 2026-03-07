@@ -4,6 +4,8 @@ import { getMatrixClient } from '@/lib/matrix/client'
 import { getRoomMembersWithPresence } from '@/lib/matrix/presence'
 import { usePresenceStore } from '@/stores/presence-store'
 import { useDossierStore } from '@/stores/dossier-store'
+import { useSheetStore } from '@/stores/sheet-store'
+import { useGlitchHover } from '@/hooks/useGlitchHover'
 import { PresenceGlow } from '@/components/presence/PresenceGlow'
 import {
   PRESENCE_SECTION_ORDER,
@@ -14,6 +16,37 @@ import type { MemberWithPresence, PresenceState } from '@/types/presence'
 
 interface MemberPanelProps {
   roomId: string
+}
+
+interface MemberRowProps {
+  member: MemberWithPresence
+  onDossierClick: () => void
+  onSheetClick: () => void
+}
+
+function MemberRow({ member, onDossierClick, onSheetClick }: MemberRowProps) {
+  const glitchSheet = useGlitchHover(350)
+  return (
+    <div
+      className="member-item member-item--clickable"
+      onClick={onDossierClick}
+      style={{ cursor: 'pointer' }}
+    >
+      <PresenceGlow presence={member.presence}>
+        {member.displayName}
+      </PresenceGlow>
+      {getRoleLabel(member.powerLevel) && (
+        <span className="member-role">{getRoleLabel(member.powerLevel)}</span>
+      )}
+      <button
+        className="member-sheet-btn"
+        onClick={(e) => { e.stopPropagation(); onSheetClick() }}
+        {...glitchSheet}
+      >
+        [SHEET]
+      </button>
+    </div>
+  )
 }
 
 type GroupedMembers = Partial<Record<PresenceState, MemberWithPresence[]>>
@@ -27,6 +60,7 @@ export function MemberPanel({ roomId }: MemberPanelProps) {
   // Read own presence from store so it reflects immediately without waiting for server ACK
   const ownPresence = usePresenceStore((s) => s.ownPresence)
   const { open: openDossier } = useDossierStore()
+  const { open: openSheet } = useSheetStore()
   const [members, setMembers] = useState<MemberWithPresence[]>([])
   // Counter used to force re-render when presence events fire
   const [presenceTick, setPresenceTick] = useState(0)
@@ -128,21 +162,12 @@ export function MemberPanel({ roomId }: MemberPanelProps) {
               {PRESENCE_SECTION_LABELS[status]}
             </div>
             {group.map((member) => (
-              <div
+              <MemberRow
                 key={member.userId}
-                className="member-item member-item--clickable"
-                onClick={() => openDossier(member.userId)}
-                style={{ cursor: 'pointer' }}
-              >
-                <PresenceGlow presence={member.presence}>
-                  {member.displayName}
-                </PresenceGlow>
-                {getRoleLabel(member.powerLevel) && (
-                  <span className="member-role">
-                    {getRoleLabel(member.powerLevel)}
-                  </span>
-                )}
-              </div>
+                member={member}
+                onDossierClick={() => openDossier(member.userId)}
+                onSheetClick={() => openSheet(member.userId)}
+              />
             ))}
           </div>
         )
