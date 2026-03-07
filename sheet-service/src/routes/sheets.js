@@ -132,17 +132,4 @@ router.put('/:userId', requireAuth, async (req, res) => {
   }
 });
 
-// GET /sheets — list all sheets (Phase 13 will add GM/admin gate)
-router.get('/', requireAuth, async (req, res) => {
-  const db = getDb();
-  try {
-    const result = await db.list({ include_docs: true });
-    const docs = result.rows.map((row) => row.doc).filter(Boolean);
-    return res.json(docs);
-  } catch (err) {
-    console.error('GET /sheets error:', err);
-    return res.status(500).json({ error: 'Internal error' });
-  }
-});
-
 module.exports = router;
