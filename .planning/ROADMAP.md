@@ -78,7 +78,7 @@ Plans:
 
 **Goal:** Click skill → pool builder + modifiers → SR5 math (hits, glitch, crit glitch, limit) → result posted to active chat room
 **Depends on:** Phase 12
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 - [ ] 14-01-PLAN.md — SR5 pure math library (sr5.ts) + deriveStats extracted from SheetPanel (Wave 1)
