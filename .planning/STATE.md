@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
-stopped_at: Completed 14-dice-roll-system-03-PLAN.md
-last_updated: "2026-03-07T21:27:39.046Z"
+stopped_at: Completed 15-v1.2-cleanup-01-PLAN.md
+last_updated: "2026-03-07T21:47:24.165Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 11
-  completed_plans: 11
+  total_phases: 5
+  completed_phases: 5
+  total_plans: 12
+  completed_plans: 12
   percent: 0
 ---
 
@@ -78,6 +78,7 @@ Progress: [░░░░░░░░░░] 0% (v1.2)
 | Phase 13-cross-user-gm-access P01 | 78 | 2 tasks | 3 files |
 | Phase 14-dice-roll-system P01 | 71 | 2 tasks | 2 files |
 | Phase 14-dice-roll-system P02 | 31 | 2 tasks | 2 files |
+| Phase 15-v1.2-cleanup P01 | 136 | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -226,6 +227,8 @@ Recent decisions affecting current work:
 - [Phase 14-dice-roll-system]: DiceRollDialog uses ReactDOM.createPortal at z-index 10003; direct client.sendEvent() for roll results bypasses message-store; pool floored at 1 via Math.max
 - [Phase 14-03]: sendMessage required (not sendEvent) — useRoomTimeline sender filter drops own m.text events sent via sendEvent
 - [Phase 14-03]: Roll result displayed in dialog before closing for visibility across all room types
+- [Phase 15-v1.2-cleanup]: isGmChecked flag added to auth-store to prevent GM edit button flash on reload — starts false, set to true only after checkGm() completes post-sync
+- [Phase 15-v1.2-cleanup]: GET /sheets/ route removed from sheet backend — orphaned tech debt never gated, no feature depends on it
 
 ### v1.1 Pre-Phase Context
 
@@ -267,8 +270,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07T21:25:47.968Z
-Stopped at: Completed 14-dice-roll-system-03-PLAN.md
+Last session: 2026-03-07T21:47:24.163Z
+Stopped at: Completed 15-v1.2-cleanup-01-PLAN.md
 Resume file: None
 
 ---

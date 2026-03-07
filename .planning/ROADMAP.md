@@ -35,7 +35,7 @@
 - [x] **Phase 12: Character Sheet Panel** — In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others (completed 2026-03-07)
 - [x] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets (completed 2026-03-07)
 - [x] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5 math (hits, glitch, crit glitch, limit) → result posted to active chat room (completed 2026-03-07)
-- [ ] **Phase 15: v1.2 Cleanup** — Fix isGm reload flash, remove orphaned GET /sheets/ endpoint, clean stale comment, patch missing SUMMARY frontmatter
+- [x] **Phase 15: v1.2 Cleanup** — Fix isGm reload flash, remove orphaned GET /sheets/ endpoint, clean stale comment, patch missing SUMMARY frontmatter (completed 2026-03-07)
 
 ### Phase 11: Sheet Backend Service
 
