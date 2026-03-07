@@ -5,6 +5,54 @@ const { validateToken } = require('../auth');
 const { validateSheet } = require('../validate');
 const { getDb } = require('../db');
 
+const SYNAPSE_INTERNAL_URL = process.env.SYNAPSE_INTERNAL_URL || 'http://localhost:8008';
+const GM_CACHE_TTL_MS = 30_000;
+// GM cache keyed by userId (not token) — power level is a user property, not token property
+const gmCache = new Map(); // Map<userId, { isGm: boolean, expiresAt: number }>
+
+async function isRequesterGm(requesterId, token) {
+  const now = Date.now();
+  const cached = gmCache.get(requesterId);
+  if (cached && cached.expiresAt > now) return cached.isGm;
+
+  let result = false;
+  try {
+    // Step 1: get the requester's joined rooms
+    const roomsRes = await fetch(
+      `${SYNAPSE_INTERNAL_URL}/_matrix/client/v3/joined_rooms`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!roomsRes.ok) {
+      // fail-closed: Synapse error → deny GM access
+      gmCache.set(requesterId, { isGm: false, expiresAt: now + GM_CACHE_TTL_MS });
+      return false;
+    }
+
+    const { joined_rooms: roomIds } = await roomsRes.json();
+
+    // Step 2: check power level in each room — stop at first >=50 match
+    for (const roomId of roomIds) {
+      const plRes = await fetch(
+        `${SYNAPSE_INTERNAL_URL}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/m.room.power_levels/`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!plRes.ok) continue; // skip inaccessible rooms, keep checking
+      const plData = await plRes.json();
+      const userPl = plData.users?.[requesterId] ?? plData.users_default ?? 0;
+      if (userPl >= 50) {
+        result = true;
+        break;
+      }
+    }
+  } catch {
+    // fail-closed: network error → deny GM access
+    result = false;
+  }
+
+  gmCache.set(requesterId, { isGm: result, expiresAt: now + GM_CACHE_TTL_MS });
+  return result;
+}
+
 const router = express.Router();
 
 const requireAuth = async (req, res, next) => {
@@ -40,9 +88,14 @@ router.put('/:userId', requireAuth, async (req, res) => {
   const db = getDb();
   const { userId } = req.params;
 
-  // Only the sheet owner can write their own sheet (GM access in Phase 13)
+  // Cross-user write: verify requester has GM power level (>=50 in any joined room)
+  // Own-sheet write (req.userId === userId) bypasses this check entirely.
   if (req.userId !== userId) {
-    return res.status(403).json({ error: 'Forbidden' });
+    const token = req.headers.authorization.slice(7);
+    const gmAllowed = await isRequesterGm(req.userId, token);
+    if (!gmAllowed) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
   }
 
   const validationError = validateSheet(req.body);
