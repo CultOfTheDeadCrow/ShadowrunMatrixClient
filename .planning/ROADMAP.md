@@ -66,10 +66,11 @@ Plans:
 
 **Goal:** Party members view any sheet read-only; GM designation per room grants full edit access to all sheets
 **Depends on:** Phase 12
-**Plans:** 0 plans
+**Plans:** 2 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 13 to break down)
+- [ ] 13-01-PLAN.md — isGm in auth-store + checkGm wiring in App.tsx + SheetPanel edit gate expansion (Wave 1)
+- [ ] 13-02-PLAN.md — Backend PUT handler: isRequesterGm() helper with 30s cache + GM enforcement (Wave 1, parallel)
 
 ---
 
@@ -94,4 +95,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-07 — Phase 12 planned (3 plans, 3 waves)*
+*Last updated: 2026-03-07 — Phase 13 planned (2 plans, 1 wave)*
