@@ -17,6 +17,8 @@ import { useAmbientGlitch } from '@/hooks/useAmbientGlitch'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { logoutFromMatrix } from '@/lib/matrix/auth'
+import { SheetPanel } from '@/components/sheet/SheetPanel'
+import { useSheetStore } from '@/stores/sheet-store'
 
 export function AppLayout() {
   const { activeRoomId, rooms } = useRoomStore()
@@ -30,6 +32,7 @@ export function AppLayout() {
   const { disconnectVoice, toggleMute } = useVoiceSession()
 
   const { isOpen: isDossierOpen, targetUserId: dossierUserId, close: closeDossier } = useDossierStore()
+  const { isOpen: isSheetOpen, targetUserId: sheetUserId, close: closeSheet } = useSheetStore()
 
   // Cyberpunk ambient glitch — fires unprompted on random interactive elements every 30-60s
   useAmbientGlitch(true)
@@ -100,6 +103,11 @@ export function AppLayout() {
       {/* Runner dossier modal (conditionally rendered) */}
       {isDossierOpen && dossierUserId && (
         <DossierModal userId={dossierUserId} onClose={closeDossier} />
+      )}
+
+      {/* Character sheet panel (conditionally rendered, z-index 10002 — above DossierModal) */}
+      {isSheetOpen && sheetUserId && (
+        <SheetPanel userId={sheetUserId} onClose={closeSheet} />
       )}
     </div>
   )
