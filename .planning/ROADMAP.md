@@ -53,7 +53,7 @@ Plans:
 
 **Goal:** In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others
 **Depends on:** Phase 11
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 - [ ] 12-01-PLAN.md — Zustand sheet-store + sheet.css foundation (Wave 1)
