@@ -99,6 +99,16 @@ None — no external service configuration required.
 - SheetPanel continues to render derived values correctly via imported deriveStats
 - No blockers
 
+## Self-Check: PASSED
+
+- `src/lib/dice/sr5.ts` — FOUND
+- `src/components/sheet/SheetPanel.tsx` — FOUND (updated)
+- Commit `bb347fd` — FOUND (Task 1)
+- Commit `ce8ba57` — FOUND (Task 2)
+- Commit `fb7e1ce` — FOUND (docs/metadata)
+- TypeScript compile: PASSED (zero errors)
+- Production build: PASSED
+
 ---
 *Phase: 14-dice-roll-system*
 *Completed: 2026-03-07*

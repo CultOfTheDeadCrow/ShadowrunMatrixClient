@@ -17,9 +17,10 @@ SHEET_PORT=8080
 COUCHDB_PASSWORD="${COUCHDB_PASSWORD:-shadowrun-dev-couch}"
 
 usage() {
-  echo "Usage: $0 {start|stop|reset|register|logs [synapse|couchdb|sheet]|status}"
+  echo "Usage: $0 {dev|start|stop|reset|register|logs [synapse|couchdb|sheet]|status}"
   echo ""
-  echo "  start              Start local Synapse, CouchDB, and sheet service"
+  echo "  dev                Start all containers + Vite dev server (full dev mode)"
+  echo "  start              Start local Synapse, CouchDB, and sheet service (containers only)"
   echo "  stop               Stop and remove all three containers"
   echo "  reset              Destroy all data and start fresh"
   echo "  register USER PASS Create a test user"
@@ -206,7 +207,22 @@ status() {
   fi
 }
 
+dev() {
+  start
+  echo ""
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo " Starting Vite dev server → http://localhost:5173"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo " Containers: Synapse :8008  CouchDB :5984  Sheet :8080"
+  echo " Press Ctrl+C to stop Vite (containers keep running)"
+  echo " Run '$0 stop' to stop containers"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo ""
+  npm run dev
+}
+
 case "${1:-}" in
+  dev)      dev ;;
   start)    start ;;
   stop)     stop ;;
   reset)    reset_all ;;

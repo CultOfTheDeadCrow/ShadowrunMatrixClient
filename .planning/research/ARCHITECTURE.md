@@ -1,728 +1,815 @@
 # Architecture Research
 
-**Domain:** Cyberpunk Matrix Chat Client — v1.1 Feature Integration
-**Researched:** 2026-02-23
-**Confidence:** HIGH (based on direct codebase inspection + matrix-js-sdk v41 type definitions + Synapse Admin API docs)
+**Domain:** Cyberpunk Matrix Chat Client — v1.2 Runner Sheets & Dice Integration
+**Researched:** 2026-03-06
+**Confidence:** HIGH (based on direct codebase inspection of all src/ files + existing v1.1 architecture patterns)
 
 ---
 
-## Note on Scope
+## Scope Note
 
-This document supersedes the v1.0 architecture document. v1.0 shipped. This document addresses the v1.1 integration question: where do the three new feature clusters plug into the existing architecture, how do they connect, and in what order should they be built given dependencies.
+This document supersedes the v1.1 architecture document (which covered media, profiles, and admin dashboard). v1.0 and v1.1 are shipped. This document addresses v1.2: where the new backend service and UI components integrate with the existing architecture, the exact data flow from "click skill" to "roll posted in chat," the new vs modified file inventory, and the suggested build order.
 
-Three feature clusters:
-
-1. **Media** — image/file upload in composer, inline rendering in MessageItem, message edit (`m.replace` relation), message delete (`m.redact`)
-2. **Runner Dossier** — edit Matrix profile (displayName, avatarUrl via media upload), custom account data (handle, role, bio), profile view accessible from MemberPanel
-3. **Admin Dashboard** — separate `/admin` route, room management via Matrix API, user management via Synapse Admin API v2
+v1.2 adds:
+1. **CouchDB + Node/Express middleware service** — new backend, one container each, character sheet storage
+2. **Matrix token auth in middleware** — verify Bearer token via Synapse `/account/whoami` before CouchDB read/write
+3. **Character sheet panel** — slide-in panel (not a new route), same pattern as `MemberPanel`
+4. **Dice roll dialog** — modal portal (same pattern as `DossierModal`), build pool from sheet, post result to Matrix chat
+5. **GM designation per room** — stored in CouchDB; GM can edit any sheet in the room
 
 ---
 
-## Existing Architecture (v1.0 shipped)
+## Existing Architecture (v1.1 shipped)
 
-Verified by direct source inspection, February 2026.
+Verified by direct source inspection, March 2026.
 
 ```
-App.tsx (routing — conditional render, NO router library)
+App.tsx (react-router v7)
     │
-    ├─ TabBlockedScreen (multi-tab guard)
-    ├─ LoginScreen (unauthenticated)
-    ├─ SyncScreen (initial sync)
-    └─ AppLayout (authenticated + synced)
-            │
-            ├─ RoomList (sidebar)
-            ├─ ChatView (text + voice rooms) [includes MemberPanel]
-            ├─ ForumView (forum rooms)
-            ├─ VoiceBar (always mounted)
-            ├─ VoicePeerPanel (voice session only)
-            ├─ StatusBar
-            └─ ConnectionOverlay
+    ├─ Route /admin  → AdminLayout (admin auth guard, Synapse Admin API)
+    └─ Route /*      → conditional flow:
+                       TabBlockedScreen | LoginScreen | SyncScreen | AppLayout
+
+AppLayout.tsx (authenticated + synced)
+    │
+    ├─ <aside> RoomList (sidebar + logout button)
+    ├─ <main> ChatView | ForumView (based on room type)
+    ├─ VoicePeerPanel (voice session only)
+    ├─ VoiceBar (always mounted, hidden via CSS)
+    ├─ StatusBar
+    ├─ ConnectionOverlay
+    └─ DossierModal portal (z-index 10001, conditional render)
+
+ChatView.tsx (per active room)
+    │
+    ├─ MessageList
+    ├─ MessageComposer (file attach + paste)
+    ├─ TypingIndicator
+    ├─ NewMessagesIndicator
+    ├─ SystemMessage (presence events)
+    └─ MemberPanel (slide-in aside, toggle via presenceStore.isMemberPanelVisible)
 
 State Layer (Zustand stores):
-  auth-store     → accessToken, userId, deviceId, homeserverUrl, isAuthenticated
+  auth-store     → accessToken, userId, deviceId, homeserverUrl, isAuthenticated, isAdmin [PERSISTED]
   connection-store → isInitialSync, syncState
   room-store     → rooms[], activeRoomId, unreadRooms
   message-store  → messagesByRoom{}, sentEventIds
   forum-store    → forum thread state
   voice-store    → peer connections, session state
   presence-store → ownPresence, isMemberPanelVisible
+  dossier-store  → isOpen, targetUserId (open/close DossierModal)
 
-Hooks (src/hooks/):
-  useRoomTimeline.ts    → RoomEvent.Timeline listener, bridges SDK to message-store
-  useMatrixClient.ts    → client lifecycle
-  useScrollPagination.ts → backward pagination on scroll-to-top
-  useVoiceSession.ts    → WebRTC session management
-  useAmbientGlitch.ts   → random glitch on interactive elements
-  useGlitchHover.ts     → glitch on hover (requires data-text attribute)
-  useCRTToggle.ts       → CRT scanline toggle + localStorage
-  useAutoScroll.ts      → auto-scroll to bottom on new messages
-  useMultiTabDetection.ts → prevents duplicate tabs
-  useSyncState.ts       → sync state management
-  (others in src/components/chat/ — co-located hooks)
+Lib Layer:
+  src/lib/matrix/auth.ts       → login, logout
+  src/lib/matrix/client.ts     → MatrixClient singleton (getMatrixClient)
+  src/lib/matrix/messaging.ts  → sendTextMessage, sendEditMessage, sendRedaction, isRoomAdmin
+  src/lib/matrix/media.ts      → uploadContent, mxcToHttp, useAuthenticatedBlobUrl
+  src/lib/matrix/profile.ts    → getRunnerDossier, setRunnerDossier, setDisplayName, setAvatarUrl
+  src/lib/matrix/presence.ts   → getUserPresence, getRoomMembersWithPresence
+  src/lib/matrix/sync.ts       → sync loop
+  src/lib/matrix/threading.ts  → forum thread logic
+  src/admin/adminApi.ts        → synapseAdminFetch() (raw fetch + Bearer)
 
-Lib Layer (src/lib/matrix/):
-  auth.ts      → login, logout
-  client.ts    → singleton MatrixClient (createMatrixClient, getMatrixClient, destroyMatrixClient)
-  messaging.ts → sendTextMessage, loadInitialTimeline
-  presence.ts  → getUserPresence, getRoomMembersWithPresence
-  sync.ts      → sync loop management
-  threading.ts → forum thread logic
-
-Types (src/types/):
-  matrix.d.ts  → MatrixSessionData, SyncStatus, RoomType, MessageStatus, DisplayMessage
-  presence.ts  → PresenceState, MemberWithPresence
+Z-Index Hierarchy (existing):
+  glitch-flash (9999) > CRT scanlines (9998) > vignette (9997)
+  > Lightbox portal (10000) > DossierModal portal (10001) > Admin modals (10002)
 ```
 
-**Key architectural invariants established in v1.0:**
-
-- `getMatrixClient()` singleton — all lib functions call this to get the client; components never import from sdk directly
-- Zustand stores are the source of truth for UI state; SDK objects (Room, MatrixEvent, RTCPeerConnection) are never stored in Zustand
+**Established architectural invariants:**
+- `getMatrixClient()` singleton — lib functions, not components, call the SDK
+- Zustand stores are source of truth for UI state; SDK objects never serialized into Zustand
+- All Matrix API calls go through `src/lib/matrix/` — never directly from components
+- Raw `fetch()` with Bearer token for non-SDK-wrapped APIs (admin, account data writes)
 - CSS Modules only — no Tailwind, no CSS-in-JS
-- All Matrix API calls go through `src/lib/` — never directly from components
-- `useRoomTimeline` hook is the real-time event bridge from SDK to message-store
-- `react-router-dom` is NOT installed (confirmed from package.json)
+- ReactDOM portals for modals: `ReactDOM.createPortal(modal, document.body)`
+- `DossierModal` rendered from `AppLayout` conditioned on `dossierStore.isOpen`
+- `MemberPanel` rendered inside `ChatView` as a slide-in `<aside>`, toggled via `presenceStore.isMemberPanelVisible`
 
 ---
 
-## Integration Map: Where Each Feature Cluster Plugs In
+## System Overview: v1.2 with Backend Service
 
-### Cluster 1: Media (image/file upload, inline rendering, edit, delete)
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                          Browser (SPA)                               │
+│                                                                      │
+│  AppLayout                                                           │
+│  ├─ ChatView ──── MessageComposer (sends m.text to Matrix)          │
+│  ├─ SheetPanel (NEW: slide-in aside, same pattern as MemberPanel)   │
+│  └─ DiceRollDialog (NEW: modal portal, z-index 10003)               │
+│                                                                      │
+│  State:                                                              │
+│  ├─ auth-store (accessToken — used for Matrix AND middleware auth)  │
+│  ├─ sheet-store (NEW: sheetData, gmDesignation, loading state)      │
+│  └─ existing stores unchanged                                        │
+│                                                                      │
+│  Lib:                                                                │
+│  ├─ src/lib/sheet/sheetApi.ts (NEW: fetch wrapper → middleware)     │
+│  ├─ src/lib/sheet/diceRoller.ts (NEW: pure SR math, no I/O)        │
+│  └─ existing lib/matrix/* unchanged                                  │
+└──────────────┬─────────────────────────────┬────────────────────────┘
+               │  Matrix Client-Server API    │  Sheet API (new)
+               │  (existing, unchanged)       │  Bearer = Matrix token
+               ▼                             ▼
+┌──────────────────────┐       ┌──────────────────────────────────┐
+│   Synapse Homeserver  │       │   Node/Express Middleware        │
+│   (existing Podman    │       │   (NEW Podman container)         │
+│    container)         │◄──────│   POST /api/auth/whoami →       │
+│                       │       │   verifies Bearer token          │
+│  /_matrix/client/v3/  │       │   GET/PUT /api/sheets/:userId   │
+│  account/whoami       │       │   GET/PUT /api/rooms/:roomId/gm │
+└──────────────────────┘       └──────────────┬───────────────────┘
+                                               │  CouchDB HTTP API
+                                               ▼
+                                ┌──────────────────────────────────┐
+                                │   CouchDB                        │
+                                │   (NEW Podman container)         │
+                                │   DB: sheets                     │
+                                │   DB: gm_designations            │
+                                └──────────────────────────────────┘
+```
 
-**New lib file** `src/lib/matrix/media.ts`:
-- `uploadMedia(file: File): Promise<string>` — calls `client.uploadContent(file, { type: file.type })`, returns `result.content_uri` (mxc:// URI)
-- `mxcToHttp(mxcUrl: string): string | null` — wraps `client.mxcUrlToHttp(mxcUrl)` for rendering HTTP URLs
+### Container Networking
 
-Note on SDK types: `client.uploadContent()` returns `Promise<UploadResponse>` where `UploadResponse.content_uri: string`. The mxc URI is accessed as `result.content_uri`. `client.mxcUrlToHttp()` returns `string | null` — always null-check before use in img src.
+All three containers (Synapse, Middleware, CouchDB) run under Podman. Containers on the same Podman network can reach each other by container name. The middleware does NOT need to be reachable from the internet — only from the browser's origin and from itself to Synapse/CouchDB.
 
-**Additions to `src/lib/matrix/messaging.ts`** (extends existing file):
-- `sendImageMessage(roomId, mxcUrl, info): Promise<ISendEventResponse>` — sends `msgtype: 'm.image'`
-- `sendFileMessage(roomId, mxcUrl, filename, mimeType, size): Promise<ISendEventResponse>` — sends `msgtype: 'm.file'`
-- `editMessage(roomId, targetEventId, newBody): Promise<ISendEventResponse>` — sends `m.replace` relation event
-- `deleteMessage(roomId, eventId): Promise<ISendEventResponse>` — calls `client.redactEvent(roomId, eventId)`
+```
+Podman network: shadowrun-net (shared)
+  shadowrun-synapse    → port 8008 (existing, exposed to host)
+  shadowrun-middleware → port 3001 (NEW, exposed to host for browser access)
+  shadowrun-couchdb    → port 5984 (NEW, NOT exposed to host — internal only)
 
-Note on `redactEvent` in SDK v41: the method has two overloads. Use the shorter form: `client.redactEvent(roomId, eventId)` — this maps to the `(roomId, eventId, txnId?, opts?)` overload. Do NOT accidentally use the `(roomId, threadId, eventId)` form unless redacting inside a thread.
+Browser → http://localhost:3001 (middleware, via VITE_SHEET_API_URL env var)
+Middleware → http://shadowrun-synapse:8008/_matrix/client/v3/account/whoami
+Middleware → http://shadowrun-couchdb:5984/{db}/{doc}
 
-**Modified: `src/types/matrix.d.ts`** — extend `DisplayMessage` interface:
-```typescript
-export interface DisplayMessage {
-  id: string
-  body: string
-  formattedBody?: string
-  sender: string
-  senderName: string
-  timestamp: number
-  status: MessageStatus
-  isOptimistic: boolean
-  error?: string
-  // v1.1 additions:
-  msgtype?: string          // 'm.text' | 'm.image' | 'm.file' (undefined = text)
-  mediaUrl?: string         // mxc:// URI — resolve to HTTP at render time
-  mediaInfo?: {
-    w?: number
-    h?: number
-    size?: number
-    mimetype?: string
-  }
-  filename?: string         // for m.file download display
-  isEdited?: boolean        // true when m.replace has been applied
-  isRedacted?: boolean      // true when event has been redacted
+CouchDB port 5984 is NOT exposed to the host. Only the middleware container
+talks to CouchDB. This is the security boundary.
+```
+
+`dev-server.sh` needs a new block to start/stop the two additional containers and create the shared network.
+
+---
+
+## New vs Modified File Inventory
+
+### New Files
+
+| File | Category | Purpose |
+|------|----------|---------|
+| `src/lib/sheet/sheetApi.ts` | Lib | HTTP client for middleware — GET/PUT sheets, GET/PUT GM designation. Uses `auth-store.accessToken` as Bearer. |
+| `src/lib/sheet/diceRoller.ts` | Lib | Pure SR5/SR6 dice math — no I/O, no side effects. `rollPool(dice, limit?)`, `formatRollResult(result)` for chat output. |
+| `src/stores/sheet-store.ts` | Store | Zustand store: sheet data cache by userId, GM designation by roomId, loading/saving states, open/close sheet panel. |
+| `src/components/sheet/SheetPanel.tsx` | Component | Slide-in aside, same structural pattern as `MemberPanel`. Shows attributes, skills, derived values. Own sheet editable; others read-only; GM can edit any. |
+| `src/components/sheet/SheetSection.tsx` | Component | Collapsible section within SheetPanel (Attributes, Skills, Derived, Gear). Each skill row has a roll button. |
+| `src/components/sheet/DiceRollDialog.tsx` | Component | Modal portal (z-index 10003). Shows pool preview + modifiers. Posts formatted result to Matrix on confirm. |
+| `src/styles/sheet.css` | Style | SheetPanel, SheetSection, skill rows, roll button, dice dialog — terminal aesthetic. |
+| `middleware/index.js` | Backend | Express app entry point: auth middleware, route handlers, CouchDB client calls. |
+| `middleware/package.json` | Backend | Node dependencies: express, node-fetch (or built-in fetch in Node 18+). |
+| `middleware/Dockerfile` | Backend | Container build — Node 18 Alpine, COPY, npm ci, CMD node index.js. |
+| `couchdb/Dockerfile` (optional) | Backend | Trivial: FROM couchdb:3, COPY local.ini /etc/couchdb/local.ini. Only needed if custom config required; may use stock image directly. |
+
+### Modified Files
+
+| File | What Changes |
+|------|-------------|
+| `src/components/layout/AppLayout.tsx` | Add `<SheetPanel>` and `<DiceRollDialog>` conditional renders. Add sheet panel toggle button. |
+| `src/components/chat/ChatView.tsx` | No structural change needed — sheet panel is in AppLayout, not per-chat. |
+| `src/components/chat/MemberPanel.tsx` | Add "SHEET" button per member row to open SheetPanel for that user. |
+| `dev-server.sh` | Add `shadowrun-middleware` and `shadowrun-couchdb` container start/stop/network setup. |
+| `.env` (and `.env.example`) | Add `VITE_SHEET_API_URL=http://localhost:3001` |
+| `vite.config.ts` | Possibly add dev proxy for `/api` → middleware to avoid CORS in dev. |
+| `src/lib/utils/env.ts` | Expose `SHEET_API_URL` constant. |
+
+### Unchanged Files (confirmed)
+
+`src/lib/matrix/*`, `src/stores/auth-store.ts`, `src/stores/message-store.ts`, `src/stores/room-store.ts`, `src/components/chat/MessageComposer.tsx`, `src/admin/*`, `src/types/matrix.d.ts` — none of these need modification for v1.2.
+
+---
+
+## Data Flow: "Click Skill" to "Roll Posted in Chat"
+
+This is the primary end-to-end flow in v1.2.
+
+```
+1. USER CLICKS ROLL on a skill row in SheetPanel
+   │
+   SheetSection.tsx: onClick handler reads skill name + base pool
+   │  → calls sheet-store.openDiceDialog({ skill, basePool, limit })
+   ▼
+
+2. DICE ROLL DIALOG OPENS (modal portal)
+   │
+   DiceRollDialog.tsx renders:
+   │  - Skill name and base pool (from sheet-store.diceDialogState)
+   │  - Modifier input (+/- number, e.g. edge bonus or environmental penalty)
+   │  - Final pool display: base + modifier = N dice
+   │  - [ROLL] button and [CANCEL] button
+   ▼
+
+3. USER CLICKS [ROLL]
+   │
+   DiceRollDialog.tsx:
+   │  const pool = basePool + modifier
+   │  const result = diceRoller.rollPool(pool, limit)
+   │    → result: { dice: number[], hits: number, ones: number,
+   │                isGlitch: boolean, isCritGlitch: boolean,
+   │                limit: number | null, edition: 'SR5' | 'SR6' }
+   │
+   │  const formatted = diceRoller.formatRollResult(result)
+   │    → "[ROLL] Hacking 11d: 4 HITS | dice: 6 5 5 4 1 3 ... | limit 9 | no glitch"
+   ▼
+
+4. POST RESULT TO MATRIX CHAT
+   │
+   DiceRollDialog.tsx calls:
+   │  sendTextMessage(activeRoomId, formatted)
+   │    → src/lib/matrix/messaging.ts (existing function, no changes needed)
+   │    → client.sendEvent(roomId, 'm.room.message', {
+   │        body: formatted,
+   │        msgtype: 'm.text'
+   │      })
+   ▼
+
+5. MATRIX SYNC DELIVERS THE EVENT
+   │
+   useRoomTimeline fires RoomEvent.Timeline
+   │  → message-store.addMessage(roomId, message)
+   │  → MessageList re-renders with the roll result as a regular m.text message
+   ▼
+
+6. DIALOG CLOSES
+   │
+   sheet-store.closeDiceDialog()
+```
+
+Key insight: **dice roll results post as ordinary `m.text` events via the existing `sendTextMessage()` function**. No new Matrix event types. No modifications to `useRoomTimeline`, `message-store`, or `MessageItem`. The roll output is a pre-formatted string that all Matrix clients can read.
+
+---
+
+## Data Flow: Sheet API (Load / Save)
+
+```
+LOAD SHEET (on SheetPanel open):
+   │
+   SheetPanel.tsx mounts with userId prop
+   │  → sheet-store.loadSheet(userId)
+   │     → sheetApi.getSheet(userId)
+   │        → fetch(`${SHEET_API_URL}/api/sheets/${encodeURIComponent(userId)}`, {
+   │            headers: { Authorization: `Bearer ${authStore.accessToken}` }
+   │          })
+   │     → Middleware receives request:
+   │        1. Extract Bearer token from Authorization header
+   │        2. GET Synapse: /_matrix/client/v3/account/whoami
+   │           → { user_id: "@requester:server" }
+   │        3. If whoami fails or mismatches → 401
+   │        4. GET CouchDB: /sheets/${encodeURIComponent(userId)}
+   │        5. Return sheet document (or 404 if no sheet yet)
+   │     → sheet-store.sheetsByUserId[userId] = sheetData
+   ▼
+
+SAVE SHEET (on edit + submit):
+   │
+   SheetPanel.tsx:
+   │  → sheet-store.saveSheet(userId, sheetData)
+   │     → sheetApi.putSheet(userId, sheetData)
+   │        → fetch(`${SHEET_API_URL}/api/sheets/${encodeURIComponent(userId)}`, {
+   │            method: 'PUT',
+   │            headers: { Authorization: `Bearer ${authStore.accessToken}`,
+   │                        'Content-Type': 'application/json' },
+   │            body: JSON.stringify(sheetData)
+   │          })
+   │     → Middleware:
+   │        1. Verify Bearer token → whoami → requesterId
+   │        2. Check edit permission:
+   │           a. requesterId === userId → owner, allow
+   │           b. Is requester the GM of active room? → check CouchDB /gm_designations/roomId → allow
+   │           c. Otherwise → 403
+   │        3. PUT CouchDB /sheets/${encodeURIComponent(userId)}
+   │           (CouchDB PUT requires _rev for updates — middleware manages this)
+   │        4. Return updated sheet
+   │     → sheet-store.sheetsByUserId[userId] = updated
+   ▼
+```
+
+---
+
+## Data Flow: GM Designation
+
+```
+GM DESIGNATION (admin or current GM sets GM for a room):
+   │
+   (UI: button in SheetPanel header or MemberPanel — "SET AS GM")
+   │  → sheet-store.setGm(roomId, gmUserId)
+   │     → sheetApi.putGm(roomId, gmUserId)
+   │        → fetch(`${SHEET_API_URL}/api/rooms/${encodeURIComponent(roomId)}/gm`, {
+   │            method: 'PUT',
+   │            headers: { Authorization: `Bearer ${authStore.accessToken}` },
+   │            body: JSON.stringify({ gmUserId })
+   │          })
+   │     → Middleware:
+   │        1. Verify Bearer → whoami → requesterId
+   │        2. Only Matrix room admins (power level >= 100) can set GM designation
+   │           → GET Synapse /_matrix/client/v3/rooms/{roomId}/state/m.room.power_levels/
+   │           → check requester's power level
+   │        3. PUT CouchDB /gm_designations/${roomId}
+   │     → sheet-store.gmByRoomId[roomId] = gmUserId
+   ▼
+
+GM CHECK (for edit permission in SheetPanel):
+   │
+   SheetPanel.tsx mount:
+   │  → sheet-store.loadGm(activeRoomId)
+   │     → sheetApi.getGm(activeRoomId)
+   │     → sheet-store.gmByRoomId[activeRoomId] = gmUserId
+   │
+   const canEdit = (viewingUserId === authStore.userId) ||
+                   (sheet-store.gmByRoomId[activeRoomId] === authStore.userId)
+   ▼
+```
+
+---
+
+## Middleware API Contract
+
+The middleware exposes a thin REST API. All routes require `Authorization: Bearer <matrix_token>`.
+
+| Method | Path | Auth check | Action |
+|--------|------|-----------|--------|
+| GET | `/api/sheets/:userId` | Any authenticated Matrix user | Return sheet doc for userId (or 404) |
+| PUT | `/api/sheets/:userId` | Owner OR GM of active room | Upsert sheet doc in CouchDB |
+| GET | `/api/rooms/:roomId/gm` | Any authenticated Matrix user | Return GM userId for room (or 404) |
+| PUT | `/api/rooms/:roomId/gm` | Matrix room admin (power level >= 100) | Set GM designation for room |
+
+**Token verification:** Every request calls Synapse `GET /_matrix/client/v3/account/whoami` with the forwarded Bearer token. This is the authoritative identity check — no JWT, no session state in middleware, no shared secret between frontend and middleware.
+
+**CouchDB document shapes:**
+
+```
+Sheet document (DB: sheets, ID: urlencoded Matrix userId):
+{
+  "_id": "%40runner%3Aserver",
+  "_rev": "...",      // CouchDB internal, middleware manages
+  "userId": "@runner:server",
+  "edition": "SR5",   // or "SR6"
+  "attributes": {
+    "body": 4, "agility": 6, "reaction": 5, "strength": 3,
+    "willpower": 4, "logic": 5, "intuition": 5, "charisma": 3,
+    "edge": 3, "magic": null, "resonance": null
+  },
+  "skills": [
+    { "name": "Hacking", "rating": 9, "linked": "logic", "limit": "matrix" },
+    ...
+  ],
+  "derived": {
+    "initiative": "10 + 1d6",
+    "composure": 7,
+    "judgeIntentions": 8,
+    "memory": 9,
+    "liftCarry": 7
+  },
+  "gear": [],
+  "augmentations": []
+}
+
+GM designation document (DB: gm_designations, ID: roomId):
+{
+  "_id": "!roomId:server",
+  "_rev": "...",
+  "roomId": "!roomId:server",
+  "gmUserId": "@gm:server"
 }
 ```
 
-**Modified: `src/stores/message-store.ts`** — add actions:
-- `editMessage(roomId, eventId, newBody)` — optimistic update + SDK call + revert on failure
-- `deleteMessage(roomId, eventId)` — optimistic `isRedacted=true` + SDK redactEvent + revert on failure
-- `applyEdit(roomId, targetEventId, newBody)` — called by useRoomTimeline when m.replace event arrives
-- `applyRedaction(roomId, eventId)` — called by useRoomTimeline when redaction arrives
+---
 
-**Modified: `loadInitialTimeline`** in `messaging.ts`:
-- The current implementation filters `event.getType() === 'm.room.message'` — keep this
-- Additionally map `m.image` and `m.file` events: populate `msgtype`, `mediaUrl` (from `event.getContent().url`), `mediaInfo`, `filename`
-- Detect edit events: `event.getContent()['m.relates_to']?.rel_type === 'm.replace'` — do NOT append these; instead find the target event and apply edit + set `isEdited=true`
-- Detect redacted events: `event.isRedacted()` — set `isRedacted=true`
+## Component Placement and Panel Pattern
 
-**Modified: `src/hooks/useRoomTimeline.ts`** — real-time edit/delete handling:
-- The current hook filters `event.getType() !== 'm.room.message'` and skips own sender — keep both
-- Add: when `RoomEvent.Timeline` fires, also check `event.getType() === 'm.room.redaction'` (redaction events have their own type)
-- For message events: check `event.getRelation()?.rel_type` — if `RelationType.Replace` (`'m.replace'`), call `applyEdit()` on target; do not append
-- For redaction events: call `applyRedaction()` on the redacted event ID (`event.getContent().redacts`)
+### SheetPanel: Same Pattern as MemberPanel
 
-**Modified: `src/components/chat/MessageItem.tsx`**:
-- Branch rendering on `message.msgtype`:
-  - `'m.image'`: render `<img src={mxcToHttp(mediaUrl) ?? ''}>` with constrained dimensions and cyberpunk border (null-guard mxcToHttp return)
-  - `'m.file'`: render download `<a href={mxcToHttp(mediaUrl) ?? '#'} download>` with filename and size
-  - `'m.text'` or undefined: existing Markdown render (unchanged)
-- Add hover-revealed edit/delete actions (visible for own messages; admins can delete any)
-- Render `(edited)` indicator if `isEdited === true`
-- Render `[REDACTED]` tombstone if `isRedacted === true` (suppress Markdown render)
+`MemberPanel` is a `<aside>` rendered inside `ChatView`, toggled via `presenceStore.isMemberPanelVisible`. The sheet panel uses the same structural pattern but lives in `AppLayout` (not per-room `ChatView`) because sheet data is user-scoped, not room-scoped.
 
-**Modified: `src/components/chat/MessageComposer.tsx`**:
-- Add hidden `<input type="file" accept="image/*,*/*">` controlled via ref
-- Add attachment button that triggers `fileInputRef.current?.click()`
-- Add `onPaste` handler on the textarea to detect `e.clipboardData.files` (clipboard image paste)
-- Add local state: `uploadState: 'idle' | 'uploading' | 'error'`
-- On file selected: `uploadMedia(file)` → returns mxc URI → then `sendImageMessage()` or `sendFileMessage()` based on `file.type.startsWith('image/')`
-- Disable composer textarea during upload (prevent double-send while uploading)
+`AppLayout.tsx` currently renders:
+- `MemberPanel` is inside `ChatView` (room-scoped)
+- `DossierModal` as a portal from `AppLayout` (user-scoped, triggered from any context)
 
-No new Zustand store needed for media. Upload is transient UI state — local component state in `MessageComposer` is sufficient for progress tracking.
+**SheetPanel placement: inside AppLayout alongside DossierModal.** Toggle via `sheet-store.isSheetPanelOpen` + `sheet-store.sheetPanelUserId`. The panel is a `<aside>` with a fixed-position right sidebar layout, visible as an overlay above the main content. CSS class `sheet-panel--visible` controls slide-in animation, same approach as `member-panel--visible`.
+
+```
+AppLayout.tsx additions:
+  ├─ <SheetPanel /> (conditional on sheet-store.isSheetPanelOpen)
+  └─ {isDiceDialogOpen && <DiceRollDialog />}  (portal, z-index 10003)
+```
+
+### DiceRollDialog: Same Pattern as DossierModal
+
+`DossierModal` uses `ReactDOM.createPortal(modal, document.body)` at z-index 10001. `DiceRollDialog` follows the same pattern at z-index 10003 (above admin modals at 10002).
+
+Updated Z-index hierarchy:
+```
+glitch-flash (9999) > CRT scanlines (9998) > vignette (9997)
+> Lightbox portal (10000) > DossierModal portal (10001)
+> Admin modals (10002) > DiceRollDialog portal (10003)
+```
+
+### Triggering Dice Roll from SheetPanel
+
+Skill rows in `SheetSection` have a `[ROLL]` button. Clicking it:
+1. Calls `sheet-store.openDiceDialog({ skill, basePool, limit })`
+2. `AppLayout` detects `isDiceDialogOpen === true` and renders `<DiceRollDialog />`
+3. DiceRollDialog reads dialog state from sheet-store, not props (same pattern as DossierModal reading from dossier-store)
 
 ---
 
-### Cluster 2: Runner Dossier (profile edit, profile view)
+## Sheet Store Shape
 
-**New lib file** `src/lib/matrix/profile.ts`:
-- `getProfile(userId: string): Promise<{ displayname?: string; avatar_url?: string }>` — wraps `client.getProfileInfo(userId)` — NOTE: SDK returns `displayname` (lowercase n) and `avatar_url` (snake_case) per Matrix spec
-- `setDisplayName(name: string): Promise<void>` — wraps `client.setDisplayName(name)`
-- `setAvatar(mxcUrl: string): Promise<void>` — wraps `client.setAvatarUrl(mxcUrl)`
-- `getRunnerDossier(): RunnerDossierData | null` — wraps `(client.getAccountData('net.shadowrun.runner_dossier') as MatrixEvent | undefined)?.getContent()`
-- `setRunnerDossier(data: RunnerDossierData): Promise<void>` — wraps raw fetch to `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier` (see NOTE below)
+```typescript
+// src/stores/sheet-store.ts
+interface SheetState {
+  // Panel state
+  isSheetPanelOpen: boolean
+  sheetPanelUserId: string | null
 
-**Critical SDK type constraint**: `client.setAccountData()` is typed for known event keys from `AccountDataEvents` interface. The custom key `net.shadowrun.runner_dossier` is not in that interface. TypeScript will error if called directly. Two options:
-1. Cast: `(client.setAccountData as any)('net.shadowrun.runner_dossier', data)` — works but ugly
-2. Use raw fetch against `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier` with `Authorization: Bearer <token>` — cleaner, no SDK type fighting
+  // Sheet data cache (keyed by Matrix userId)
+  sheetsByUserId: Record<string, SheetData>
+  loadingByUserId: Record<string, boolean>
+  savingByUserId: Record<string, boolean>
+  errorByUserId: Record<string, string | null>
 
-Recommended: use raw fetch for `setRunnerDossier` (consistent with the `lib/synapse/admin.ts` pattern for non-SDK-wrapped API calls). Reading back via `client.getAccountData()` still works with a cast since it returns `MatrixEvent | undefined` for unknown keys.
+  // GM designation cache (keyed by Matrix roomId)
+  gmByRoomId: Record<string, string | null>
 
-**Custom account data key**: `net.shadowrun.runner_dossier` stores `{ handle: string, role: string, bio: string }`. Account data is private to the user who owns it — Matrix spec does not provide a way for other users to read another user's account data through the client-server API. This is an intentional design constraint.
+  // Dice dialog state
+  isDiceDialogOpen: boolean
+  diceDialogContext: {
+    skill: string
+    basePool: number
+    limit: number | null
+    edition: 'SR5' | 'SR6'
+  } | null
 
-**Implication for v1.1**: For viewing another runner's profile (handle, role, bio), those fields cannot come from their account data. Options:
-1. Own profile edit only — other users see displayName + avatar (Matrix profile, publicly readable). Dossier fields are self-only. This is the recommended approach for v1.1.
-2. Shared room state event — store dossier in a room state event (e.g., `net.shadowrun.runner_dossier.<userId>`). Visible to all room members. But room-scoped, not user-global.
+  // Actions
+  openSheetPanel: (userId: string) => void
+  closeSheetPanel: () => void
+  loadSheet: (userId: string) => Promise<void>
+  saveSheet: (userId: string, data: SheetData) => Promise<void>
+  loadGm: (roomId: string) => Promise<void>
+  setGm: (roomId: string, gmUserId: string) => Promise<void>
+  openDiceDialog: (context: DiceDialogContext) => void
+  closeDiceDialog: () => void
+}
+```
 
-**Recommended for v1.1**: Own profile edit reads/writes account data. Profile view of others shows only what `getProfileInfo()` exposes (displayname, avatar_url). Dossier fields (handle, role, bio) are self-visible in edit mode only.
-
-**New store** `src/stores/profile-store.ts`:
-- `ownProfile: RunnerProfile | null` — loaded after sync; includes displayName, avatarMxc, handle, role, bio
-- `profileCache: Record<string, { displayName: string; avatarMxc?: string }>` — caches displayName + avatarMxc for other users (used by AvatarDisplay)
-- `isSaving: boolean` — for save UI state
-- Actions: `loadOwnProfile()`, `saveOwnProfile(data)`, `loadProfile(userId)`, `clearCache()`
-
-**New component** `src/components/profile/RunnerDossierPanel.tsx`:
-- Modal overlay panel (not a route — no router needed for this feature)
-- Props: `userId: string`, `mode: 'edit' | 'view'`, `onClose: () => void`
-- Edit mode (own profile only): editable fields for displayName, handle, role, bio; avatar upload
-- View mode (other runner): read-only displayName and avatar only (dossier fields not shown — see constraint above)
-- Avatar: shows current avatar (`mxcToHttp(avatarMxc)` with null-guard, or initials fallback), click to upload new image
-- Save sequence: `setDisplayName()` then `setRunnerDossier()` (or raw fetch for dossier), optimistic update in store, revert on failure
-
-**New component** `src/components/profile/AvatarDisplay.tsx`:
-- `<AvatarDisplay userId={string} size?: "sm" | "md" | "lg" />` — reusable across all views
-- On mount: check `profileCache[userId]`; if missing, call `profile-store.loadProfile(userId)`
-- Renders `<img src={mxcToHttp(avatarMxc) ?? undefined}>` or initials fallback with phosphor glow border
-- Fallback: first letter of displayName, styled as a terminal-aesthetic circle
-
-**Modified: `src/components/chat/MemberPanel.tsx`**:
-- Member list items (`<div className="member-item">`) become `<button>` or add `onClick`
-- Clicking a member item opens `RunnerDossierPanel` in `'view'` mode for that user
-- Add own-profile trigger: "[DOSSIER]" button or own member item opens panel in `'edit'` mode
-- `RunnerDossierPanel` rendered in the same component tree as `ChatView` as a conditional overlay, controlled by local state: `profilePanelState: { userId: string; mode: 'view' | 'edit' } | null`
-- Where to render the panel: inside `ChatView.tsx` rather than `AppLayout.tsx` — keeps the panel scoped to chat context and avoids AppLayout changes
-
-**No changes to AppLayout.tsx needed** — `RunnerDossierPanel` can be rendered within `ChatView`'s component tree as a fixed-position overlay, the same way `MemberPanel` is conditionally rendered.
-
-**Dependency on Cluster 1**: Avatar upload calls `uploadMedia()` from `lib/matrix/media.ts`. Build Cluster 1 first.
+No persistence needed in sheet-store — sheet data is server-side in CouchDB. The store is a runtime cache.
 
 ---
 
-### Cluster 3: Admin Dashboard (separate route, room + user management)
+## SheetApi Client Pattern
 
-**Routing change** — the app currently has no router (`react-router-dom` is NOT installed, confirmed from package.json). Admin dashboard requires a `/admin` route. Install `react-router-dom` v6.
+`src/lib/sheet/sheetApi.ts` follows the same pattern as `src/admin/adminApi.ts`: raw `fetch()` with Bearer token from auth-store, base URL from env.
 
-Wrap `App.tsx` in `<BrowserRouter>` with `<Routes>`. Minimal disruption: the existing conditional logic in `App.tsx` (isDuplicate, isAuthenticated, isInitialSync) stays intact — it moves inside the default catch-all route.
-
+```typescript
+// Pattern — consistent with existing synapseAdminFetch() in adminApi.ts
+function sheetApiFetch<T>(
+  path: string,
+  method: string = 'GET',
+  body?: unknown
+): Promise<T> {
+  const { accessToken, homeserverUrl: _ } = useAuthStore.getState()
+  const baseUrl = import.meta.env.VITE_SHEET_API_URL
+  return fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(async (res) => {
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.error ?? `Sheet API error: ${res.status}`)
+    }
+    return res.json()
+  })
+}
 ```
-Route /admin    → AdminLayout (admin auth guard inside, redirects to / if not admin)
-Route /*        → existing App conditional flow → TabBlocked | Login | Sync | AppLayout
+
+Key: `useAuthStore.getState()` (Zustand outside-React access) — the same pattern used in `adminApi.ts`. No React hook needed in lib functions.
+
+---
+
+## Dice Math Module
+
+`src/lib/sheet/diceRoller.ts` is a pure module — no I/O, no React, no SDK. Testable in isolation.
+
+SR5 rules (default):
+- Roll N d6
+- Hits: dice showing 5 or 6
+- Glitch: more than half the dice show 1
+- Critical glitch: glitch AND zero hits
+- Limit: cap hits at limit value (SR5 only)
+
+SR6 rules (configurable per group):
+- No limits — edge points replace limit mechanic
+- Glitch threshold same (>half dice show 1)
+
+```typescript
+interface RollResult {
+  dice: number[]        // individual die values
+  hits: number          // count of 5s and 6s
+  ones: number          // count of 1s (for glitch detection)
+  isGlitch: boolean     // ones > Math.floor(pool / 2)
+  isCritGlitch: boolean // isGlitch && hits === 0
+  limit: number | null  // applied limit (SR5) or null (SR6)
+  effectiveHits: number // min(hits, limit) for SR5, hits for SR6
+  edition: 'SR5' | 'SR6'
+}
+
+function rollPool(pool: number, limit: number | null, edition: 'SR5' | 'SR6'): RollResult
+function formatRollResult(result: RollResult, skillName: string, modifier: number): string
 ```
 
-Login and SyncScreen remain as full-screen overlays outside the route content — they are initialization states, not navigable URL destinations. The existing `useMatrixClient`, `useSyncState`, `useMultiTabDetection` hooks remain at App level.
+`formatRollResult` returns a single string ready to post. Example:
+```
+[ROLL] Hacking +2: 4 HITS (limit 9) — dice: 6 5 5 4 1 3 2 4 6 1 — no glitch
+```
+```
+[ROLL] Stealth -1: 0 HITS — dice: 1 1 1 2 3 — CRITICAL GLITCH
+```
 
-**Package to install**: `react-router-dom@^6` — use v6, NOT v7. v7 (released late 2024) introduced breaking changes (file-based routing, new data layer APIs). v6 `BrowserRouter + Routes + Route` pattern is what's needed here and is stable/well-documented.
-
-**New lib file** `src/lib/synapse/admin.ts`:
-- All functions use raw `fetch()` — NOT via the Matrix SDK (SDK does not wrap Synapse-specific admin endpoints)
-- Auth: `homeserverUrl` and `accessToken` from `auth-store.getState()` — the logged-in admin's own token; Synapse enforces admin permission server-side
-- `isCurrentUserAdmin(): Promise<boolean>` — `GET /_synapse/admin/v2/users/<ownUserId>` and checks `response.admin`
-- `listUsers(from?: number, limit?: number): Promise<SynapseUserList>` — `GET /_synapse/admin/v2/users?from=0&limit=100`
-- `deactivateUser(userId: string): Promise<void>` — `POST /_synapse/admin/v1/deactivate/<userId>` with `{ erase: false }`
-- `resetPassword(userId: string, newPassword: string): Promise<void>` — `POST /_synapse/admin/v1/reset_password/<userId>` with `{ new_password: newPassword }`
-- `listRooms(from?: number, limit?: number): Promise<SynapseRoomList>` — `GET /_synapse/admin/v1/rooms?from=0&limit=100`
-- `deleteRoom(roomId: string): Promise<void>` — `DELETE /_synapse/admin/v1/rooms/<roomId>` with optional `{ purge: true }` body
-
-**Create room via Matrix SDK (not Admin API)** — the Synapse Admin API has no "create room" endpoint. Use: `client.createRoom({ name, preset: 'private_chat' })` then `client.sendStateEvent(roomId, 'net.shadowrun.room_type', { type: selectedType }, '')`. Admin dashboard uses `getMatrixClient()` for this same as rest of app.
-
-**New component** `src/components/admin/AdminLayout.tsx`:
-- Top-level admin shell: sidebar tab nav (Rooms | Users), main content area
-- On mount: calls `isCurrentUserAdmin()` — if false or 403, navigate to `/`
-- Uses terminal aesthetic consistent with AppLayout (same CSS variable palette, monospace, phosphor green)
-- No Outlet needed unless sub-routes are added — simple conditional render based on selected tab
-
-**New component** `src/components/admin/RoomsPanel.tsx`:
-- Table: room name, room type tag (from `net.shadowrun.room_type` state event), member count, actions
-- Create room form: name input, type selector (text / forum / voice), submit
-- On create: `getMatrixClient().createRoom()` then `sendStateEvent()` for room type, then refresh list
-- On delete: `deleteRoom(roomId)` from admin lib, remove from local table state
-
-**New component** `src/components/admin/UsersPanel.tsx`:
-- Table: userId, displayName, admin badge, deactivated badge
-- Per-user actions: Deactivate button (with confirm prompt), Reset Password button (prompts for new password inline)
-- No user creation — accounts are pre-provisioned server-side per PROJECT.md
-
-**No new Zustand store for admin** — admin data is transient and only needed while admin panel is open. `useState` in each panel component is sufficient. No cross-component sharing needed.
-
-**New CSS files**:
-- `src/styles/admin.css` — admin panel styles (terminal table, tab nav, confirm dialogs)
-- `src/styles/profile.css` — profile panel styles (avatar, dossier fields, overlay modal)
+The format string is styled but plain text — rendered by `MessageItem` through react-markdown without special handling. Other group members see it as a normal chat message.
 
 ---
 
 ## Suggested Build Order
 
-The dependency graph determines the order. Media upload is the foundational primitive that both profile avatar and the messaging enhancements depend on. Admin is independent of media and profile.
+Dependencies drive the order. The middleware and CouchDB backend must exist before any sheet UI can function. The dice roller is pure logic that can be written and tested first.
 
 ```
-Step 1: lib/matrix/media.ts  (uploadMedia, mxcToHttp)
-         │
-         ├─── Step 2: MessageItem inline image/file rendering
-         │             └── Step 3: MessageComposer file attach + paste
-         │                         └── Step 4: Message edit (m.replace)
-         │                                     └── Step 5: Message delete (m.redact)
-         │
-         └─── Step 6: lib/matrix/profile.ts + profile-store
-                       └── Step 7: RunnerDossierPanel — own profile edit
-                                   └── Step 8: AvatarDisplay + MemberPanel link
+Phase A: Backend Infrastructure (prerequisite for all sheet UI)
+  ├─ A1: CouchDB container + schema design
+  ├─ A2: Node/Express middleware (auth verify, CouchDB client, sheet routes)
+  └─ A3: dev-server.sh updated (network, new containers)
 
-[Parallel track — no deps on media or profile]
-         │
-         └─── Step 9:  react-router-dom install + App.tsx routing
-                        └── Step 10: AdminLayout + admin auth guard
-                                      ├── Step 11: RoomsPanel
-                                      └── Step 12: UsersPanel
+Phase B: Frontend Foundation (can begin in parallel with A2-A3)
+  ├─ B1: diceRoller.ts (pure logic, no backend needed)
+  ├─ B2: sheetApi.ts (lib client — can be stubbed until A2 is done)
+  └─ B3: sheet-store.ts (Zustand store — can be fully written before backend)
+
+Phase C: Sheet Panel (requires A2+A3 running, B2+B3 done)
+  ├─ C1: SheetPanel.tsx + SheetSection.tsx (view mode, read-only)
+  ├─ C2: Own sheet edit mode in SheetPanel
+  └─ C3: MemberPanel "SHEET" button integration
+
+Phase D: Dice Roll Dialog (requires B1+B3+C1)
+  ├─ D1: DiceRollDialog.tsx (pool preview + modifier input)
+  └─ D2: Roll result → sendTextMessage() → chat post
+
+Phase E: GM Features (requires C1+D1)
+  ├─ E1: GM designation API routes (middleware) + sheetApi.getGm/putGm
+  ├─ E2: sheet-store.gmByRoomId + loadGm/setGm actions
+  └─ E3: GM edit permissions in SheetPanel + "SET GM" UI
 ```
 
-| Step | What to Build | Key Dependency | Why This Order |
-|------|--------------|----------------|----------------|
-| 1 | `lib/matrix/media.ts` | none | Foundational primitive — both image upload in chat AND avatar upload need it |
-| 2 | MessageItem inline rendering | Step 1 (mxcToHttp) | Read-only first — lets you see images others send before sending works |
-| 3 | MessageComposer file attach + paste | Step 1 (uploadMedia) | Sending images builds on rendering |
-| 4 | Message edit (m.replace) | Steps 2+3 (message render established) | Edit logic touches same timeline handling as media; pattern is set |
-| 5 | Message delete (m.redact) | Step 4 (applyEdit pattern reused for applyRedaction) | Simpler than edit; do after edit so tombstone handling is consistent |
-| 6 | `lib/matrix/profile.ts` + profile-store | Step 1 (uploadMedia for avatar) | All profile CRUD in one lib before building UI |
-| 7 | RunnerDossierPanel (own profile edit) | Step 6 | Edit mode first — self-profile is the primary use case |
-| 8 | AvatarDisplay + MemberPanel link | Step 7 (panel exists to link to) | Wire read-only view into MemberPanel after panel is built |
-| 9 | react-router-dom + App.tsx routing | none (parallel track) | Admin needs a route; install before building admin UI |
-| 10 | AdminLayout + admin auth guard | Step 9 | Shell before any admin features; guard is safety-critical |
-| 11 | RoomsPanel | Step 10 | Lower complexity admin feature; establishes admin API fetch pattern |
-| 12 | UsersPanel | Steps 10+11 | Builds on admin fetch pattern established by RoomsPanel |
+| Phase | What to Build | Dependency | Why This Order |
+|-------|--------------|------------|----------------|
+| A1 | CouchDB container + document schema | None | Data layer first — everything reads/writes here |
+| A2 | Express middleware + token auth | A1, running Synapse | Auth verification + CRUD routes before any frontend calls |
+| A3 | dev-server.sh updates (network, containers) | A1, A2 | Can't test end-to-end without dev infra |
+| B1 | diceRoller.ts | None | Pure logic — testable immediately, no backend needed |
+| B2 | sheetApi.ts | A2 (or stub) | API client shape can be written to spec before backend runs |
+| B3 | sheet-store.ts | B2 | Store shape drives component props |
+| C1 | SheetPanel + SheetSection (read-only) | A2+A3, B2+B3 | Read before write — verify data loads before enabling edit |
+| C2 | Own sheet edit mode | C1 | Write path requires read path to be working |
+| C3 | MemberPanel "SHEET" trigger | C1 | Link existing UI to new panel after panel is built |
+| D1 | DiceRollDialog (pool preview, modifier) | B1+B3, C1 | Dialog reads sheet data; needs store + dice logic |
+| D2 | Roll → sendTextMessage | D1 | Post to chat after dialog UI is confirmed |
+| E1 | GM API routes in middleware | A2 | Extend middleware before client code |
+| E2 | sheet-store GM actions | E1, B3 | Client-side GM state after server routes exist |
+| E3 | GM edit permissions + SET GM UI | E2, C2 | Permissions layer after basic edit works |
 
-**Critical ordering constraints**:
-- Step 1 (media upload) must precede Step 6 (profile) because avatar upload calls `uploadMedia()`
-- Steps 9-10 (routing + guard) must precede Steps 11-12 (admin features) to ensure no admin UI is reachable without the guard
-- Steps 2-5 (media in chat) can be built before or after Steps 6-8 (profile) — neither depends on the other
-- Steps 9-12 (admin) can be built entirely in parallel with Steps 1-8 if two tracks are open
+**Critical ordering constraints:**
+- Backend (A-phases) must be running before any frontend network calls can be tested end-to-end. Build and verify A1-A3 as a unit first.
+- `diceRoller.ts` (B1) is the only piece that can be written and verified in complete isolation — no backend, no React. Write and unit-test it early.
+- C1 (sheet view) must precede C2 (sheet edit) and D1 (dice dialog) — both depend on sheet data being loadable.
+- D2 (post to chat) reuses `sendTextMessage()` unchanged — this is a zero-modification integration of new with existing.
+- E-phases (GM) can be deferred to after C and D phases are functional. The group can use the app without GM designation initially.
 
 ---
 
-## Data Flows
+## Modified Component: AppLayout.tsx
 
-### Media Upload to Image Message
-
+Current structure (AppLayout.tsx lines 59-106):
 ```
-User picks file (file input or clipboard paste)
-    │
-    ▼
-MessageComposer.handleFileSelect(file: File)
-    │  [set uploadState = 'uploading', disable textarea]
-    ▼
-lib/matrix/media.ts: uploadMedia(file)
-    │  → client.uploadContent(file, { type: file.type })
-    │  → returns UploadResponse { content_uri: 'mxc://server/mediaId' }
-    │  [set uploadState = 'idle', re-enable textarea]
-    ▼
-lib/matrix/messaging.ts: sendImageMessage(roomId, content_uri, info)
-    │  → client.sendEvent(roomId, 'm.room.message', {
-    │      msgtype: 'm.image',
-    │      body: file.name,
-    │      url: content_uri,
-    │      info: { w, h, size, mimetype }
-    │    })
-    ▼
-useRoomTimeline fires RoomEvent.Timeline with the new event
-    │  → message-store.addMessage() with msgtype='m.image', mediaUrl=content_uri
-    ▼
-MessageItem renders: <img src={mxcToHttp(mediaUrl) ?? ''} />
-    │  [null-guard on mxcToHttp — returns string | null]
+<div className="app-layout">
+  <aside> RoomList + logout </aside>
+  <main> ChatView | ForumView </main>
+  {isInSession && <VoicePeerPanel />}
+  <VoiceBar />
+  <StatusBar />
+  <ConnectionOverlay />
+  {isDossierOpen && <DossierModal ... />}
+</div>
 ```
 
-### Message Edit Flow
-
+v1.2 additions:
 ```
-User clicks Edit on own message → inline edit input appears
-    │
-    ▼
-MessageItem: calls message-store.editMessage(roomId, eventId, newBody)
-    │  [optimistic: update body in store, set isEdited=true]
-    ▼
-lib/matrix/messaging.ts: editMessage(roomId, targetEventId, newBody)
-    │  → client.sendEvent(roomId, 'm.room.message', {
-    │      msgtype: 'm.text',
-    │      body: '* ' + newBody,
-    │      'm.relates_to': {
-    │        rel_type: 'm.replace',   // RelationType.Replace
-    │        event_id: targetEventId
-    │      },
-    │      'm.new_content': { msgtype: 'm.text', body: newBody }
-    │    })
-    ▼
-useRoomTimeline receives m.replace event via RoomEvent.Timeline
-    │  → event.getType() === 'm.room.message' AND
-    │  → event.getRelation()?.rel_type === RelationType.Replace
-    │  → calls message-store.applyEdit(roomId, targetEventId, newBody)
-    │  → does NOT call addMessage() — edit events are never appended
+<div className="app-layout">
+  <aside> RoomList + logout </aside>
+  <main> ChatView | ForumView </main>
+  {isInSession && <VoicePeerPanel />}
+  <VoiceBar />
+  <StatusBar />
+  <ConnectionOverlay />
+  {isDossierOpen && <DossierModal ... />}
+  {isSheetPanelOpen && sheetPanelUserId && (  // NEW
+    <SheetPanel userId={sheetPanelUserId} onClose={closeSheetPanel} />
+  )}
+  {isDiceDialogOpen && diceDialogContext && (  // NEW
+    <DiceRollDialog context={diceDialogContext} roomId={activeRoomId} />
+  )}
+</div>
 ```
 
-### Message Delete (Redaction) Flow
-
-```
-User clicks Delete → confirmation dialog
-    │
-    ▼
-MessageItem: calls message-store.deleteMessage(roomId, eventId)
-    │  [optimistic: set isRedacted=true in store]
-    ▼
-lib/matrix/messaging.ts: deleteMessage(roomId, eventId)
-    │  → client.redactEvent(roomId, eventId)
-    │  → SDK overload used: redactEvent(roomId, eventId, txnId?, opts?)
-    │  → NOT the thread overload: redactEvent(roomId, threadId, eventId, ...)
-    ▼
-useRoomTimeline receives m.room.redaction event
-    │  → event.getType() === 'm.room.redaction'
-    │  → calls message-store.applyRedaction(roomId, event.getContent().redacts)
-    │  → marks target message isRedacted=true (not removed from array — preserves timeline)
-    ▼
-MessageItem renders: [REDACTED] tombstone (Markdown render suppressed)
-```
-
-### Profile Edit (Avatar Upload) Flow
-
-```
-User opens RunnerDossierPanel (edit mode) → profile-store.loadOwnProfile()
-    │  → lib/matrix/profile.ts: getProfile(ownUserId) → displayname, avatar_url
-    │  → lib/matrix/profile.ts: getRunnerDossier() → client.getAccountData(...)
-    │
-User clicks avatar → hidden file input opens → file selected
-    │
-    ▼
-lib/matrix/media.ts: uploadMedia(avatarFile)
-    │  → UploadResponse { content_uri: 'mxc://server/avatarId' }
-    ▼
-lib/matrix/profile.ts: setAvatar(content_uri)
-    │  → client.setAvatarUrl(content_uri)
-    ▼
-profile-store: optimistically update ownProfile.avatarMxc
-    ▼
-AvatarDisplay re-renders: <img src={mxcToHttp(ownProfile.avatarMxc) ?? undefined} />
-```
-
-### Profile Edit (Fields) Flow
-
-```
-User edits displayName, handle, role, bio → clicks Save
-    │
-    ▼
-profile-store.saveOwnProfile({ displayName, handle, role, bio })
-    │  [set isSaving=true]
-    │
-    ├──> lib/matrix/profile.ts: setDisplayName(displayName)
-    │      → client.setDisplayName(displayName)
-    │
-    └──> lib/matrix/profile.ts: setRunnerDossier({ handle, role, bio })
-           → raw fetch: PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier
-           → headers: { Authorization: `Bearer ${accessToken}`, Content-Type: 'application/json' }
-           → body: JSON.stringify({ handle, role, bio })
-    │
-    │  Both complete → [set isSaving=false]
-    │  Either fails → revert ownProfile in store, surface error in panel
-    ▼
-profile-store.ownProfile updated (optimistic or confirmed)
-```
-
-### Admin Auth Guard Flow
-
-```
-User navigates to /admin (or app navigates there)
-    │
-    ▼
-AdminLayout mounts → calls lib/synapse/admin.ts: isCurrentUserAdmin()
-    │  → fetch(`${homeserverUrl}/_synapse/admin/v2/users/${ownUserId}`, {
-    │      headers: { Authorization: `Bearer ${accessToken}` }
-    │    })
-    │
-    ├─ response.admin === true → render admin UI tabs
-    └─ response.admin !== true OR 403 → navigate('/')
-```
-
-### Admin Room Create Flow
-
-```
-RoomsPanel: admin fills room name + selects type → clicks Create
-    │
-    ▼
-getMatrixClient().createRoom({ name, preset: 'private_chat' })
-    │  → returns { room_id }
-    ▼
-getMatrixClient().sendStateEvent(
-    room_id,
-    'net.shadowrun.room_type',
-    { type: selectedType },  // 'text' | 'forum' | 'voice'
-    ''  // state key (empty string for singleton state events)
-)
-    ▼
-room-store.loadRooms(client) → refreshes sidebar room list
-RoomsPanel re-fetches lib/synapse/admin.ts: listRooms() → updates table
-```
+`SheetPanel` and `DiceRollDialog` are read from `sheet-store` the same way `DossierModal` reads from `dossier-store`.
 
 ---
 
-## Component Boundary Map
+## Modified Component: MemberPanel.tsx
 
-### New Components
+Current: member rows call `openDossier(member.userId)` on click.
 
-| Component | File | Responsibility |
-|-----------|------|---------------|
-| `RunnerDossierPanel` | `src/components/profile/RunnerDossierPanel.tsx` | Edit own profile or view another runner's public info |
-| `AvatarDisplay` | `src/components/profile/AvatarDisplay.tsx` | Resolve mxc URI to HTTP, render image or initials fallback |
-| `MediaMessage` | `src/components/chat/MediaMessage.tsx` | Render m.image inline or m.file as download link |
-| `MessageActions` | `src/components/chat/MessageActions.tsx` | Hover-revealed edit/delete buttons for a message |
-| `AdminLayout` | `src/components/admin/AdminLayout.tsx` | Admin route shell with tab nav and admin auth guard |
-| `RoomsPanel` | `src/components/admin/RoomsPanel.tsx` | Room table + create/delete UI |
-| `UsersPanel` | `src/components/admin/UsersPanel.tsx` | User table + deactivate/reset password UI |
+v1.2 addition: add a `[SHEET]` button per member row. Calls `sheet-store.openSheetPanel(member.userId)`. The button sits alongside the existing `PresenceGlow` display name, consistent with the terminal-button pattern used elsewhere (`[MEMBERS]`, `[DISCONNECT]`).
 
-### Modified Components
-
-| Component | What Changes |
-|-----------|-------------|
-| `MessageItem.tsx` | Branch on msgtype for media rendering; add MessageActions on hover; show (edited) / [REDACTED] indicators |
-| `MessageComposer.tsx` | Add file input, paste handler for clipboard images, upload progress state |
-| `MemberPanel.tsx` | Member items become clickable; open RunnerDossierPanel; add own-profile trigger |
-| `App.tsx` | Add `BrowserRouter` + `Routes`; `/admin` route renders AdminLayout; default route wraps existing conditional flow |
-| `src/types/matrix.d.ts` | Extend `DisplayMessage` with msgtype, mediaUrl, mediaInfo, filename, isEdited, isRedacted |
-
-### New Lib Files
-
-| File | Responsibility |
-|------|---------------|
-| `src/lib/matrix/media.ts` | `uploadMedia()`, `mxcToHttp()` — shared primitive for chat media and profile avatars |
-| `src/lib/matrix/profile.ts` | Profile get/set, runner dossier account data get/set |
-| `src/lib/synapse/admin.ts` | Synapse Admin API wrapper (raw fetch, not SDK) |
-
-### New Stores
-
-| Store | File | Responsibility |
-|-------|------|---------------|
-| `profile-store` | `src/stores/profile-store.ts` | Own profile data, profile cache for other users, isSaving flag |
-
-### Modified Stores
-
-| Store | What Changes |
-|-------|-------------|
-| `message-store.ts` | Add `editMessage()`, `deleteMessage()`, `applyEdit()`, `applyRedaction()` actions; extend `loadInitialTimeline` to populate msgtype/mediaUrl/isEdited/isRedacted |
+The "SHEET" trigger could also live in DossierModal (a `[SHEET]` button in the footer when viewing another runner), but MemberPanel is simpler and more direct.
 
 ---
 
-## Structural Changes to `src/`
+## Container Networking: Concrete Configuration
+
+### Development (dev-server.sh additions)
+
+```bash
+NETWORK_NAME="shadowrun-net"
+COUCHDB_CONTAINER="shadowrun-couchdb"
+MIDDLEWARE_CONTAINER="shadowrun-middleware"
+MIDDLEWARE_PORT=3001
+
+# Create shared network (idempotent)
+podman network exists "$NETWORK_NAME" || podman network create "$NETWORK_NAME"
+
+# Start Synapse on the network (add --network flag to existing start command)
+podman run -d \
+  --name "$CONTAINER_NAME" \
+  --network "$NETWORK_NAME" \
+  -v "$VOLUME_NAME:/data:Z" \
+  -p "$PORT:8008" \
+  "$IMAGE"
+
+# Start CouchDB (no host port exposure — internal only)
+podman run -d \
+  --name "$COUCHDB_CONTAINER" \
+  --network "$NETWORK_NAME" \
+  -e COUCHDB_USER=admin \
+  -e COUCHDB_PASSWORD=shadowrun-dev \
+  docker.io/couchdb:3
+
+# Start middleware
+podman run -d \
+  --name "$MIDDLEWARE_CONTAINER" \
+  --network "$NETWORK_NAME" \
+  -p "$MIDDLEWARE_PORT:3001" \
+  -e SYNAPSE_URL="http://shadowrun-synapse:8008" \
+  -e COUCHDB_URL="http://admin:shadowrun-dev@shadowrun-couchdb:5984" \
+  shadowrun-middleware:latest
+```
+
+### Environment Variables
 
 ```
-src/
-├── components/
-│   ├── admin/                   [NEW folder]
-│   │   ├── AdminLayout.tsx      [NEW]
-│   │   ├── RoomsPanel.tsx       [NEW]
-│   │   └── UsersPanel.tsx       [NEW]
-│   ├── chat/
-│   │   ├── ChatView.tsx         [UNCHANGED — RunnerDossierPanel renders as overlay inside it]
-│   │   ├── MediaMessage.tsx     [NEW]
-│   │   ├── MessageActions.tsx   [NEW]
-│   │   ├── MessageComposer.tsx  [MODIFIED — file attach + paste]
-│   │   ├── MessageItem.tsx      [MODIFIED — media render + edit/delete actions]
-│   │   └── ... (rest unchanged)
-│   ├── profile/                 [NEW folder]
-│   │   ├── AvatarDisplay.tsx    [NEW]
-│   │   └── RunnerDossierPanel.tsx [NEW]
-│   └── ... (all existing folders unchanged)
-├── lib/
-│   ├── matrix/
-│   │   ├── media.ts             [NEW]
-│   │   ├── messaging.ts         [MODIFIED — sendImage, sendFile, editMessage, deleteMessage]
-│   │   ├── profile.ts           [NEW]
-│   │   └── ... (rest unchanged)
-│   ├── synapse/                 [NEW folder]
-│   │   └── admin.ts             [NEW]
-│   └── ... (rest unchanged)
-├── stores/
-│   ├── profile-store.ts         [NEW]
-│   ├── message-store.ts         [MODIFIED — edit/delete/applyEdit/applyRedaction]
-│   └── ... (rest unchanged)
-├── styles/
-│   ├── admin.css                [NEW]
-│   ├── profile.css              [NEW]
-│   └── ... (rest unchanged)
-└── types/
-    └── matrix.d.ts              [MODIFIED — extend DisplayMessage]
+# .env (frontend)
+VITE_HOMESERVER_URL=http://localhost:8008   # existing
+VITE_SHEET_API_URL=http://localhost:3001    # NEW
+
+# middleware environment (set via podman run -e)
+SYNAPSE_URL=http://shadowrun-synapse:8008
+COUCHDB_URL=http://admin:password@shadowrun-couchdb:5984
+PORT=3001
 ```
+
+### CORS
+
+The middleware must respond to browser requests from the Vite dev server origin (typically `http://localhost:5173`). Express `cors()` middleware configured to allow the frontend origin, with `Authorization` header in `allowedHeaders`.
+
+In production (if ever deployed), a reverse proxy (nginx) in front of both Synapse and the middleware eliminates CORS by serving both from the same origin.
 
 ---
 
-## Synapse Admin API Auth Approach
+## Architectural Patterns to Follow
 
-**Verdict**: Use the logged-in user's existing access token. No separate admin token.
+### Pattern 1: Auth Token Forwarded, Not Stored
 
-The Synapse Admin API requires the requester to be a Synapse admin (`admin: true` on the Synapse user record). The same `accessToken` stored in `auth-store` (from the regular Matrix login) is sent as `Authorization: Bearer <token>`. Synapse returns 403 if the user is not an admin. This is enforced server-side on every request.
+The frontend's Matrix Bearer token is forwarded as-is to the middleware on every request. The middleware verifies it against Synapse `/account/whoami` on every call. No separate session, no JWT, no shared secret.
 
-**Client-side guard**: On `AdminLayout` mount, call `isCurrentUserAdmin()`. If false or receives 403, navigate to `/`. This prevents the admin UI from rendering for non-admin users. The server enforces the actual security — the client guard only prevents confusing UX.
+This mirrors how `synapseAdminFetch()` in `adminApi.ts` uses the same token for Synapse Admin API calls. Consistent pattern — one credential, verified at the authoritative source.
 
-**No env var for a separate admin token needed.** The server owner logs in normally through the existing LoginScreen. Their session token has admin API access automatically. No additional configuration required.
+### Pattern 2: Store Opens Panel, Component Reads Store
 
----
+`dossier-store` has `open(userId)` / `close()` actions. `AppLayout` renders `DossierModal` conditioned on `isOpen`. `DossierModal` reads `targetUserId` from the store, not props.
 
-## Routing Integration Pattern
+`sheet-store` follows exactly this pattern: `openSheetPanel(userId)` / `closeSheetPanel()`. `AppLayout` conditions on `isSheetPanelOpen`. `SheetPanel` reads `sheetPanelUserId` from the store.
 
-Current `App.tsx` uses inline conditional rendering — no router. Minimal change to add react-router-dom v6:
+Do not pass userId as a prop through intermediate components — use the store's open/close actions as the API surface.
 
-**Before:**
-```
-App → conditional renders → TabBlocked | LoginScreen | SyncScreen | AppLayout
-```
+### Pattern 3: MXC URIs Stored, HTTP URLs Resolved at Render Time
 
-**After:**
-```
-App → BrowserRouter → Routes
-  Route /admin  → AdminLayout (admin check inside, redirect to / if not admin)
-  Route /*      → existing conditional flow → TabBlocked | Login | Sync | AppLayout
-```
+Applied in v1.1 for media. Not directly relevant to sheet data, but the principle of storing stable identifiers and resolving display representations at render time applies to sheet data too: store raw CouchDB document data in the sheet-store, derive display values (e.g., initiative formula, derived stat calculations) at render time in the component.
 
-The existing logic in `App.tsx` (isDuplicate, isAuthenticated, isInitialSync checks, useMatrixClient, useMultiTabDetection hooks) stays at App level — it simply moves inside the catch-all route handler or stays as a top-level wrapper. Login and SyncScreen remain as full-screen overlays — they are initialization states, not navigable URL destinations.
+### Pattern 4: Pure Logic Module for Domain Math
 
-**Why not react-router v7**: v7 introduced file-based routing conventions and a new data layer API that would require a larger migration. v6's `BrowserRouter + Routes + Route + useNavigate` is exactly sufficient for this use case.
-
----
-
-## Established Patterns to Follow
-
-### Pattern: Lib Functions, Not Inline SDK Calls
-
-All Matrix SDK calls and Synapse Admin API calls go through `src/lib/` functions. Components never call the SDK directly. This is the v1.0 invariant.
-
-Apply to: `media.ts`, `profile.ts`, `lib/synapse/admin.ts` — all follow this rule.
-
-### Pattern: Optimistic Updates in Stores
-
-Stores apply the expected state change immediately, issue the async call, revert on failure. `message-store.sendMessage()` already does this for text messages.
-
-Apply to: `editMessage`, `deleteMessage` in message-store; `saveOwnProfile` in profile-store.
-
-### Pattern: mxc URI Stored, HTTP URL Resolved at Render Time
-
-Store `DisplayMessage.mediaUrl` as the `mxc://` URI. Call `mxcToHttp()` at render time inside the component. Null-guard the return (SDK returns `string | null`).
-
-Same pattern for `profile-store.ownProfile.avatarMxc` and `profileCache[userId].avatarMxc`.
-
-Rationale: MXC URIs are stable identifiers. HTTP resolution depends on `homeserverUrl` from auth-store, which is only available at render time via the client.
-
-### Pattern: Separate Matrix vs Synapse Admin Concerns
-
-`lib/matrix/` covers Matrix protocol (SDK-based or Matrix client-server API). `lib/synapse/` covers Synapse-specific Admin API (raw fetch). If homeserver is ever switched to a non-Synapse implementation, `lib/synapse/` is the clearly-identified replacement target.
+`diceRoller.ts` is a pure module: same inputs always produce outputs in the same distribution (randomness is the only non-determinism), no side effects, no React, no SDK imports. This makes it unit-testable and keeps SR dice math isolated from UI concerns.
 
 ---
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern: Appending Edit Events as New Messages
+### Anti-Pattern 1: Exposing CouchDB Directly to the Browser
 
-**What people do:** When `m.replace` arrives on the timeline, call `message-store.addMessage()`.
+**What might seem easier:** Run CouchDB with CORS enabled and call it directly from the frontend with the Matrix token as auth.
 
-**Why it's wrong:** Edit events have `rel_type: m.replace` — they are relation events that modify the original event's content, not new standalone messages. Appending them creates ghost messages in the chat.
+**Why it's wrong:** CouchDB does not understand Matrix tokens. You'd need to either (a) disable CouchDB auth entirely (dangerous) or (b) store a CouchDB credential in the frontend (leaks on inspection). The middleware layer is not optional.
 
-**Do this instead:** In `useRoomTimeline`, check `event.getRelation()?.rel_type === RelationType.Replace`. If true, call `applyEdit()` on the target event ID. Never append relation events.
+**Do this instead:** All browser requests go to the middleware. CouchDB is only accessible within the container network.
 
-### Anti-Pattern: Using mxc:// URLs Directly in img src
+### Anti-Pattern 2: New Matrix Event Type for Dice Rolls
 
-**What people do:** `<img src="mxc://server/mediaId">`.
+**What might seem appealing:** Create a `net.shadowrun.dice_roll` Matrix event type, render it specially in `MessageItem`.
 
-**Why it's wrong:** Browsers cannot fetch `mxc://` scheme URIs. Image renders blank with no error in devtools.
+**Why it's wrong:** Adds a new Matrix event type, a new branch in `useRoomTimeline`, a new render path in `MessageItem`, and breaks display in any other Matrix client (Element, etc.) the group might use to check the room. None of this adds user value.
 
-**Do this instead:** Always call `mxcToHttp(url)` before using in `src`. Null-guard the return: `src={mxcToHttp(mediaUrl) ?? ''}`.
+**Do this instead:** Post roll results as plain `m.text` via existing `sendTextMessage()`. The formatted string is readable by everyone and all clients. If rich roll rendering is ever needed in the future, it can be added then.
 
-### Anti-Pattern: Calling Admin API from Main Chat UI
+### Anti-Pattern 3: Sheet Panel as a New Route
 
-**What people do:** Add room-delete or user-deactivate actions to the main chat interface for convenience.
+**What might seem logical:** Add a `/sheet/:userId` route for character sheets.
 
-**Why it's wrong:** Synapse Admin API calls return 403 for non-admin users. These errors appearing in the main chat UI cause confusing UX for regular runners.
+**Why it's wrong:** The sheet is an in-context panel, not a separate destination. The user is using the chat while the sheet is visible. Navigating away from the chat to a sheet URL breaks the "panel alongside chat" mental model. It also requires a router change and complicates back-navigation.
 
-**Do this instead:** All Admin API calls live exclusively inside `components/admin/` components, behind the `AdminLayout` auth guard.
+**Do this instead:** `SheetPanel` as a slide-in `<aside>` in `AppLayout`, same pattern as `MemberPanel`. Fixed-position overlay on the right, toggled by store state.
 
-### Anti-Pattern: Separate Admin Token in Environment
+### Anti-Pattern 4: Storing CouchDB `_rev` in the Frontend
 
-**What people do:** Add `VITE_ADMIN_TOKEN` to `.env` with a long-lived server admin token hardcoded.
+**What CouchDB requires:** Every PUT/POST to update an existing document must include the current `_rev` field. Forgetting it causes a 409 conflict.
 
-**Why it's wrong:** Unnecessary security surface — one more credential that can leak. The logged-in admin user's session token already has admin API access enforced server-side.
+**Why the frontend should not manage `_rev`:** It creates a stale-cache problem — if another client updates the document, the frontend's cached `_rev` is wrong.
 
-**Do this instead:** Use `auth-store.accessToken` for all API calls including admin. No additional token needed.
+**Do this instead:** The middleware reads the current `_rev` from CouchDB before every PUT, then writes with the correct `_rev`. The frontend sends the sheet data contents only; the middleware handles CouchDB's optimistic concurrency internally. The frontend never sees or stores `_rev`.
 
-### Anti-Pattern: Storing RunnerDossier in a Room State Event
+### Anti-Pattern 5: Dice Modifier State in the Sheet Store
 
-**What people do:** Store handle/role/bio in a Matrix room state event to make them visible to all room members.
+**What seems convenient:** Store the modifier value in `sheet-store.diceDialogContext` so it persists between rolls.
 
-**Why it's wrong:** Room state events are room-scoped. User leaves room → profile gone. Updating requires room permission checks. User-global identity data does not belong in room state.
+**Why it's wrong:** Modifiers are transient per-roll state. A stale modifier from a previous roll appearing as the default for the next roll will cause incorrect dice pools without the user noticing.
 
-**Do this instead:** Store in account data (`net.shadowrun.runner_dossier`). Account data is user-global and persists regardless of room membership. Accept the v1.1 limitation that dossier fields are only self-visible; add a sharing mechanism in a future milestone if needed.
-
-### Anti-Pattern: SDK setAccountData with Custom Event Type Without Cast
-
-**What people do:** `client.setAccountData('net.shadowrun.runner_dossier', data)` — TypeScript error because the key is not in `AccountDataEvents`.
-
-**Why it's wrong:** Produces a compile error. The SDK's `setAccountData` is typed to known event types only.
-
-**Do this instead:** Use raw fetch for `setRunnerDossier`: `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier`. This avoids SDK type fighting and is consistent with the `lib/synapse/admin.ts` pattern for non-SDK-wrapped calls.
-
-### Anti-Pattern: Wrong redactEvent Overload for Non-Thread Messages
-
-**What people do:** `client.redactEvent(roomId, threadId, eventId)` for non-thread messages.
-
-**Why it's wrong:** In SDK v41, `redactEvent` has two overloads. The three-argument form `(roomId, threadId, eventId)` is for redacting events inside a specific thread. For regular chat messages, this would incorrectly treat the eventId as a threadId.
-
-**Do this instead:** Use the standard form: `client.redactEvent(roomId, eventId)` for non-threaded messages. If redaction inside a forum thread is needed in a future phase, use the thread-aware overload.
+**Do this instead:** Modifier is local state in `DiceRollDialog` component, initialized to 0 on each open. `diceDialogContext` in sheet-store carries only the skill-derived values (base pool, limit, edition) that are pre-populated from the sheet.
 
 ---
 
-## Integration Points: External APIs
+## Integration Points Summary
 
-| API | Integration Pattern | Auth | Return Value Note |
-|-----|---------------------|------|------------------|
-| Matrix Content Repository (`/_matrix/media/v3/upload`) | `client.uploadContent(file, opts)` | Session access token | Returns `UploadResponse { content_uri: string }` — use `.content_uri` |
-| Matrix Profile (`/_matrix/client/v3/profile`) | `client.setDisplayName()`, `client.setAvatarUrl()`, `client.getProfileInfo()` | Session access token | `getProfileInfo` returns `{ displayname?, avatar_url? }` (snake_case) |
-| Matrix Account Data (read) | `client.getAccountData('net.shadowrun.runner_dossier')` | Session access token | Returns `MatrixEvent \| undefined` — call `.getContent()` |
-| Matrix Account Data (write) | Raw `fetch()` — `PUT /_matrix/client/v3/user/{userId}/account_data/net.shadowrun.runner_dossier` | Session access token | SDK `setAccountData` is typed for known keys only |
-| Synapse Admin Users (`/_synapse/admin/v2/users`) | Raw `fetch()` in `lib/synapse/admin.ts` | Session access token of admin user | 403 if not admin |
-| Synapse Admin Rooms (`/_synapse/admin/v1/rooms`) | Raw `fetch()` in `lib/synapse/admin.ts` | Session access token of admin user | 403 if not admin |
+### Files that Open New Components
 
----
+| Trigger Location | Opens | Via |
+|-----------------|-------|-----|
+| `MemberPanel.tsx` [SHEET] button | `SheetPanel` | `sheet-store.openSheetPanel(userId)` |
+| `SheetSection.tsx` [ROLL] button | `DiceRollDialog` | `sheet-store.openDiceDialog(context)` |
+| `MemberPanel.tsx` member row click | `DossierModal` | `dossier-store.open(userId)` (unchanged) |
 
-## Synapse Admin API Quick Reference
+### Files that Make Network Calls to Middleware
 
-Auth header on all requests: `Authorization: Bearer <accessToken>`
+| File | Calls | Purpose |
+|------|-------|---------|
+| `src/lib/sheet/sheetApi.ts` | `GET /api/sheets/:userId` | Load sheet data |
+| `src/lib/sheet/sheetApi.ts` | `PUT /api/sheets/:userId` | Save sheet data |
+| `src/lib/sheet/sheetApi.ts` | `GET /api/rooms/:roomId/gm` | Load GM designation |
+| `src/lib/sheet/sheetApi.ts` | `PUT /api/rooms/:roomId/gm` | Set GM designation |
 
-| Action | Method | Path | Body |
-|--------|--------|------|------|
-| Check if user is admin | GET | `/_synapse/admin/v2/users/<userId>` | — |
-| List all users | GET | `/_synapse/admin/v2/users?from=0&limit=100` | — |
-| Deactivate user | POST | `/_synapse/admin/v1/deactivate/<userId>` | `{ erase: false }` |
-| Reset password | POST | `/_synapse/admin/v1/reset_password/<userId>` | `{ new_password: string }` |
-| List rooms | GET | `/_synapse/admin/v1/rooms?from=0&limit=100` | — |
-| Get room detail | GET | `/_synapse/admin/v1/rooms/<roomId>` | — |
-| Delete room | DELETE | `/_synapse/admin/v1/rooms/<roomId>` | `{ purge: true }` (optional) |
+### Files That Use Existing sendTextMessage (Unchanged)
 
-Create room: use `getMatrixClient().createRoom()` (Matrix SDK) + `client.sendStateEvent()` for room type. No Admin API endpoint for room creation.
+| File | What It Does |
+|------|-------------|
+| `src/components/sheet/DiceRollDialog.tsx` | Calls `sendTextMessage(roomId, formattedResult)` — same function, no changes needed |
+
+### Existing Files NOT Modified by v1.2
+
+- `src/lib/matrix/messaging.ts` — no new functions needed; `sendTextMessage` used as-is
+- `src/hooks/useRoomTimeline.ts` — no new event types; roll results are `m.text`
+- `src/stores/message-store.ts` — no changes; roll results processed through normal timeline path
+- `src/components/chat/MessageItem.tsx` — no changes; roll results render as standard text
+- `src/components/chat/MessageComposer.tsx` — no changes
+- `src/types/matrix.d.ts` — no new types needed for roll results
+- `src/admin/*` — unchanged
+- All other stores, hooks, lib files — unchanged
 
 ---
 
@@ -730,36 +817,36 @@ Create room: use `getMatrixClient().createRoom()` (Matrix SDK) + `client.sendSta
 
 | Area | Confidence | Source |
 |------|------------|--------|
-| Existing component structure | HIGH | Direct source inspection — all files read |
-| Existing stores and their actions | HIGH | Direct source inspection of all store files |
-| matrix-js-sdk v41 uploadContent return type | HIGH | Direct inspection of node_modules/matrix-js-sdk type definitions |
-| matrix-js-sdk v41 mxcUrlToHttp signature | HIGH | Direct inspection of SDK .d.ts files |
-| matrix-js-sdk v41 redactEvent overloads | HIGH | Direct inspection of SDK .d.ts files |
-| matrix-js-sdk v41 setAccountData typing constraint | HIGH | Direct inspection of SDK .d.ts files (AccountDataEvents interface) |
-| matrix-js-sdk v41 getProfileInfo return fields | HIGH | Direct inspection of SDK .d.ts files (displayname, avatar_url — snake_case) |
-| Matrix m.replace edit relation | HIGH | Matrix spec MSC2676 (standard, implemented in SDK via RelationType.Replace) |
-| Matrix redactEvent behavior | HIGH | SDK docs + direct type inspection |
-| Matrix profile / account data API | HIGH | SDK .d.ts + Matrix client-server spec |
-| Synapse Admin API v2 user endpoints | HIGH | Official Synapse docs |
-| Synapse Admin API v1 room endpoints | HIGH | Official Synapse docs |
-| Admin auth via logged-in token | HIGH | Official Synapse docs — same access_token used |
-| react-router-dom v6 NOT currently installed | HIGH | Confirmed from package.json |
-| react-router-dom v6 integration pattern | HIGH | Standard React pattern, official docs |
-| RunnerDossier visibility to other users | LOW | Design decision deferred — account data is private by spec; cross-user sharing needs a different mechanism not implemented in v1.1 |
+| Existing component structure | HIGH | Direct source inspection of all src/ files |
+| DossierModal + dossier-store pattern (template for dice dialog) | HIGH | Direct source inspection — DossierModal.tsx, dossier-store.ts |
+| MemberPanel pattern (template for SheetPanel) | HIGH | Direct source inspection — MemberPanel.tsx, ChatView.tsx |
+| AppLayout conditional render pattern | HIGH | Direct source inspection — AppLayout.tsx |
+| sendTextMessage reuse for roll output | HIGH | Direct source inspection — messaging.ts shows standard m.text send |
+| auth-store.accessToken available outside React (getState()) | HIGH | Direct source inspection — adminApi.ts uses this pattern |
+| SR5 dice math (hits = 5+, glitch = >half 1s, crit glitch) | HIGH | SR5 core rulebook rules, stable and well-known |
+| SR6 rules differences (no limits, edge mechanic) | MEDIUM | SR6 rules — limit removal confirmed, edge mechanic details need verification against specific edition rules |
+| CouchDB _rev management pattern | HIGH | CouchDB documentation — optimistic concurrency via _rev is core to CouchDB |
+| Podman container networking via shared network | HIGH | Podman documentation — container-name DNS resolution on shared network |
+| Synapse /account/whoami for token verification | HIGH | Matrix spec — standard endpoint for Bearer token identity |
+| Middleware power level check for GM designation | MEDIUM | Requires Synapse state event read; endpoint pattern established in existing admin code |
 
 ---
 
 ## Sources
 
-- matrix-js-sdk type definitions: `/node_modules/matrix-js-sdk/lib/client.d.ts` (v41.0.0-rc.0)
-- matrix-js-sdk AccountDataEvents type: `/node_modules/matrix-js-sdk/lib/@types/event.d.ts`
-- matrix-js-sdk RelationType enum: `/node_modules/matrix-js-sdk/lib/@types/event.d.ts`
-- Synapse Admin User API: https://matrix-org.github.io/synapse/latest/admin_api/user_admin_api.html
-- Synapse Admin Rooms API: https://matrix-org.github.io/synapse/latest/admin_api/rooms.html
-- Matrix spec message editing (MSC2676): https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/2676-message-editing.md
-- react-router-dom v6: https://reactrouter.com/
-- Codebase direct inspection: all files in `src/` (February 2026)
+- Direct codebase inspection: all files in `src/` (March 2026) — HIGH confidence
+- `src/components/dossier/DossierModal.tsx` — portal pattern for DiceRollDialog
+- `src/stores/dossier-store.ts` — open/close store pattern for sheet-store
+- `src/components/chat/MemberPanel.tsx` — slide-in panel pattern for SheetPanel
+- `src/components/layout/AppLayout.tsx` — where new panels integrate
+- `src/admin/adminApi.ts` — `useAuthStore.getState()` pattern for sheetApi.ts
+- `src/lib/matrix/messaging.ts` — `sendTextMessage()` reused unchanged for roll output
+- Matrix Client-Server API — `/account/whoami`: https://spec.matrix.org/v1.11/client-server-api/#get_matrixclientv3accountwhoami
+- CouchDB HTTP API (_rev, upsert pattern): https://docs.couchdb.org/en/stable/api/document/common.html
+- Podman network documentation: https://docs.podman.io/en/latest/markdown/podman-network.1.html
+- SR5 Core Rulebook — dice pool mechanics (hits = 5+, glitch = >half 1s)
 
 ---
-*Architecture research for: ShadowrunMatrixClient v1.1 integration*
-*Researched: 2026-02-23*
+
+*Architecture research for: ShadowrunMatrixClient v1.2 — Runner Sheets & Dice*
+*Researched: 2026-03-06*

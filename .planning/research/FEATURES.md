@@ -364,3 +364,562 @@ v1.1 adds three feature categories:
 
 *Feature research for: ShadowrunMatrixClient v1.1 — Content, Profiles and Admin*
 *Researched: 2026-02-23 (updated with cross-file consistency fixes)*
+
+---
+---
+
+# Feature Research — v1.2 Addendum: Runner Sheets and Dice
+
+**Domain:** In-app tabletop RPG character sheets and dice rolling — Shadowrun 5e and 6e
+**Researched:** 2026-03-06
+**Confidence:** MEDIUM (SR5/SR6 rules well-established in community; official PDFs not directly accessible; field lists cross-referenced across multiple community sources and digital implementations)
+
+---
+
+## Scope Note
+
+This addendum covers **only the new v1.2 features**: SR5/SR6 character sheet data model, dice mechanics, dice roll display format, cross-user sheet access, and GM designation. Existing v1.1 features are not reconsidered. The sheet backend (CouchDB + Node middleware) is architecture scope, not feature scope — this file focuses on what the UI must expose and what data fields the schema must contain.
+
+---
+
+## SR5 vs SR6 System Overview
+
+### Shared Foundation (Both Editions)
+
+Both editions use a **d6 dice pool** system:
+- Pool = Attribute + Skill (+ modifiers)
+- Each die showing **5 or 6** = 1 hit
+- **Glitch:** More than half the dice in the pool show 1s (e.g., 3+ ones on a 5-die pool)
+- **Critical Glitch:** Glitch condition AND zero hits rolled
+- Tests succeed by meeting or beating a threshold number of hits; opposed tests compare hit totals
+
+### SR5 Limits (edition-specific)
+
+Limits cap the maximum number of hits that count from any roll:
+- **Physical Limit** = `floor((STR×2 + BOD + REA) / 3)` (round up)
+- **Mental Limit** = `floor((LOG×2 + INT + WIL) / 3)` (round up)
+- **Social Limit** = `floor((CHA×2 + WIL + Essence) / 3)` (round up)
+- Each skill is associated with one limit type; excess hits above the limit are discarded
+- Edge in SR5 can temporarily bypass limits
+
+### SR6 Edge (edition-specific)
+
+SR6 replaces the limits system with a fluid **Edge economy**:
+- No hit caps on rolls (limits removed entirely)
+- Edge is a numeric attribute with a natural maximum (typically 4–7 based on character build)
+- Edge accumulates and depletes during play; players gain edge from gear advantage, situational positioning, and GM awards
+- Edge is spent on a menu of actions — one expenditure per action:
+  - 1 Edge: Reroll one die; add 1 to any die result
+  - 2 Edge: Reroll up to 3 dice; negate one opponent's hit
+  - 3 Edge: Add 1 automatic hit; add dice equal to Edge rating to pool
+  - 4 Edge: Heal 1 Stun box; count 2s as glitch dice for target
+  - 5 Edge: Heal 1 Physical box; make a critical glitch worse
+- Gear Attack Rating vs Defense Rating comparison generates edge at start of action (if AR exceeds DR by 4+, attacker gains 1 edge; if DR exceeds AR by 4+, defender gains 1 edge)
+
+**Implementation implication:** SR6 does not need a limit cap in the dice roller but does need an Edge tracker with spend/gain UI. SR5 needs a limit applied to the hit count before displaying the result.
+
+---
+
+## SR5 Complete Data Model
+
+### Primary Attributes (8 core)
+
+| Attribute | Abbreviation | Description | Typical Range |
+|-----------|-------------|-------------|---------------|
+| Body | BOD | Physical toughness, damage resistance | 1–6 (racially modified) |
+| Agility | AGI | Fine motor control, ranged/melee accuracy | 1–6 |
+| Reaction | REA | Reflexes, dodge, initiative contribution | 1–6 |
+| Strength | STR | Melee damage, carrying capacity | 1–6 |
+| Willpower | WIL | Mental fortitude, resist spells | 1–6 |
+| Logic | LOG | Technical skills, hacking, knowledge | 1–6 |
+| Intuition | INT | Perception, initiative contribution | 1–6 |
+| Charisma | CHA | Social skills, social limit | 1–6 |
+
+### Special Attributes (4 conditional)
+
+| Attribute | Abbreviation | Who Has It | Notes |
+|-----------|-------------|------------|-------|
+| Edge | EDG | Everyone | Luck pool; 1–7; spent for rerolls and limit bypass |
+| Magic | MAG | Magically Awakened only | Powers spells, adept powers; lost with essence damage |
+| Resonance | RES | Technomancers only | Powers complex forms and sprites |
+| Essence | ESS | Everyone | Starts at 6.0; decreases with cyberware/bioware; affects Social Limit |
+
+**Note:** Characters who are neither Awakened nor Technomancers have Magic=0 and Resonance=0 and these fields should be hidden or shown as N/A on the sheet.
+
+### Derived Values (SR5 only)
+
+| Value | Formula | Notes |
+|-------|---------|-------|
+| Physical Condition Monitor | `8 + ceil(BOD / 2)` | Boxes of physical damage; overflow = death |
+| Stun Condition Monitor | `8 + ceil(WIL / 2)` | Boxes of stun damage; overflow carries to physical at 2:1 |
+| Physical Limit | `ceil((STR×2 + BOD + REA) / 3)` | Caps hits on physical-linked skill rolls |
+| Mental Limit | `ceil((LOG×2 + INT + WIL) / 3)` | Caps hits on mental-linked skill rolls |
+| Social Limit | `ceil((CHA×2 + WIL + Essence) / 3)` | Caps hits on social-linked skill rolls |
+| Initiative | `INT + REA` (+ 1d6 per initiative pass) | Base score without dice; dice added at roll time |
+| Composure | `WIL + CHA` | Social/stress resistance threshold |
+| Judge Intentions | `INT + CHA` | Reading social situations |
+| Memory | `LOG + WIL` | Recall threshold |
+| Lift/Carry | `BOD + STR` | Encumbrance |
+| Wound Modifier | `-1 per 3 boxes of damage filled` | Applied at render; not stored — computed from damage state |
+
+### SR5 Active Skills (complete list by skill group)
+
+**Athletics Group:** Gymnastics (AGI), Running (STR), Swimming (STR)
+
+**Stealth Group:** Disguise (INT), Palming (AGI), Sneaking (AGI)
+
+**Outdoors Group:** Navigation (INT), Survival (WIL), Tracking (INT)
+
+**Firearms Group:** Automatics (AGI), Longarms (AGI), Pistols (AGI), Shotguns (AGI), Sporting Rifles (AGI)
+
+**Close Combat Group:** Blades (AGI), Clubs (AGI), Unarmed Combat (AGI)
+
+**Electronics Group:** Computer (LOG), Hardware (LOG), Software (LOG)
+
+**Cracking Group:** Cybercombat (LOG), Electronic Warfare (LOG), Hacking (LOG)
+
+**Engineering Group:** Aeronautics Mechanic (LOG), Automotive Mechanic (LOG), Industrial Mechanic (LOG), Nautical Mechanic (LOG)
+
+**Biotech Group:** Cybertechnology (LOG), First Aid (LOG), Medicine (LOG)
+
+**Influence Group:** Etiquette (CHA), Leadership (CHA), Negotiation (CHA)
+
+**Con Group:** Con (CHA), Impersonation (CHA), Performance (CHA)
+
+**Conjuring Group (Magic):** Banishing (MAG), Binding (MAG), Summoning (MAG)
+
+**Sorcery Group (Magic):** Counterspelling (MAG), Ritual Spellcasting (MAG), Spellcasting (MAG)
+
+**Enchanting Group (Magic):** Alchemy (MAG), Artificing (MAG), Disenchanting (MAG)
+
+**Tasking Group (Resonance):** Compiling (RES), Decompiling (RES), Registering (RES)
+
+**Standalone skills (no group):** Archery (AGI), Exotic Ranged Weapon (AGI), Heavy Weapons (AGI), Throwing Weapons (AGI), Diving (BOD), Free-Fall (BOD), Escape Artist (AGI), Locksmith (AGI), Perception (INT), Pilot: Aerospace (REA), Pilot: Aircraft (REA), Pilot: Ground Craft (REA), Pilot: Walker (REA), Pilot: Watercraft (REA), Astral Combat (WIL), Assensing (INT)
+
+**Schema implication:** Each skill record needs: `name`, `linkedAttribute`, `rating` (0–12), `specialization` (string or null), `skillGroup` (string or null), `isGrouped` (bool). Unrated skills default 0 (no training — defaulting penalty applies but is handled at roll time, not stored).
+
+---
+
+## SR6 Data Model Changes
+
+### Attributes: Identical to SR5
+
+All 8 primary attributes and special attributes carry over unchanged. The attribute names, abbreviations, and formulas are the same.
+
+### Derived Values (SR6)
+
+SR6 removes limits. The derived values that remain:
+
+| Value | Formula | Notes |
+|-------|---------|-------|
+| Physical Condition Monitor | `8 + ceil(BOD / 2)` | Same as SR5 |
+| Stun Condition Monitor | `8 + ceil(WIL / 2)` | Same as SR5 |
+| Initiative | `INT + REA` | Same as SR5; limits removed from initiative |
+| Composure, Judge Intentions, Memory, Lift/Carry | Same formulas as SR5 | Unchanged |
+| **Edge (current/max)** | Max set at character creation; current tracked dynamically | New: Edge is a spendable resource, not just a rating |
+
+**Physical Limit, Mental Limit, Social Limit are removed in SR6.** They should not appear on SR6 sheets. The edition flag in the data model determines which derived values to calculate and display.
+
+### SR6 Skills (consolidated, ~19 total)
+
+SR6 collapses the ~70 SR5 individual skills into 19 broader skills. Each SR6 skill covers what was a skill group in SR5:
+
+| SR6 Skill | Linked Attribute | Covers (SR5 equivalent) |
+|-----------|-----------------|------------------------|
+| Athletics | AGI | Gymnastics, Running, Swimming, and physical movement |
+| Stealth | AGI | Sneaking, Disguise, Palming |
+| Outdoors | INT | Navigation, Survival, Tracking |
+| Firearms | AGI | Pistols, Automatics, Longarms, Shotguns |
+| Close Combat | AGI | Blades, Clubs, Unarmed Combat |
+| Exotic Weapons | AGI | Exotic Ranged/Melee weapons |
+| Electronics | LOG | Computer, Hardware, Software, Electronic Warfare |
+| Cracking | LOG | Cybercombat, Hacking |
+| Engineering | LOG | All mechanic skills, armorer |
+| Biotech | LOG | First Aid, Medicine, Cybertechnology |
+| Influence | CHA | Etiquette, Leadership, Negotiation, Con, Performance |
+| Con | CHA | Con, Impersonation, Performance (sometimes merged into Influence) |
+| Perception | INT | Perception (standalone) |
+| Piloting | REA | All pilot skills |
+| Conjuring | MAG | Summoning, Binding, Banishing |
+| Sorcery | MAG | Spellcasting, Counterspelling, Ritual Spellcasting |
+| Enchanting | MAG | Alchemy, Artificing, Disenchanting |
+| Astral | WIL | Astral Combat, Assensing |
+| Tasking | RES | Compiling, Decompiling, Registering |
+
+**Schema implication:** The skill list is edition-dependent. The data model should store `edition: "SR5" | "SR6"` at the sheet level and serve the appropriate skill set. Do not conflate SR5 and SR6 skill records in the same schema — they have different cardinality and different grouping.
+
+### SR6 Gear Fields: Attack Rating and Defense Rating
+
+SR6 replaced the SR5 Damage/AP/Availability gear model with simpler fields:
+
+| Field | SR5 Equivalent | Notes |
+|-------|---------------|-------|
+| Attack Rating (AR) | Damage + AP | Ranges: Close/Near/Medium/Far — weapon has different AR at each range |
+| Defense Rating (DR) | Armor value | Cumulative from worn armor and cyberware |
+
+For the sheet, each weapon entry in SR6 needs: `name`, `attackRating` (object with close/near/medium/far values), `availability`, `cost`, `notes`.
+
+---
+
+## Gear and Augmentation Fields
+
+### Weapons (both editions)
+
+| Field | SR5 | SR6 |
+|-------|-----|-----|
+| Name | yes | yes |
+| Damage value | `xP` or `xS` format | removed (replaced by AR) |
+| AP (Armor Penetration) | yes | removed |
+| Attack Rating | n/a | yes (4-value by range) |
+| Accuracy / limit override | yes (weapon accuracy) | removed |
+| Mode (SA/BF/FA) | yes | yes |
+| Recoil compensation | yes | yes |
+| Availability | yes | yes |
+| Cost (nuyen) | yes | yes |
+| Modifications | yes | yes |
+
+### Armor (both editions)
+
+| Field | SR5 | SR6 |
+|-------|-----|-----|
+| Name | yes | yes |
+| Armor value | yes | removed (contributes to Defense Rating) |
+| Defense Rating bonus | n/a | yes |
+| Availability | yes | yes |
+| Modifications | yes | yes |
+
+### Cyberware / Bioware
+
+| Field | Both Editions |
+|-------|--------------|
+| Name | yes |
+| Grade (Standard/Alpha/Beta/Delta) | yes |
+| Essence cost | yes |
+| Rating | yes (if applicable) |
+| Notes / active status | yes |
+
+**Essence tracking:** Starts at 6.0; each installed piece reduces it. Social Limit (SR5) is recalculated whenever Essence changes. Must display to 2 decimal places. Current Essence = 6.0 - sum(all installed cyberware/bioware essence costs).
+
+---
+
+## Condition Monitors (Damage Tracking)
+
+Both editions use the same damage model:
+
+| Track | Boxes | Overflow |
+|-------|-------|----------|
+| Physical | `8 + ceil(BOD/2)` | Excess from Stun (2:1 ratio) and Physical overflow = death |
+| Stun | `8 + ceil(WIL/2)` | Overflow carries to Physical at 2:1 |
+
+- Filled boxes are checked off; each 3 filled = -1 wound modifier to all actions
+- Wound modifier is derived, not stored — compute at render: `floor(total_filled / 3) * -1`
+
+**UI implication:** Condition monitors render as clickable checkbox grids. Clicking a box toggles damage. The current damage state (array of checked box indices or a single integer count) is stored, not the derived wound modifier.
+
+---
+
+## Dice Roll System
+
+### SR5 Roll Mechanics — Complete Logic
+
+```
+Input:
+  pool      = number of d6s to roll (Attribute + Skill + modifiers)
+  limit     = Physical, Mental, or Social (from linked skill type)
+  threshold = 0 (for free hits) or N for a threshold test
+
+Roll:
+  results = array of N random d6 values (1–6)
+
+Calculate:
+  hits          = count(results where value >= 5)
+  ones          = count(results where value == 1)
+  is_glitch     = ones > floor(pool / 2)
+  is_crit_glitch = is_glitch && hits == 0
+  applied_hits  = min(hits, limit)   // limit cap
+  net_hits      = applied_hits - threshold  // success margin
+
+Display:
+  - All dice values shown (sorted or unsorted)
+  - Hits highlighted (5s and 6s in one color)
+  - 1s highlighted (in warning/red color)
+  - applied_hits shown (with notation if capped by limit)
+  - Glitch warning shown if is_glitch
+  - Critical glitch warning shown if is_crit_glitch
+  - Net hits shown if threshold > 0
+```
+
+### SR6 Roll Mechanics — Complete Logic
+
+```
+Input:
+  pool      = number of d6s to roll (same composition as SR5)
+  threshold = 0 or N (no limit parameter — limits removed)
+  edge_spent = number (if player spent edge on this roll)
+
+Roll:
+  results = array of N random d6 values (1–6)
+
+Calculate:
+  hits          = count(results where value >= 5)
+  ones          = count(results where value == 1)
+  is_glitch     = ones > floor(pool / 2)
+  is_crit_glitch = is_glitch && hits == 0
+  // No limit cap applied
+  net_hits      = hits - threshold
+
+Display:
+  - Same dice display as SR5
+  - No "limited by X" notation (no limit exists)
+  - Edge current value shown (if spent, show new value)
+  - Glitch and critical glitch same as SR5
+```
+
+### Dice Roll Result Display Format
+
+A roll result posted to chat should contain all of the following in a single structured message:
+
+```
+[DICE ROLL] Pistols + Agility  (pool: 9, limit: 5)
+▌ Results: 6 3 5 1 2 5 1 4 6
+▌ Hits: 4  |  1s: 2  |  Pool: 9
+▌ Limit applied: 4 hits (limit 5 — not capped)
+▌ GLITCH — more than half the dice showed 1s
+▌ Net: 4 hits vs threshold 3 → SUCCESS (+1)
+```
+
+For a critical glitch:
+```
+[DICE ROLL] Hacking + Logic  (pool: 5, limit: 4)
+▌ Results: 1 1 3 1 2
+▌ Hits: 0  |  1s: 3  |  Pool: 5
+▌ !! CRITICAL GLITCH — zero hits, majority ones
+```
+
+**SR6 variant** (no limit line, shows edge if spent):
+```
+[DICE ROLL] Firearms + Agility  (pool: 9)
+▌ Results: 6 3 5 1 2 5 1 4 6
+▌ Hits: 4  |  1s: 2  |  Pool: 9
+▌ Edge spent: 1  |  Edge remaining: 3
+```
+
+**CRT terminal aesthetic:** Use phosphor green for the header, dim green for result lines, bright green for hit dice, amber/yellow for 1s, red bold for GLITCH/CRITICAL GLITCH. Matrix event type: `net.shadowrun.dice_roll`.
+
+---
+
+## Feature Landscape
+
+### Table Stakes (Users Expect These for an In-App Sheet)
+
+| Feature | Why Expected | Complexity | Notes |
+|---------|--------------|------------|-------|
+| View own character sheet in-app | Any group tool that tracks character data must show it in the interface. Going to Chummer or a PDF to check your own Agility is not acceptable once a sheet panel exists. | MEDIUM | Panel component with tabbed sections: Attributes, Skills, Derived, Gear. Own sheet is editable; edits save to CouchDB via authenticated Node middleware. |
+| Edit own sheet attributes and skills | Sheet data changes after every session (karma spends, augmentations). Manual data entry must be fast and reliable. | MEDIUM | Inline number inputs for attribute ratings, clamped to valid range (1–racial max). Skill list with rating inputs and optional specialization text. Autosave or explicit save button. |
+| Dice roll from any skill | Clicking a skill should produce a roll — this is the core RPG interaction. Opening a separate dice app to roll breaks immersion. | HIGH | Click handler on each skill row → dice roll dialog pre-populated with pool (Attribute + Skill rating). |
+| Dice roll dialog with pool preview | Player needs to see the pool before rolling and add situational modifiers. | MEDIUM | Modal or inline dialog: shows calculated pool (e.g., "Pistols 4 + AGI 5 = 9 dice"), +/- buttons for boni/mali (wound modifier auto-applied from sheet), roll button. |
+| Post roll result to current chat room | The roll must be visible to all players. A private roll that only you see is useless for a trust-based RPG group. | MEDIUM | On roll confirm, send Matrix event `net.shadowrun.dice_roll` to current room with structured result. Must render as a rich message in chat timeline. |
+| Hits / glitch / critical glitch display | These are the three outcomes of every SR roll. Missing any of them means the result is incomplete. | MEDIUM | All three must be computed and displayed in the chat post. Glitch and critical glitch shown as prominent colored warnings. |
+| View other runners' sheets (read-only) | Party coordination requires knowing allies' capabilities. "Can Ghost pick that lock?" needs a visible Locksmith rating. | MEDIUM | Any room member can open any other member's sheet in read-only mode. No edit controls rendered. Triggered from member panel click → sheet view. |
+| Edition selection (SR5 vs SR6) | Groups play one edition or the other; the dice math and sheet fields differ. A sheet for the wrong edition is unusable. | LOW | Per-sheet `edition` field set at sheet creation. Determines which derived values and skill set to show. Cannot be changed after creation without data migration. |
+
+### Differentiators (Competitive Advantage)
+
+| Feature | Value Proposition | Complexity | Notes |
+|---------|-------------------|------------|-------|
+| Condition monitor as clickable grid | Clicking boxes to track damage is tactile and immediate — far better than typing numbers. Standard in every quality VTT implementation. | MEDIUM | Grid of checkboxes rendered from derived box count. Click to toggle. Current filled count stored, wound modifier computed. SR5 and SR6 use same formula. |
+| Wound modifier auto-applied to roll | Forgetting wound penalties is a common error at the table. Auto-applying them to the roll pool removes a source of mistakes and player frustration. | LOW | At roll dialog build time, compute current wound modifier from damage state and subtract from displayed pool. Show the breakdown: "Pistols 4 + AGI 5 – 1 wound = 8 dice". |
+| SR5 limit auto-applied and shown | Limit capping is easy to forget. Showing it in the roll result (and visually distinguishing capped from uncapped hits) prevents disputes. | LOW | Compute and display in roll result. Show both raw hits and applied hits when they differ: "6 hits, limited to 5". |
+| SR6 Edge tracker with spend/gain UI | Edge is the primary tactical resource in SR6; it changes every round. An inline tracker with +/– buttons is essential for the edition. | MEDIUM | Persistent counter in sheet header. Spend edge: decrement. Gain edge: increment (capped at max). Edge spent on a roll decremented before posting result. |
+| GM can edit any sheet | GMs make corrections, apply consequences, award improvements. Without GM edit access, the GM has to ask players to make their own corrections. | MEDIUM | GM designation stored per room in backend. If current user is GM for current room, sheet renders in edit mode for any user's sheet. Non-GM users see read-only for others. |
+| Specialization bonus shown in pool | SR5/SR6 specializations give +2 dice. A specialization indicator on a skill row that auto-adds the bonus when selected prevents forgetting the bonus. | LOW | Skill row toggle: select specialization → pool auto-adds 2. Specialization name shown in roll post. |
+| Archetype/role display | Showing "Street Samurai" or "Decker" next to the runner's name on their sheet makes party roles legible at a glance. | LOW | Read from existing `net.shadowrun.runner_dossier` account data (`role` field). Display in sheet header. No new data storage needed. |
+
+### Anti-Features (Commonly Requested, Often Problematic)
+
+| Feature | Why Requested | Why Problematic | Alternative |
+|---------|---------------|-----------------|-------------|
+| Full character creation / point-buy builder | Having a full chargen tool in-app would be convenient | Chargen is a separate problem domain with complex validation (priority tables, karma math, racial modifiers, quality interactions). Building it is 10x the scope of a sheet viewer. Chummer5 and OMAE already exist for this. | Import sheet data from Chummer (JSON export) or enter manually. Sheet is a record of a built character, not a builder. |
+| Automatic combat resolution | "Roll attack AND defense AND compare in one button" | Two-party mechanics require simultaneous input from attacker and defender. Automating this creates a pacing/control problem (who presses the button?). | Roll dice individually per actor; GM adjudicates hits vs defense verbally as normal. |
+| Spell list / adept power list full management | Mages and adepts have complex spell lists with Force ratings | Spell management is deep domain logic with interactions (drain, sustaining, counterspelling). A simple text/notes section covering magic gear is sufficient. | Store spells as a text notes field or a simple name+rating list. Full spell resolution stays at the table. |
+| Karma / nuyen ledger with full transaction history | Audit trail for character advancement | High complexity, low value — the GM and players track advancement informally in a private trusted group. | Store current karma available + total earned + current nuyen as simple integers on the sheet. |
+| Initiative tracking / combat turn order | Centralizing initiative in the client | Requires real-time synchronization across all clients, conflict resolution, GM override. Significantly out of scope. | Roll initiative as a dice roll posted to chat; GM tracks order verbally or on a separate notepad. |
+| Auto-calculations for all weapon stats | Compute DV, modified recoil, etc. | Requires a full weapon database with all SR5/SR6 gear tables. Maintaining accuracy over edition errata is unsustainable. | Store weapon stats as typed-in values. Players enter the numbers from their book/Chummer sheet. |
+
+---
+
+## Feature Dependencies
+
+```
+[Character Sheet Service — CouchDB + Node middleware]
+    └──required by──> [View Own Sheet]
+    └──required by──> [Edit Own Sheet]
+    └──required by──> [View Other Runners' Sheets]
+    └──required by──> [GM Edit Any Sheet]
+    └──required by──> [Condition Monitor tracking]
+    └──required by──> [Edge tracker (SR6)]
+
+[Sheet Panel — SheetPanel component]
+    └──required by──> [Dice Roll Dialog]  (needs attribute/skill values to build pool)
+    └──required by──> [Wound Modifier Auto-Apply]  (reads damage state)
+    └──required by──> [Condition Monitor UI]
+    └──required by──> [Edge tracker UI (SR6)]
+
+[Dice Roll Dialog — DiceRollDialog component]
+    └──required by──> [Post Roll Result to Chat]
+    └──requires──> [Sheet Panel data]  (pool construction)
+    └──requires──> [SR5/SR6 dice math logic]
+
+[SR5/SR6 dice math — pure function module]
+    └──required by──> [Dice Roll Dialog]
+    └──required by──> [Roll Result Chat Message renderer]
+    └──required by──> [Glitch / Critical Glitch detection]
+
+[Matrix event type net.shadowrun.dice_roll]
+    └──required by──> [Post Roll Result to Chat]
+    └──required by──> [Roll Result Chat Message renderer]  (incoming events)
+    └──requires──> [Chat timeline handler extended]  (to render new event type)
+
+[GM designation per room — backend storage]
+    └──required by──> [GM Edit Any Sheet]
+    └──required by──> [Sheet Panel edit mode gating]
+
+[Edition flag (SR5/SR6) — per sheet]
+    └──required by──> [Limit calculation (SR5 only)]
+    └──required by──> [Edge tracker (SR6 only)]
+    └──required by──> [Correct skill list rendering]
+    └──required by──> [Dice roll dialog limit/edge display]
+```
+
+### Dependency Notes
+
+- **The dice math module must be edition-aware.** SR5 rolls apply a limit to the hit count; SR6 rolls do not. Pass `edition` and `limit` (or `null` for SR6) into the roll function. The function returns a structured result object consumed by both the dialog and the chat post formatter.
+
+- **Roll result must post to current room.** The dice roll dialog needs to know which Matrix room is currently active. Pull from the room store (already in Zustand). The Matrix send call uses the existing messaging infrastructure — same `client.sendEvent()` pattern as other custom events.
+
+- **Cross-user sheet access requires the middleware to enforce permissions.** The Node/CouchDB middleware must:
+  - Allow any authenticated user to READ any sheet in a room they belong to
+  - Restrict WRITE to the sheet owner and designated GM for that room
+  - Store GM designation per `roomId → userId` mapping (not per-sheet — GM role is room-scoped)
+
+- **Condition monitor state is write-heavy.** Every time a player takes damage, a CouchDB write fires. Design the schema so damage state is a small sub-object, not the entire sheet. Consider debouncing writes (500ms) to avoid flooding on rapid box-ticking.
+
+- **SR5 Social Limit depends on Essence.** When cyberware is added/removed and Essence changes, Social Limit must recompute. Derive at render time from current sheet values; do not store derived values in the database.
+
+- **The dice roll dialog must be launchable without a sheet.** Some players may not have a sheet created yet, or may want to roll a quick pool without a character. Provide a "freeform" roll path: enter pool size and limit manually, no sheet required. This also unblocks testing the dice system before sheet persistence is built.
+
+---
+
+## MVP Definition
+
+### Launch With (v1.2 — all of these)
+
+**Sheet Backend:**
+- [ ] CouchDB + Node middleware, containerized alongside Synapse — sheet data persistence
+- [ ] Matrix token auth on middleware — same credentials as chat, no new login
+- [ ] Per-sheet `edition` field — determines skill list and derived value rendering
+
+**Sheet Panel:**
+- [ ] Primary attributes (8 core) — view and edit own sheet
+- [ ] Special attributes (Edge/Magic/Resonance/Essence) — conditionally shown
+- [ ] SR5: Physical/Mental/Social limits computed and displayed
+- [ ] SR6: Edge tracker with current/max display and +/– spend/gain controls
+- [ ] Skills list with rating and specialization — own sheet editable
+- [ ] Physical and Stun condition monitors as clickable grids
+- [ ] Derived values computed and displayed (condition monitor sizes, wound modifier)
+- [ ] Gear section — weapons, armor, cyberware as simple name+stats lists
+- [ ] Read-only view of any room member's sheet (triggered from member panel)
+
+**Dice Rolling:**
+- [ ] Click any skill row → dice roll dialog with auto-calculated pool
+- [ ] Boni/mali modifier input in dialog — wound modifier auto-applied from sheet
+- [ ] SR5: limit auto-applied, shown in dialog and result
+- [ ] SR6: no limit cap; edge spent shown
+- [ ] Hits / glitch / critical glitch computed and displayed
+- [ ] Post full result to current room as `net.shadowrun.dice_roll` Matrix event
+- [ ] Roll result renders as rich chat message with CRT aesthetic
+
+**Access Control:**
+- [ ] GM designation per room stored in backend
+- [ ] GM can edit any sheet in rooms where they are designated GM
+- [ ] Non-GM users see read-only for sheets they do not own
+
+### Add After Validation (v1.2.x)
+
+- [ ] Freeform roll dialog (pool + limit entered manually, no sheet required) — unblocks ad-hoc rolls
+- [ ] Initiative roll shortcut (INT + REA + 1d6 for SR5, same for SR6) — common table action
+- [ ] Clickable attribute cells → roll against attribute-only pool — useful for raw resistance tests
+- [ ] SR6 Attack Rating / Defense Rating comparison for edge generation — tactical edge tracking
+
+### Future Consideration (v2+)
+
+- [ ] JSON import from Chummer5 export — would eliminate manual data entry for SR5 sheets
+- [ ] Dice roll history log per character — audit of past rolls
+- [ ] Custom roll presets (save "Stealth + AGI + specialization" as a named button) — QoL after the system is stable
+
+---
+
+## Feature Prioritization Matrix
+
+| Feature | User Value | Implementation Cost | Priority |
+|---------|------------|---------------------|----------|
+| SR5/SR6 dice math module | HIGH (foundation) | LOW | P1 |
+| Freeform dice roll dialog | HIGH | LOW | P1 (can ship before sheet is built) |
+| Post roll result to chat | HIGH | LOW | P1 |
+| Sheet backend (CouchDB + middleware) | HIGH (foundation) | HIGH | P1 |
+| Sheet panel — attributes + skills (own) | HIGH | MEDIUM | P1 |
+| Condition monitor grids | HIGH | MEDIUM | P1 |
+| Read-only sheet view for others | HIGH | LOW | P1 (once own sheet works) |
+| SR5 limits — computed + applied | HIGH | LOW | P1 |
+| SR6 Edge tracker | HIGH (SR6 groups) | LOW | P1 |
+| GM designation + edit access | MEDIUM | MEDIUM | P1 |
+| Wound modifier auto-apply to pool | MEDIUM | LOW | P1 |
+| Gear section (weapons/armor/cyber) | MEDIUM | MEDIUM | P1 |
+| Glitch / critical glitch detection | HIGH | LOW | P1 |
+| Initiative roll shortcut | MEDIUM | LOW | P2 |
+| Attribute-click roll (no skill) | LOW | LOW | P2 |
+| SR6 AR vs DR edge generation | LOW | MEDIUM | P3 |
+| Chummer JSON import | HIGH | HIGH | P3 (separate project) |
+| Roll history log | LOW | MEDIUM | P3 |
+
+**Priority key:**
+- P1: Must have for v1.2 launch
+- P2: Add if time allows, no new phase needed
+- P3: Defer to v2
+
+---
+
+## Competitor / Reference Feature Analysis
+
+| Feature | Foundry VTT (SR6 system) | Roll20 SR5 Sheet | This Client's Approach |
+|---------|--------------------------|------------------|------------------------|
+| Attribute display | Full sheet with derived values | Form-fillable sheet | Tabbed panel inside existing Matrix client UI |
+| Skill roll | Click skill → auto-roll dialog | Macro-based rolls | Click skill row → pre-populated dialog → post to Matrix room |
+| Condition monitors | Clickable boxes, updates sheet | Checkbox grid | Same clickable grid pattern; state persists to CouchDB |
+| Glitch detection | Automated in roll output | Partially automated (Roll20 has limitations with conditional formatting) | Fully computed in pure function; displayed in rich chat message |
+| Limits (SR5) | Applied automatically | Applied but requires correct sheet data | Derived from attributes, auto-applied in roll logic |
+| Edge (SR6) | Tracker with spend actions | Sheet field only | +/– tracker with roll integration; spend recorded in roll post |
+| Cross-user access | GM and player roles per system | All players see all sheets | Room-scoped GM designation; all members read-only, owner + GM edit |
+| Storage | Local Foundry world data | Roll20 server | CouchDB behind authenticated Node middleware, co-hosted with Synapse |
+
+---
+
+## Sources
+
+- SR5 Attributes and Derived Values: https://shadowrun-5th-srd.fandom.com/wiki/Attributes (MEDIUM confidence — community wiki, cross-referenced with multiple sources)
+- SR5 Dice Mechanics: https://shadowrun-5th-srd.fandom.com/wiki/Dice_Mechanics (MEDIUM confidence)
+- SR5 Limits: https://shadowrun-5th-srd.fandom.com/wiki/Tests_and_Limits (MEDIUM confidence)
+- SR6 Edge system overview: https://www.shadowrunsixthworld.com/shadowrun-sixth-world-faq/ (MEDIUM confidence — official publisher FAQ)
+- SR6 Edge actions cheat sheet: https://cheatography.com/blmage/cheat-sheets/shadowrun-edge-actions/ (LOW confidence — community-authored)
+- SR6 skill list: https://www.shadowrunsixthworld.com/skill-sets/ (MEDIUM confidence — official publisher site)
+- SR5→SR6 skill mapping: https://forums.shadowruntabletop.com/index.php?topic=29918.0 (LOW confidence — community forum)
+- SR6 Attack Rating / Defense Rating changes: cohost.org/Jama/post/1297556-sr5e-6e-changes (LOW confidence — single community post, cross-referenced with forum discussion)
+- SR5 condition monitors / wound modifiers: http://projects.dungeonsanddecimals.com/websites/shadowrun/Combat/damageAndHealing.html (LOW confidence — community reference)
+- Chummer5a (SR5 digital character tool, open source reference): https://github.com/chummer5a/chummer5a (MEDIUM confidence — well-maintained open source project, verifiable field names)
+- Foundry VTT SR6 system (digital implementation reference): https://foundryvtt.com/packages/shadowrun6-eden (MEDIUM confidence)
+- Roll20 SR6 dice macro with glitch detection: https://app.roll20.net/forum/post/8771370/ (LOW confidence — community implementation, shows standard display pattern)
+
+---
+
+*Feature research for: ShadowrunMatrixClient v1.2 — Runner Sheets and Dice*
+*Researched: 2026-03-06*

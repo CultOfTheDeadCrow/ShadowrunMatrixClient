@@ -25,6 +25,7 @@ export interface DiceRollDialogProps {
 export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
   const [modifier, setModifier] = useState(0)
   const [rolling, setRolling] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
 
   const activeRoomId = useRoomStore((s) => s.activeRoomId)
   const userId = useAuthStore((s) => s.userId)
@@ -89,7 +90,7 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
         msgtype: 'm.text',
         body,
       })
-      onClose()
+      setResult(body)
     } finally {
       setRolling(false)
     }
@@ -174,33 +175,50 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
 
         <hr className="dice-divider" />
 
+        {/* Result (shown after roll) */}
+        {result && (
+          <div className="dice-result">{result}</div>
+        )}
+
         {/* Footer */}
         <div className="dice-footer">
-          <button
-            className="dice-btn dice-btn--cancel"
-            onClick={onClose}
-            disabled={rolling}
-            {...glitchCancel}
-          >
-            [CANCEL]
-          </button>
-
-          {!activeRoomId ? (
-            <button
-              className="dice-btn dice-btn--roll dice-no-channel"
-              disabled
-            >
-              [NO ACTIVE CHANNEL]
-            </button>
-          ) : (
+          {result ? (
             <button
               className="dice-btn dice-btn--roll"
-              onClick={() => void handleRoll()}
-              disabled={rolling}
-              {...(!rolling ? glitchRoll : {})}
+              onClick={onClose}
+              {...glitchRoll}
             >
-              {rolling ? '[ROLLING...]' : '[ROLL]'}
+              [CLOSE]
             </button>
+          ) : (
+            <>
+              <button
+                className="dice-btn dice-btn--cancel"
+                onClick={onClose}
+                disabled={rolling}
+                {...glitchCancel}
+              >
+                [CANCEL]
+              </button>
+
+              {!activeRoomId ? (
+                <button
+                  className="dice-btn dice-btn--roll dice-no-channel"
+                  disabled
+                >
+                  [NO ACTIVE CHANNEL]
+                </button>
+              ) : (
+                <button
+                  className="dice-btn dice-btn--roll"
+                  onClick={() => void handleRoll()}
+                  disabled={rolling}
+                  {...(!rolling ? glitchRoll : {})}
+                >
+                  {rolling ? '[ROLLING...]' : '[ROLL]'}
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
