@@ -31,7 +31,7 @@
 
 ## v1.2 Runner Sheets & Dice
 
-- [ ] **Phase 11: Sheet Backend Service** — CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse
+- [x] **Phase 11: Sheet Backend Service** — CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse (completed 2026-03-07)
 - [ ] **Phase 12: Character Sheet Panel** — In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others
 - [ ] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets
 - [ ] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5/SR6 math (hits, glitch, crit glitch, limit) → result posted to active chat room
@@ -40,7 +40,7 @@
 
 **Goal:** CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse
 **Depends on:** Phase 10
-**Plans:** 1/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 11-01-PLAN.md — Node service source files (Express + nano + auth cache) + test.sh (Wave 1)

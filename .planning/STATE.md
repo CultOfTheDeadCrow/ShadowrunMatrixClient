@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
-stopped_at: Completed 11-sheet-backend-service 11-01-PLAN.md
-last_updated: "2026-03-07T06:24:27.359Z"
+stopped_at: Completed 11-sheet-backend-service 11-03-PLAN.md
+last_updated: "2026-03-07T06:27:30.123Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 3
   percent: 0
 ---
 
@@ -69,6 +69,8 @@ Progress: [░░░░░░░░░░] 0% (v1.2)
 | Phase 10 P02 | 256 | 2 tasks | 2 files |
 | Phase 10-admin-dashboard P04 | 2 | 1 tasks | 0 files |
 | Phase 11-sheet-backend-service P01 | 107 | 2 tasks | 8 files |
+| Phase 11-sheet-backend-service P02 | 70 | 1 tasks | 1 files |
+| Phase 11-sheet-backend-service P03 | 240 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -197,6 +199,9 @@ Recent decisions affecting current work:
 - [Phase 10]: Inline type-change: optimistic update + sendStateEvent; reverts on error; sidebar re-groups via existing room-store sync listener
 - [Phase 10-admin-dashboard]: Pre-existing Vite chunk size advisory (Matrix SDK WASM ~5.5MB) confirmed not a new issue — build verified clean
 - [Phase 11-sheet-backend-service]: CommonJS throughout sheet-service (no ESM); native fetch for Synapse calls; 412-tolerant CouchDB ensureDb(); upsert via _rev fetch then insert; GET /sheets has no GM gate (Phase 13); validateToken() deletes stale cache on Synapse rejection
+- [Phase 11-sheet-backend-service]: Named Podman network (shadowrun-net) enables container DNS — sheet service reaches CouchDB/Synapse by container hostname (11-02)
+- [Phase 11-sheet-backend-service]: sheets/api.ts uses clearAuth() not logout() on 401 — plan had wrong method name; clearAuth() matches actual auth-store API
+- [Phase 11-sheet-backend-service]: sheetFetch() follows synapseAdminFetch pattern: raw fetch() + Bearer token from useAuthStore.getState() + VITE_SHEET_SERVICE_URL env base URL
 
 ### v1.1 Pre-Phase Context
 
@@ -238,8 +243,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07T06:24:27.358Z
-Stopped at: Completed 11-sheet-backend-service 11-01-PLAN.md
+Last session: 2026-03-07T06:27:30.121Z
+Stopped at: Completed 11-sheet-backend-service 11-03-PLAN.md
 Resume file: None
 
 ---
