@@ -31,6 +31,7 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
   const selfId = getMatrixClient()?.getUserId() ?? null
   const isOwn = userId === selfId
   const isGm = useAuthStore((s) => s.isGm)
+  const isGmChecked = useAuthStore((s) => s.isGmChecked)
 
   // Store selectors — granular, one selector per value
   const sheet = useSheetStore((s) => s.sheetsByUserId[userId])
@@ -185,7 +186,7 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
           <div className="sheet-header-userid">{userId}</div>
         </div>
         <div className="sheet-header-actions">
-          {mode === 'view' && (isOwn || isGm) && (
+          {mode === 'view' && (isOwn || (isGmChecked && isGm)) && (
             <button className="sheet-btn" {...glitchEdit} onClick={handleEditClick}>[EDIT]</button>
           )}
           {mode === 'edit' && (

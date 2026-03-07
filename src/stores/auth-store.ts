@@ -11,6 +11,7 @@ interface AuthState {
   isAuthenticated: boolean
   isAdmin: boolean
   isGm: boolean
+  isGmChecked: boolean
   setAuth: (session: MatrixSessionData) => void
   clearAuth: () => void
   setIsAdmin: (v: boolean) => void
@@ -28,6 +29,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isAdmin: false,
       isGm: false,
+      isGmChecked: false,
       setAuth: (session) =>
         set({
           accessToken: session.accessToken,
@@ -45,6 +47,7 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
           isAdmin: false,
           isGm: false,
+          isGmChecked: false,
         }),
       setIsAdmin: (v) => set({ isAdmin: v }),
       setIsGm: (v) => set({ isGm: v }),
@@ -56,7 +59,7 @@ export const useAuthStore = create<AuthState>()(
           const member = room.getMember(selfId)
           return (member?.powerLevel ?? 0) >= 50
         })
-        set({ isGm: gm })
+        set({ isGm: gm, isGmChecked: true })
       },
     }),
     {
