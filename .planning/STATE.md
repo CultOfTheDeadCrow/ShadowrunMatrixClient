@@ -4,7 +4,7 @@ milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
 stopped_at: Completed 14-dice-roll-system-03-PLAN.md
-last_updated: "2026-03-07T21:25:52.728Z"
+last_updated: "2026-03-07T21:27:39.046Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 4
