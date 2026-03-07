@@ -40,10 +40,12 @@
 
 **Goal:** CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse
 **Depends on:** Phase 10
-**Plans:** 0 plans
+**Plans:** 3 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 11 to break down)
+- [ ] 11-01-PLAN.md — Node service source files (Express + nano + auth cache) + test.sh (Wave 1)
+- [ ] 11-02-PLAN.md — dev-server.sh extended for three-container Podman stack (Wave 2)
+- [ ] 11-03-PLAN.md — React client module src/lib/sheets/api.ts + env var (Wave 2, parallel)
 
 ---
 
@@ -90,4 +92,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-07 — v1.2 phases 11–14 added*
+*Last updated: 2026-03-07 — Phase 11 planned (3 plans, 2 waves)*
