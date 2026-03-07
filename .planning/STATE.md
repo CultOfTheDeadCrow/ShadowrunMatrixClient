@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
-status: defining_requirements
-stopped_at: —
-last_updated: "2026-03-06"
-last_activity: 2026-03-06 — Milestone v1.2 started; defining requirements
+status: Defining requirements
+stopped_at: Phases 11-14 defined; discussing Phase 11 context
+last_updated: "2026-03-07T05:50:12.280Z"
+last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
-  total_phases: 0
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_phases: 14
+  completed_phases: 10
+  total_plans: 38
+  completed_plans: 38
   percent: 0
 ---
 
@@ -222,6 +222,10 @@ Recent decisions affecting current work:
 - Room deletion is asynchronous — returns `delete_id`; poll `delete_status` before refreshing list and showing success
 - Use raw `fetch()` for Synapse Admin API (not `client.http.authedRequest` — wrong path prefix)
 
+### Roadmap Evolution
+
+- Phases 11–14 added (2026-03-07): Sheet Backend Service, Character Sheet Panel, Cross-User Viewing & GM Access, Dice Roll System
+
 ### Pending Todos
 
 None.
@@ -232,9 +236,9 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-02-24
-Stopped at: 10-03-PLAN.md complete — 2 tasks done (UsersPanel created, isAdmin flag and [SYSOP] StatusBar link wired)
-Resume file: .planning/phases/10-admin-dashboard/10-04-PLAN.md (admin polish/final)
+Last session: 2026-03-07T05:50:12.254Z
+Stopped at: Phases 11-14 defined; discussing Phase 11 context
+Resume file: .planning/phases/11-sheet-backend-service/
 
 ---
 *Last updated: 2026-02-23 (07-04 complete — Phase 7 Media Foundation fully verified; all 5 MEDIA requirements satisfied)*
