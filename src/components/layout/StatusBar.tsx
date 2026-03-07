@@ -5,6 +5,8 @@ import { PresenceGlow } from '@/components/presence/PresenceGlow'
 import { PresenceSelector } from '@/components/presence/PresenceSelector'
 import { useCRTToggle } from '@/hooks/useCRTToggle'
 import { useDossierStore } from '@/stores/dossier-store'
+import { useSheetStore } from '@/stores/sheet-store'
+import { useGlitchHover } from '@/hooks/useGlitchHover'
 import '@/admin/admin.css'
 
 export function StatusBar() {
@@ -14,6 +16,8 @@ export function StatusBar() {
   const ownPresence = usePresenceStore((s) => s.ownPresence)
   const { crtEnabled, toggleCRT } = useCRTToggle()
   const { open: openDossier } = useDossierStore()
+  const { open: openSheet } = useSheetStore()
+  const glitchSheet = useGlitchHover(350)
 
   const isReconnecting = syncState === 'RECONNECTING' || syncState === 'ERROR'
 
@@ -40,6 +44,14 @@ export function StatusBar() {
           [CRT {crtEnabled ? 'ON' : 'OFF'}]
         </button>
         <PresenceSelector />
+        <button
+          className="status-sheet-btn"
+          onClick={() => userId && openSheet(userId)}
+          title="Open character sheet"
+          {...glitchSheet}
+        >
+          [SHEET]
+        </button>
         <PresenceGlow presence={ownPresence}>
           <span
             className="terminal-dim status-bar-identity"
