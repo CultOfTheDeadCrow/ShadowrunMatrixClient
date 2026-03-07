@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
-stopped_at: Completed 12-sheet-panel-02-PLAN.md
-last_updated: "2026-03-07T10:32:52.086Z"
+stopped_at: Completed 12-sheet-panel-03-PLAN.md
+last_updated: "2026-03-07T10:35:05.185Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -73,6 +73,7 @@ Progress: [░░░░░░░░░░] 0% (v1.2)
 | Phase 11-sheet-backend-service P03 | 240 | 2 tasks | 2 files |
 | Phase 12-sheet-panel P01 | 77 | 2 tasks | 2 files |
 | Phase 12-sheet-panel P02 | 104 | 2 tasks | 2 files |
+| Phase 12-sheet-panel P03 | 50 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -208,6 +209,8 @@ Recent decisions affecting current work:
 - [Phase 12-sheet-panel]: sheet.css at z-index 10002 (above DossierModal at 10001); imported component-local in SheetPanel.tsx
 - [Phase 12-sheet-panel]: sheet-panel--visible applied unconditionally in SheetPanel — AppLayout conditional render means component only mounts when open, so --visible drives CSS slide-in on mount
 - [Phase 12-sheet-panel]: SheetPanel wired into AppLayout after DossierModal at z-index 10002 — above DossierModal portal at 10001
+- [Phase 12-sheet-panel]: MemberRow sub-component defined in same file as MemberPanel for per-instance useGlitchHover(350) without separate file proliferation (12-03)
+- [Phase 12-sheet-panel]: [SHEET] buttons use MemberRow sub-component pattern (e.stopPropagation) and StatusBar component-level hook; same pattern as DeactivateButton (12-03)
 
 ### v1.1 Pre-Phase Context
 
@@ -249,8 +252,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07T10:32:47.903Z
-Stopped at: Completed 12-sheet-panel-02-PLAN.md
+Last session: 2026-03-07T10:35:05.183Z
+Stopped at: Completed 12-sheet-panel-03-PLAN.md
 Resume file: None
 
 ---

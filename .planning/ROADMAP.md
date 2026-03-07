@@ -32,7 +32,7 @@
 ## v1.2 Runner Sheets & Dice
 
 - [x] **Phase 11: Sheet Backend Service** — CouchDB + Node middleware with Matrix token auth, REST API for character sheet CRUD, containerized alongside Synapse (completed 2026-03-07)
-- [ ] **Phase 12: Character Sheet Panel** — In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others
+- [x] **Phase 12: Character Sheet Panel** — In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others (completed 2026-03-07)
 - [ ] **Phase 13: Cross-User Viewing & GM Access** — Party members view any sheet read-only; GM designation per room grants full edit access to all sheets
 - [ ] **Phase 14: Dice Roll System** — Click skill → pool builder + modifiers → SR5/SR6 math (hits, glitch, crit glitch, limit) → result posted to active chat room
 
@@ -53,7 +53,7 @@ Plans:
 
 **Goal:** In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others
 **Depends on:** Phase 11
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 12-01-PLAN.md — Zustand sheet-store + sheet.css foundation (Wave 1)
