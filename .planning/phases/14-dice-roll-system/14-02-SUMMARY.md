@@ -46,6 +46,11 @@ metrics:
   tasks: 2
   files_created: 2
   files_modified: 0
+
+requirements-completed:
+  - DICE-03
+  - DICE-04
+  - DICE-05
 ---
 
 # Phase 14 Plan 02: DiceRollDialog Portal Modal Summary
