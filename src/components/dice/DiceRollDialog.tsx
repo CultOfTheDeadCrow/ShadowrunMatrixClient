@@ -2,6 +2,7 @@ import ReactDOM from 'react-dom'
 import { useState, useEffect, useRef } from 'react'
 import { useRoomStore } from '@/stores/room-store'
 import { useAuthStore } from '@/stores/auth-store'
+import { useMessageStore } from '@/stores/message-store'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 import {
@@ -29,6 +30,7 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
 
   const activeRoomId = useRoomStore((s) => s.activeRoomId)
   const userId = useAuthStore((s) => s.userId)
+  const sendMessage = useMessageStore((s) => s.sendMessage)
 
   // One hook instance per button — combined textContent causes glitch artifact
   const glitchRoll = useGlitchHover(350)
@@ -71,11 +73,6 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
       const client      = getMatrixClient()
       const displayName = client?.getUser(userId)?.displayName ?? userId
 
-      // Result format per CONTEXT.md locked decisions:
-      // Normal:      "Name » Skill (ATTR): Nd → 4 hits [no glitch] Limit 5"
-      // Glitch:      "Name » Skill (ATTR): Nd → 2 hits [GLITCH — 2 hits] Limit 5"
-      // Crit glitch: "Name » Skill (ATTR): Nd → [CRITICAL GLITCH] Limit 5"
-      // Zero hits:   "Name » Skill (ATTR): Nd → 0 hits [0 hits] Limit 5"
       const glitchLabel = critGlitch ? '[CRITICAL GLITCH]'
                         : glitch     ? `[GLITCH — ${hits} hits]`
                         : hits === 0 ? '[0 hits]'
@@ -85,11 +82,9 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
       const limitStr = limitValue !== null ? ` Limit ${limitValue}` : ''
       const body     = `${displayName} » ${skill.name} (${skill.linked_attr}): ${totalPool} dice → ${hitsStr}${glitchLabel}${limitStr}`
 
-      // Direct sendEvent — bypasses message-store optimistic/dedup logic (correct for roll results)
-      await client?.sendEvent(activeRoomId, 'm.room.message', {
-        msgtype: 'm.text',
-        body,
-      })
+      // sendMessage adds optimistic entry — required so useRoomTimeline's own-event
+      // sender filter doesn't drop the confirmed m.text event from the timeline
+      await sendMessage(activeRoomId, body)
       setResult(body)
     } finally {
       setRolling(false)
