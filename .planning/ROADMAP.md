@@ -53,10 +53,12 @@ Plans:
 
 **Goal:** In-app panel for own sheet: SR attributes, skills, derived values, gear; editable for own, read-only for others
 **Depends on:** Phase 11
-**Plans:** 0 plans
+**Plans:** 3 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 12 to break down)
+- [ ] 12-01-PLAN.md — Zustand sheet-store + sheet.css foundation (Wave 1)
+- [ ] 12-02-PLAN.md — SheetPanel component (full view/edit) + AppLayout wiring (Wave 2)
+- [ ] 12-03-PLAN.md — [SHEET] access buttons in MemberPanel + StatusBar (Wave 3)
 
 ---
 
@@ -92,4 +94,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-07 — Phase 11 planned (3 plans, 2 waves)*
+*Last updated: 2026-03-07 — Phase 12 planned (3 plans, 3 waves)*
