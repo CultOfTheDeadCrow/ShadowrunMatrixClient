@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
-stopped_at: Completed 14-dice-roll-system-02-PLAN.md
-last_updated: "2026-03-07T21:10:59.217Z"
+stopped_at: Completed 14-dice-roll-system-03-PLAN.md
+last_updated: "2026-03-07T21:25:52.728Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 11
-  completed_plans: 10
+  completed_plans: 11
   percent: 0
 ---
 
@@ -224,6 +224,8 @@ Recent decisions affecting current work:
 - [Phase 14-dice-roll-system]: Glitch threshold: ones > Math.floor(pool/2) (strict greater-than, SR5 rules)
 - [Phase 14-dice-roll-system]: limitTypeForAttr returns null for EDG/ESS/MAG/RES — no limit cap for those attributes
 - [Phase 14-dice-roll-system]: DiceRollDialog uses ReactDOM.createPortal at z-index 10003; direct client.sendEvent() for roll results bypasses message-store; pool floored at 1 via Math.max
+- [Phase 14-03]: sendMessage required (not sendEvent) — useRoomTimeline sender filter drops own m.text events sent via sendEvent
+- [Phase 14-03]: Roll result displayed in dialog before closing for visibility across all room types
 
 ### v1.1 Pre-Phase Context
 
@@ -265,8 +267,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07T21:10:59.215Z
-Stopped at: Completed 14-dice-roll-system-02-PLAN.md
+Last session: 2026-03-07T21:25:47.968Z
+Stopped at: Completed 14-dice-roll-system-03-PLAN.md
 Resume file: None
 
 ---
