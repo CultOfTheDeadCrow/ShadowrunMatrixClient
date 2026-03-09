@@ -58,34 +58,32 @@
 
 ## Traceability
 
-Populated during roadmap creation.
-
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| STACK-01 | — | Pending |
-| STACK-02 | — | Pending |
-| STACK-03 | — | Pending |
-| SYN-01 | — | Pending |
-| SYN-02 | — | Pending |
-| SYN-03 | — | Pending |
-| SYN-04 | — | Pending |
-| SYN-05 | — | Pending |
-| USER-01 | — | Pending |
-| PROXY-01 | — | Pending |
-| PROXY-02 | — | Pending |
-| PROXY-03 | — | Pending |
-| PROXY-04 | — | Pending |
-| PROXY-05 | — | Pending |
-| TLS-01 | — | Pending |
-| TLS-02 | — | Pending |
-| TLS-03 | — | Pending |
-| DOCS-01 | — | Pending |
-| DOCS-02 | — | Pending |
+| STACK-01 | Phase 16 | Pending |
+| STACK-02 | Phase 16 | Pending |
+| STACK-03 | Phase 16 | Pending |
+| SYN-01 | Phase 17 | Pending |
+| SYN-02 | Phase 17 | Pending |
+| SYN-03 | Phase 17 | Pending |
+| SYN-04 | Phase 17 | Pending |
+| SYN-05 | Phase 17 | Pending |
+| USER-01 | Phase 20 | Pending |
+| PROXY-01 | Phase 18 | Pending |
+| PROXY-02 | Phase 18 | Pending |
+| PROXY-03 | Phase 18 | Pending |
+| PROXY-04 | Phase 18 | Pending |
+| PROXY-05 | Phase 18 | Pending |
+| TLS-01 | Phase 19 | Pending |
+| TLS-02 | Phase 19 | Pending |
+| TLS-03 | Phase 19 | Pending |
+| DOCS-01 | Phase 20 | Pending |
+| DOCS-02 | Phase 20 | Pending |
 
 **Coverage:**
 - v1 requirements: 19 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 19 ⚠
+- Mapped to phases: 19 (100%)
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-09*
