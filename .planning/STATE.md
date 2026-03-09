@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-09)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** v1.2 complete — run `/gsd:new-milestone` to start v1.3
+**Current focus:** Milestone v1.3 — Production Ready (defining requirements)
 
 ## Current Position
 
-Phase: All complete (v1.2 archived)
+Phase: Not started (defining requirements)
 Plan: —
-Status: Milestone complete — ready for v1.3
-Last activity: 2026-03-09 — v1.2 milestone archived (Runner Sheets & Dice)
+Status: Defining requirements
+Last activity: 2026-03-09 — Milestone v1.3 started
 
-Progress: [██████████] 100% (v1.2)
+Progress: [░░░░░░░░░░] 0% (v1.3)
 
 ## Performance Metrics
 

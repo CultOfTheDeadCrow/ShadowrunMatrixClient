@@ -147,5 +147,16 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 | sendMessage() not sendEvent() for dice results | useRoomTimeline sender filter drops own m.text sent via sendEvent; sendMessage bypasses this | ✓ Good — dice results appear immediately |
 | MemberRow sub-component in MemberPanel file | Per-instance useGlitchHover(350) without separate file; same DeactivateButton pattern | ✓ Good — avoids file proliferation |
 
+## Current Milestone: v1.3 Production Ready
+
+**Goal:** Make the full stack deployable on a single Hetzner CX22 VPS — all services in one docker-compose.yml, HTTPS via nginx + Let's Encrypt, Synapse proxied behind nginx, production homeserver.yaml template, and a step-by-step deploy guide.
+
+**Target features:**
+- Synapse added to docker-compose.yml alongside nginx, sheet-service, CouchDB
+- nginx proxies /_matrix/* and /_synapse/* to Synapse; serves React app at /
+- HTTPS on port 443 with Let's Encrypt cert (HTTP → HTTPS redirect)
+- Production homeserver.yaml template committed (registration disabled, rate limits, media store)
+- DEPLOY.md: step-by-step first-deploy guide for fresh Hetzner CX22
+
 ---
-*Last updated: 2026-03-09 after v1.2 milestone (Runner Sheets & Dice)*
+*Last updated: 2026-03-09 after v1.3 milestone start*
