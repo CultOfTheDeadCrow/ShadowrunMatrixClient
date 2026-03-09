@@ -1,0 +1,50 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Containerfile
+      args:
+        VITE_HOMESERVER_URL: ${VITE_HOMESERVER_URL}
+        VITE_SHEET_SERVICE_URL: ${VITE_SHEET_SERVICE_URL}
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    depends_on:
+      - sheet-service
+
+  sheet-service:
+    build:
+      context: ./sheet-service
+      dockerfile: Containerfile
+    ports:
+      - "8080:8080"
+    environment:
+      COUCHDB_URL: http://${COUCHDB_USER:-admin}:${COUCHDB_PASSWORD:-changeme}@couchdb:5984
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost}
+    restart: unless-stopped
+    depends_on:
+      couchdb:
+        condition: service_healthy
+
+  couchdb:
+    image: couchdb:3
+    ports:
+      - "5984:5984"
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:-admin}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:-changeme}
+    volumes:
+      - couchdb_data:/opt/couchdb/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5984/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  couchdb_data:
+
+networks:
+  default:
+    name: shadowrun-net
