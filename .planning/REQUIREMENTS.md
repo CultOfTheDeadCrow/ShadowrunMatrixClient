@@ -1,0 +1,91 @@
+# Requirements: ShadowrunMatrixClient
+
+**Defined:** 2026-03-09
+**Milestone:** v1.3 Production Ready
+**Core Value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network
+
+## v1 Requirements
+
+### Compose Foundation
+
+- [ ] **STACK-01**: `docker-compose.yml` secrets migrated from `external: true` to file-based (`file: ./secrets/name.txt`) — fixes blocking bug that prevents `docker compose up` on non-Swarm host
+- [ ] **STACK-02**: `secrets/` directory with placeholder files for `couch_user`, `couch_pw`, and `pg_password` committed (gitignored actual values); PostgreSQL password mounted into both `postgres` and `synapse` containers
+- [ ] **STACK-03**: `.env.example` documents all required environment variables for production (`VITE_HOMESERVER_URL`, `VITE_SHEET_SERVICE_URL`, `ALLOWED_ORIGIN`, `COUCHDB_USER`, `COUCHDB_PASSWORD`)
+
+### Synapse & Database
+
+- [ ] **SYN-01**: Synapse added to `docker-compose.yml` (`matrixdotorg/synapse:v1.146.0`) with persistent `synapse_data` named volume and no host port binding
+- [ ] **SYN-02**: PostgreSQL added to `docker-compose.yml` with `POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"` (Synapse refuses to start without correct locale)
+- [ ] **SYN-03**: `homeserver.yaml.template` committed to repo with production settings: `server_name` placeholder, `public_baseurl` placeholder, `enable_registration: false`, `x_forwarded: true`, `registration_shared_secret` placeholder, `rc_message` rate limits raised (100/s burst 500), `max_upload_size: 50M`, PostgreSQL database config block
+- [ ] **SYN-04**: Synapse healthcheck configured in compose (`/_matrix/client/versions` endpoint)
+- [ ] **SYN-05**: `SYNAPSE_INTERNAL_URL` env var wired to sheet-service in compose (for backend Matrix token validation)
+
+### User Provisioning
+
+- [ ] **USER-01**: `scripts/provision-users.sh` bulk-creates Matrix accounts via `register_new_matrix_user`; reads from `scripts/users.txt` (gitignored); `scripts/users.example.txt` committed as template showing format
+
+### nginx Proxy
+
+- [ ] **PROXY-01**: nginx proxies `/_matrix/*` and `/_synapse/*` to Synapse via `location ~ ^(/_matrix|/_synapse)` with no trailing slash on `proxy_pass http://synapse:8008`
+- [ ] **PROXY-02**: nginx proxies `/sheets/*` to sheet-service internal endpoint
+- [ ] **PROXY-03**: nginx serves `.well-known/matrix/client` and `.well-known/matrix/server` JSON endpoints
+- [ ] **PROXY-04**: `client_max_body_size 50M` configured in nginx (default 1M blocks all image/file uploads)
+- [ ] **PROXY-05**: WebSocket upgrade headers configured (`Connection: upgrade`, `Upgrade: $http_upgrade`) for Matrix long-poll sync
+
+### TLS / HTTPS
+
+- [ ] **TLS-01**: nginx serves app and Matrix API on HTTPS port 443 with Let's Encrypt certificate
+- [ ] **TLS-02**: HTTP (port 80) redirects to HTTPS; ACME challenge path (`/.well-known/acme-challenge/`) served for certbot webroot challenge
+- [ ] **TLS-03**: certbot service added to compose with shared volumes (`letsencrypt`, `acme_webroot`); 12-hour renewal loop configured
+
+### Deployment Guide
+
+- [ ] **DOCS-01**: `DEPLOY.md` step-by-step first-deploy guide covering: Hetzner Cloud Firewall setup (ports 22/80/443 only), Docker Engine install, DNS A record, `secrets/` population, two-phase cert bootstrap sequence (HTTP-only nginx → issue cert → full TLS config), `docker compose build` with correct env vars, `docker compose up`, user provisioning script, verification checklist
+- [ ] **DOCS-02**: DEPLOY.md includes backup documentation (enable Hetzner automated backups, manual snapshot procedure before upgrades)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Prometheus / Grafana monitoring | Overkill for 8 users on 4GB RAM |
+| Synapse workers | Not relevant below ~1000 concurrent users |
+| TURN server | Deferred — only needed for cross-network voice (users assumed same-network for now) |
+| Federation (port 8448) | Private server, no federation needed |
+| Email / SMTP | No email notifications needed; accounts pre-provisioned |
+| fail2ban | Hetzner Cloud Firewall + registration disabled provides sufficient protection |
+| SQLite for Synapse | Rejected: concurrent write risk under 8-client load; PostgreSQL chosen |
+| Kubernetes / container orchestration | Single VPS, single node |
+
+## Traceability
+
+Populated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| STACK-01 | — | Pending |
+| STACK-02 | — | Pending |
+| STACK-03 | — | Pending |
+| SYN-01 | — | Pending |
+| SYN-02 | — | Pending |
+| SYN-03 | — | Pending |
+| SYN-04 | — | Pending |
+| SYN-05 | — | Pending |
+| USER-01 | — | Pending |
+| PROXY-01 | — | Pending |
+| PROXY-02 | — | Pending |
+| PROXY-03 | — | Pending |
+| PROXY-04 | — | Pending |
+| PROXY-05 | — | Pending |
+| TLS-01 | — | Pending |
+| TLS-02 | — | Pending |
+| TLS-03 | — | Pending |
+| DOCS-01 | — | Pending |
+| DOCS-02 | — | Pending |
+
+**Coverage:**
+- v1 requirements: 19 total
+- Mapped to phases: 0 (pending roadmap)
+- Unmapped: 19 ⚠
+
+---
+*Requirements defined: 2026-03-09*
