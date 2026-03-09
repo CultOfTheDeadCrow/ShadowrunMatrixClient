@@ -1,242 +1,193 @@
 # Stack Research
 
-**Domain:** ShadowrunMatrixClient — v1.2 Runner Sheets & Dice (backend service additions)
-**Researched:** 2026-03-06
-**Confidence:** HIGH for versions; MEDIUM for container resource estimates (runtime varies)
+**Domain:** ShadowrunMatrixClient — v1.3 Production Deployment (Hetzner CX22)
+**Researched:** 2026-03-09
+**Confidence:** HIGH for tooling choices; MEDIUM for Synapse version pin (Docker Hub not directly fetchable, based on GitHub releases search); LOW for PostgreSQL requirement (see note)
 
 ---
 
 ## Scope
 
-This document covers ONLY new stack additions for v1.2. The existing frontend stack is validated and unchanged:
+This document covers ONLY what needs to be ADDED or CHANGED for production deployment on Hetzner CX22. The existing stack (React/Vite frontend, matrix-js-sdk, CouchDB, Node/Express sheet-service, docker-compose.yml with nginx/sheet-service/CouchDB) is already built and validated.
 
-| Technology | Installed Version | Status |
-|------------|------------------|--------|
-| React | `^19.2.4` | Unchanged |
-| TypeScript | `^5.9.3` | Unchanged |
-| Vite | `^7.3.1` | Unchanged |
-| matrix-js-sdk | `^41.0.0-rc.0` | Unchanged |
-| react-router | `^7.13.1` | Unchanged |
-| Zustand | `^5.0.11` | Unchanged |
-| date-fns | `^4.1.0` | Unchanged |
+**Existing compose services (do not re-research):**
 
-**New in v1.2:** CouchDB document store + Node.js/Hono middleware service (new container), frontend HTTP client for the sheet API, SR5/SR6 dice logic (pure TypeScript, no library).
+| Service | Current State | Production Change Needed |
+|---------|--------------|--------------------------|
+| `frontend` (nginx + React static) | Serves on port 80 only | Add TLS, port 443, Matrix proxy locations |
+| `sheet-service` (Node/Express) | Port 8080, localhost-bound | No change needed |
+| `couchdb` (CouchDB 3) | Healthy, localhost-bound | No change needed |
+| Synapse | Run separately via `dev-server.sh`; NOT in compose | Must be added to `docker-compose.yml` |
 
 ---
 
-## Recommended Stack
+## What to ADD for Production
 
-### Core Technologies — New for v1.2
+### Core Stack Additions
 
 | Technology | Version | Purpose | Why Recommended |
 |------------|---------|---------|-----------------|
-| CouchDB | `3.5.1` | Document store for character sheets | User-chosen. JSON-native, HTTP API built-in, no schema migrations for evolving SR data shapes. Single-node mode appropriate for ~8 users. |
-| Hono | `4.12.5` | HTTP framework for Node middleware service | Ultrafast, zero-dependency, Web Standards API. Leaner than Express (no legacy baggage) and simpler than Fastify (no plugin system to learn). Ships with bearer-auth middleware built-in — exactly what the Matrix token proxy needs. Works on Node 18+. |
-| `@hono/node-server` | `4.x` (matches Hono) | Node.js HTTP server adapter for Hono | Hono core targets Web Standards (WinterCG). This adapter bridges to Node's `http` module. Required since the middleware runs in Node, not an edge runtime. |
-| nano | `11.0.1` | Official Apache CouchDB Node.js client | Official Apache library, TypeScript definitions built in, Promise-based, uses Node 18's native fetch (no extra HTTP dep). `nano.use(db).insert/get/list` maps directly to CouchDB operations. |
+| Docker Engine | `27.x` (latest stable) | Replace Podman for prod runtime | The existing `docker-compose.yml` is Docker Compose v2 format. Dev uses Podman but the compose file already references Docker conventions (`external: true` secrets). Hetzner Ubuntu/Debian images ship Docker cleanly; Podman requires extra rootless setup that adds complexity for a VPS that just needs `docker compose up`. Pick one runtime and commit — Docker on the server, Podman for local dev is a reasonable split but requires discipline. See alternatives. |
+| Docker Compose v2 | `2.x` (bundled with Docker) | Orchestrate all services in one file | Already used. The `docker compose` plugin (not `docker-compose` standalone) is the current standard. Docker Engine 27 bundles Compose v2 as a plugin. No separate install needed. |
+| `matrixdotorg/synapse` | `v1.146.0` | Synapse homeserver container | GitHub releases confirm v1.146.0 as the latest stable as of March 2026. The image is published to both `ghcr.io/element-hq/synapse` (primary, maintained by Element) and `matrixdotorg/synapse` (Docker Hub mirror). Pin a specific version tag in compose — never use `latest` in production. The project has already been using Synapse 1.146+ (PROJECT.md references authenticated media requiring 1.146+). |
+| nginx | `1.27.x` (alpine) | Reverse proxy + TLS termination + static serving | Already used as the frontend container. For production, the same nginx container needs: (1) Let's Encrypt certs mounted in, (2) port 443 with TLS, (3) `/_matrix/` and `/_synapse/` proxy_pass to Synapse, (4) port 80 HTTP→HTTPS redirect. No new container needed — extend the existing nginx config and compose service. Use `nginx:1.27-alpine` for a small image. |
+| Certbot | `3.x` (via host install, NOT Docker container) | Let's Encrypt certificate issuance + renewal | See rationale below. Install certbot on the host via `apt` (Ubuntu snap or apt package). Use the standalone or webroot plugin. Run renewal via host cron (`0 3 * * * certbot renew --quiet --deploy-hook "docker compose restart frontend"`). This is simpler than a certbot container for a single-domain setup. |
 
-### Supporting Libraries — Middleware Service
+### Secrets Management Additions
 
-| Library | Version | Purpose | When to Use |
-|---------|---------|---------|-------------|
-| `zod` | `^3.x` | Request body validation for sheet writes | Validate incoming sheet payloads before writing to CouchDB. Prevents corrupt/partial documents. Already a well-known pattern in the TS ecosystem; adds ~14KB to the middleware bundle. |
-| `dotenv` | `^16.x` | Load env vars in local dev | For `COUCHDB_URL`, `COUCHDB_DB`, `MATRIX_HOMESERVER` in development. Not needed in production containers (env vars injected by Podman). |
-
-### Frontend Additions — Vite/React App
-
-| Addition | Version | Purpose | When to Use |
-|---------|---------|---------|-------------|
-| No new npm packages required | — | Sheet API calls use native `fetch` | The existing pattern (raw `fetch` + Bearer token from auth store) used for Synapse Admin API calls applies directly to the sheet middleware. No client library needed for 5-6 endpoints. |
-
-**SR dice math** is pure TypeScript: count 5/6 on a pool of d6, count 1s for glitch. No library needed or desired — the math is trivial and a library would be opaque to the group's house rules.
+| Technology | Version | Purpose | Why Recommended |
+|------------|---------|---------|-----------------|
+| Docker Compose file-based secrets | Built-in to Compose v2 | Pass CouchDB credentials and Synapse secrets to containers | Already partially used: `couch_user` and `couch_pw` are declared as `external: true` secrets. For production, switch from `external: true` (requires `docker secret create` which is Swarm-only) to `file:` secrets pointing to files in a `secrets/` directory (git-ignored, created during deploy). This is the correct non-Swarm approach. |
+| `.env` file (host, git-ignored) | — | Non-secret runtime configuration (URLs, domain name) | Environment substitution in docker-compose.yml for values that are not secrets: `VITE_HOMESERVER_URL`, `ALLOWED_ORIGIN`, `DOMAIN`. Never put passwords in `.env` — use compose secrets for those. |
 
 ---
 
-## Container Setup
+## nginx Configuration Requirements
 
-### Architecture
+The existing `nginx.conf` only serves the React SPA on port 80. For production it must be extended to handle:
+
+### Required nginx Additions
+
+| Addition | nginx Directive | Notes |
+|----------|----------------|-------|
+| TLS on port 443 | `listen 443 ssl;` | Certs from certbot mounted into container at `/etc/letsencrypt/` |
+| HTTP → HTTPS redirect | `return 301 https://$host$request_uri;` | Port 80 server block kept only for Let's Encrypt webroot challenge + redirect |
+| Matrix API proxy | `location ~ ^(/_matrix|/_synapse/) { proxy_pass http://synapse:8008; }` | Synapse listens on 8008 inside the network. Match both `/_matrix/` (client API) and `/_synapse/` (admin API). |
+| Proxy headers | `proxy_set_header X-Forwarded-For`, `X-Forwarded-Proto https`, `Host` | Required by Synapse's `x_forwarded: true` setting in homeserver.yaml |
+| WebSocket upgrade | `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";` | Matrix sync long-polling and WebSocket connections require HTTP/1.1 upgrade support |
+| Upload size | `client_max_body_size 50M;` | Media uploads (images, files) already ship in v1.1. Default nginx 1MB limit will break them in production. |
+| TLS protocols | `ssl_protocols TLSv1.2 TLSv1.3;` | Drop TLS 1.0/1.1, which are deprecated |
+| OCSP stapling | `ssl_stapling on; ssl_stapling_verify on;` | Standard hardening, reduces handshake time |
+| Matrix well-known | `location /.well-known/matrix/ { ... }` | Serve Matrix server discovery JSON so other servers can federate (even if federation is disabled, clients use this). |
+
+No additional nginx modules are needed. The standard `nginx:1.27-alpine` image includes `ngx_http_proxy_module` and `ngx_http_ssl_module` by default. Do NOT use `nginx-proxy` or similar auto-config containers — the Matrix proxy locations require specific headers that automated tools don't set correctly.
+
+---
+
+## Synapse in docker-compose.yml
+
+### What to add to docker-compose.yml
 
 ```
-[Vite frontend] ──HTTP──> [Hono middleware :3001]
-                                │
-                  ┌─────────────┴──────────────┐
-                  │  1. verify Matrix token     │
-                  │     GET /account/whoami     │
-                  │     (Synapse :8008)         │
-                  │  2. proxy to CouchDB :5984  │
-                  └─────────────────────────────┘
-                                │
-                         [CouchDB :5984]
+services:
+  synapse:
+    image: matrixdotorg/synapse:v1.146.0
+    volumes:
+      - synapse_data:/data
+    environment:
+      - SYNAPSE_SERVER_NAME=${DOMAIN}
+      - SYNAPSE_REPORT_STATS=no
+    restart: unless-stopped
+    # No ports exposed to host — nginx proxies to synapse:8008 on the internal network
+    depends_on:
+      - postgres   # if using PostgreSQL; see note below
 ```
 
-The Hono middleware never exposes CouchDB admin credentials to the frontend. All writes require a valid Matrix session.
+The Synapse container does NOT need a host port binding. nginx reaches it via the `shadowrun-net` Docker network using DNS name `synapse`. Only nginx needs ports 80 and 443 exposed to the host.
 
-### Podman Compose File
+### SQLite vs PostgreSQL for Synapse
 
-The existing `dev-server.sh` runs Synapse as a standalone `podman run`. For v1.2, add a `compose.yaml` (Compose V2 spec, compatible with `podman-compose`) that brings up CouchDB + the Node middleware together. Synapse stays as-is in `dev-server.sh`.
+**Decision: SQLite is acceptable for this deployment.**
+
+The official Synapse docs say SQLite is not recommended for production and PostgreSQL is preferred. However, the actual concern is scale — large rooms, federation, many users. For a private group of ~8 users with no federation and no large public rooms, SQLite will work fine and avoids adding a fourth database container alongside CouchDB.
+
+PostgreSQL would add ~200-300MB RAM overhead on a 4GB machine where Synapse + CouchDB + nginx + sheet-service are already running. The CX22 has 4GB RAM — that's tight if PostgreSQL is included.
+
+**Recommendation: Start with SQLite. The `synapse_port_db` migration script exists if you ever need to move to PostgreSQL.**
+
+If you observe Synapse performance issues (slow sync, high CPU), switch to PostgreSQL at that point. For 8 users over a single private homeserver, it will not be needed.
+
+---
+
+## Hetzner CX22 Specific Considerations
+
+### Firewall
+
+**Use Hetzner Cloud Firewall (NOT UFW) for inbound rules.**
+
+The Docker/UFW bypass is a well-documented pitfall: Docker modifies iptables directly, creating `DOCKER` chains that take priority over UFW. Published container ports become publicly reachable even when UFW denies them. The fix is non-trivial (requires editing `/etc/ufw/after.rules` to insert rules into the `DOCKER-USER` chain).
+
+The simpler solution for a single Hetzner VPS: use Hetzner's Cloud Firewall (configured in the Hetzner console or via `hcloud` CLI). It operates at the network level before packets reach the server, so Docker's iptables manipulation is irrelevant. Allow only:
+
+| Port | Protocol | Reason |
+|------|----------|--------|
+| 22 | TCP | SSH |
+| 80 | TCP | HTTP (Let's Encrypt challenge + redirect) |
+| 443 | TCP | HTTPS (all app traffic) |
+
+No other ports should be open. CouchDB (5984), sheet-service (8080), and Synapse (8008) are on the internal Docker network only — the `ports:` mappings in docker-compose.yml for those services should be removed or bound to `127.0.0.1:` for production.
+
+### Snapshots / Backups
+
+Hetzner offers two mechanisms:
+
+| Mechanism | Cost | Retention | Use For |
+|-----------|------|-----------|---------|
+| Automated Backups | +20% of server price | Last 7 daily snapshots | Enable for the VPS — one-click in console |
+| Manual Snapshots | ~€0.012/GB/month | Indefinite | Take a snapshot before major changes (deploys, upgrades) |
+
+**Recommendation:** Enable automated backups on the CX22 (adds ~€0.75/month). Take a manual snapshot before the first production deploy and before any Synapse version upgrade. Synapse's SQLite database and CouchDB data are in named Docker volumes — the Hetzner snapshot captures the whole disk including volumes.
+
+### Swap
+
+CX22 has 4GB RAM. Synapse idles at ~300-500MB, CouchDB (with ulimit fix) at ~150-250MB, nginx at ~30MB, sheet-service at ~50MB. Total idle: ~600-850MB, leaving ~3GB headroom. Swap is not strictly required but adding 2GB swap (`fallocate -l 2G /swapfile`) provides a safety net for Synapse memory spikes during initial sync.
+
+### SSH Hardening (required, not optional)
+
+```
+PasswordAuthentication no
+PermitRootLogin no
+```
+
+These belong in `/etc/ssh/sshd_config` before the server goes public. Hetzner's cloud IPs are constantly scanned.
+
+---
+
+## Certbot: Host Install vs Docker Container
+
+**Decision: Install certbot on the host via apt, NOT as a Docker container.**
+
+Rationale:
+
+- The certbot-in-Docker approach requires a separate container, shared volumes for webroot challenge files, post-renewal hooks to reload nginx, and managing container restart timing. It works but adds complexity.
+- For a single domain on a single VPS, host-install certbot is 3 commands and a cron entry.
+- Certbot's systemd timer (installed by the `certbot` apt package on Ubuntu) handles auto-renewal without any cron configuration.
+- The Let's Encrypt webroot challenge works by serving a file at `http://yourdomain.com/.well-known/acme-challenge/`. nginx already serves port 80 — add a `location /.well-known/acme-challenge/` block pointing to the webroot directory (mounted into the nginx container as a volume).
+
+**Issuance flow:**
+
+1. On first deploy, run certbot in standalone mode (temporarily stop nginx) OR use the webroot plugin with nginx already running.
+2. Certs land in `/etc/letsencrypt/live/DOMAIN/` on the host.
+3. Mount the `/etc/letsencrypt/` directory into the nginx container as a read-only volume.
+4. Renewal: host certbot timer runs automatically; add a deploy hook that reloads nginx config: `docker exec <nginx_container> nginx -s reload`.
+
+**Why not acme.sh:** Both certbot and acme.sh are valid. Certbot is the Let's Encrypt reference client, has better Ubuntu integration (official PPA, systemd timer), and is better documented. acme.sh is superior for DNS challenges, wildcard certs, and minimal-dependency environments. Neither advantage applies here.
+
+**Why not Traefik or nginx-proxy:** These auto-configure TLS but require either swapping out the nginx container entirely (Traefik) or ceding control of nginx config to a third-party tool (nginx-proxy). Given that the Matrix proxy locations need specific headers (`X-Forwarded-Proto`, `Upgrade`, `Connection`) and precise `client_max_body_size` settings, automated TLS tools introduce invisible configuration that is hard to debug when Matrix clients fail. Manual certbot + manual nginx config is the right call for this domain.
+
+---
+
+## Compose Secrets: Fix the External Secret Problem
+
+The existing `docker-compose.yml` uses `secrets: external: true`, which is Swarm-only. Running `docker compose up` on a single node without Swarm will fail with "secret not found".
+
+**Fix: Switch to file-based secrets.**
 
 ```yaml
-# compose.yaml — CouchDB + sheet middleware for local dev
-# Run with: podman-compose up -d
-# Assumes Synapse is already running via dev-server.sh on host port 8008
-
-name: shadowrun-sheets
-
-services:
-  couchdb:
-    image: docker.io/library/couchdb:3.5.1
-    container_name: shadowrun-couchdb
-    environment:
-      COUCHDB_USER: admin
-      COUCHDB_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:-changeme-local-dev}
-    volumes:
-      - shadowrun-couchdb-data:/opt/couchdb/data:Z
-    ports:
-      - "5984:5984"          # expose for local dev inspection only; remove in prod
-    ulimits:
-      nofile:
-        soft: 1024
-        hard: 1024           # prevents Erlang VM pre-allocating for unlimited fd
-    healthcheck:
-      test: ["CMD", "curl", "-sf", "http://localhost:5984/_up"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  sheet-service:
-    build:
-      context: ./services/sheet-service
-      dockerfile: Dockerfile
-    container_name: shadowrun-sheet-service
-    environment:
-      COUCHDB_URL: http://admin:${COUCHDB_ADMIN_PASSWORD:-changeme-local-dev}@couchdb:5984
-      COUCHDB_DB: runner_sheets
-      MATRIX_HOMESERVER: ${MATRIX_HOMESERVER:-http://host.containers.internal:8008}
-      PORT: 3001
-    ports:
-      - "3001:3001"
-    depends_on:
-      couchdb:
-        condition: service_healthy
-
-volumes:
-  shadowrun-couchdb-data:
+secrets:
+  couch_user:
+    file: ./secrets/couch_user.txt
+  couch_pw:
+    file: ./secrets/couch_pw.txt
+  synapse_registration_key:
+    file: ./secrets/synapse_registration_key.txt
 ```
 
-**Key decisions in this compose file:**
+The `secrets/` directory is created on the server during deploy, files written with proper permissions (`chmod 600`), and the directory is git-ignored. Compose mounts each file at `/run/secrets/<name>` inside the container. Services already read from `COUCHDB_USER_FILE` / `COUCHDB_PASSWORD_FILE` env vars — this pattern continues to work unchanged.
 
-- `ulimits nofile 1024/1024` — Erlang/CouchDB pre-allocates for the system `nofile` limit. Default container ulimit is often `unlimited`, causing CouchDB to allocate ~1.5GB on startup. Capping at 1024 brings idle memory to ~150-250MB, appropriate for a small Hetzner VPS. (Source: apache/couchdb issue #4926, official troubleshooting docs.)
-- `host.containers.internal` — Podman's hostname that resolves to the host. The middleware needs to reach Synapse on host port 8008. Use `host.containers.internal:8008` in the container; `docker.host.internal` is Docker-specific.
-- CouchDB admin user required — CouchDB 3.x+ will not start without an admin user configured.
-- No Fauxton port exposed in prod — port 5984 is development convenience only. In production, firewall it or remove the `ports` mapping for CouchDB entirely; only the middleware's port 3001 needs to be externally accessible.
+This is NOT the same security as Docker Swarm secrets (which are stored in the Raft log and distributed in memory). On a single VPS, file-based secrets in a `chmod 700 secrets/` directory are the correct non-Swarm approach. The threat model here is git leaks and accidental `docker inspect` — both are addressed by this pattern.
 
-### Middleware Service Dockerfile
-
-```dockerfile
-# services/sheet-service/Dockerfile
-FROM node:22-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build        # tsc --outDir dist
-
-FROM node:22-alpine AS runtime
-WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-EXPOSE 3001
-CMD ["node", "dist/index.js"]
-```
-
-**Node 22 LTS** (not 20) — Node 22 is the current LTS as of 2025. `nano` 11 requires Node 18+; Node 22 gives latest native fetch stability. Alpine image keeps the container small (~60MB image vs ~300MB for debian-based).
-
-### CouchDB Single-Node Initialization
-
-CouchDB 3.x does not auto-create system databases. After first start, the middleware service must call the setup endpoint once:
-
-```typescript
-// In middleware startup (services/sheet-service/src/setup.ts)
-// Called once on boot before server starts accepting requests
-async function initCouchDB(nano: ServerScope) {
-  // Finish single-node setup if not already done
-  await fetch(`${process.env.COUCHDB_URL}/_cluster_setup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'finish_cluster' }),
-  }).catch(() => {}) // idempotent — ignore if already set up
-
-  // Create database if it doesn't exist
-  try {
-    await nano.db.create(process.env.COUCHDB_DB!)
-  } catch (err: any) {
-    if (err.statusCode !== 412) throw err // 412 = already exists, fine
-  }
-}
-```
-
----
-
-## Middleware Service: API Design
-
-The Hono middleware is a thin proxy. It has exactly two responsibilities:
-1. Verify the caller has a valid Matrix session (GET `/_matrix/client/v3/account/whoami` against Synapse)
-2. Proxy CRUD operations to CouchDB using the caller's Matrix user ID as the document owner
-
-### Endpoint Surface (minimal)
-
-```
-GET    /health                   → 200 OK (no auth, for container healthcheck)
-GET    /sheet/:userId            → fetch sheet doc from CouchDB
-PUT    /sheet/:userId            → create/update own sheet (auth: must be self or GM)
-GET    /sheets                   → list all sheets in the room party (auth required)
-GET    /gm/:roomId               → get GM designation for a room
-PUT    /gm/:roomId               → set GM designation (auth: must be current GM or no GM set)
-```
-
-### Auth Middleware Pattern (Hono)
-
-```typescript
-// services/sheet-service/src/middleware/matrixAuth.ts
-import { createMiddleware } from 'hono/factory'
-
-export const matrixAuth = createMiddleware(async (c, next) => {
-  const token = c.req.header('Authorization')?.replace('Bearer ', '')
-  if (!token) return c.json({ error: 'Unauthorized' }, 401)
-
-  const resp = await fetch(
-    `${process.env.MATRIX_HOMESERVER}/_matrix/client/v3/account/whoami`,
-    { headers: { Authorization: `Bearer ${token}` } }
-  )
-  if (!resp.ok) return c.json({ error: 'Invalid Matrix token' }, 401)
-
-  const { user_id } = await resp.json()
-  c.set('userId', user_id)   // available to route handlers as c.get('userId')
-  await next()
-})
-```
-
-This is the ONLY auth mechanism needed. Do not add JWT, sessions, or a separate user database — Matrix is the identity provider.
-
----
-
-## Installation
-
-### Middleware Service (new directory: `services/sheet-service/`)
-
-```bash
-mkdir -p services/sheet-service && cd services/sheet-service
-npm init -y
-npm install hono @hono/node-server nano zod dotenv
-npm install -D typescript @types/node tsx
-```
-
-The middleware is a separate Node project, not part of the frontend Vite workspace. Keep it isolated — its `package.json`, `tsconfig.json`, and `Dockerfile` live under `services/sheet-service/`.
-
-### Frontend (no new packages)
-
-No new npm packages for the Vite app. Sheet API calls use the same `fetch` + Bearer token pattern already established for Synapse Admin calls (`synapseAdminFetch`). Create a parallel `sheetServiceFetch` utility in `src/lib/sheets/api.ts`.
+**Do NOT use:** `.env` files for passwords (visible in `docker inspect`), environment variables hardcoded in docker-compose.yml (committed to git), or Docker Swarm mode (requires Swarm init, not needed for one node).
 
 ---
 
@@ -244,13 +195,12 @@ No new npm packages for the Vite app. Sheet API calls use the same `fetch` + Bea
 
 | Recommended | Alternative | When to Use Alternative |
 |-------------|-------------|-------------------------|
-| Hono | Express 5.x | If the team already has Express expertise and cross-platform portability is irrelevant. Express 5.x is now stable but carries more legacy baggage and no built-in TypeScript-first approach. |
-| Hono | Fastify 5.x | If the service grows into a complex plugin ecosystem (never for this use case — it's 6 endpoints). Fastify has a steeper learning curve for a thin proxy. |
-| nano 11 | Direct `fetch` to CouchDB HTTP API | Viable — CouchDB has a clean REST API. Nano provides typed documents and handles URL construction, which is worth the dependency for document-heavy operations. |
-| nano 11 | `pouchdb-node` | Only if offline sync to the browser is needed. PouchDB is heavier and designed for client-side sync; server-side it adds complexity without benefit. |
-| node:22-alpine | node:22-debian | If native bindings are needed (none here). Alpine saves ~240MB per image. |
-| `compose.yaml` (podman-compose) | Quadlet systemd units | Quadlets are the modern Podman recommendation for production systemd deployments but require more setup. `podman-compose` is simpler for a dev workflow already driven by shell scripts. Migrate to Quadlets if the server deployment needs systemd integration. |
-| Single `compose.yaml` for sheets | Fold Synapse into compose | The existing `dev-server.sh` works and is understood. Don't break it. CouchDB + middleware in a separate compose file avoids disrupting the Synapse workflow. |
+| Docker Engine on server | Podman rootless on server | If the team prioritizes daemonless/rootless container security or needs systemd Quadlet integration. Requires more setup on Hetzner: user lingering, rootless networking, `podman-compose` or Quadlets. Not worth it for a simple single-node deploy where Docker is the path of least resistance. |
+| `matrixdotorg/synapse:v1.146.0` (pinned) | `matrixdotorg/synapse:latest` | Never in production. `latest` will silently upgrade Synapse on `docker compose pull`, which can break the homeserver.yaml schema between major versions. |
+| Hetzner Cloud Firewall | UFW | UFW works if you add rules to `/etc/ufw/after.rules` targeting the DOCKER-USER chain. Valid approach but more complex. Hetzner Cloud Firewall is simpler and operates at network level. |
+| SQLite for Synapse (start) | PostgreSQL for Synapse | Use PostgreSQL if: federation is enabled, rooms exceed ~1000 events, or you observe slow sync/high CPU. Easy to migrate via `synapse_port_db`. PostgreSQL adds ~250MB RAM on an already-constrained 4GB machine. |
+| Certbot via host apt | Certbot as Docker container | Use certbot container if the host OS makes host certbot install difficult (e.g., non-Ubuntu), or if you want a fully containerized stack with no host dependencies. The JonasAlfredsson `docker-nginx-certbot` image is the most polished option in that case. |
+| Manual nginx config | Traefik / nginx-proxy | Use Traefik if you're running many apps on the same VPS and want automatic TLS for all of them. For a single app with Matrix-specific proxy requirements, manual nginx is more reliable. |
 
 ---
 
@@ -258,31 +208,13 @@ No new npm packages for the Vite app. Sheet API calls use the same `fetch` + Bea
 
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| Full ORM (TypeORM, Prisma, Mongoose) | CouchDB is a document store with a HTTP API — ORMs designed for SQL or MongoDB add impedance mismatch and migration complexity. SR sheets have evolving schemas; schema-less JSON is the advantage. | `nano` with TypeScript interfaces for document shapes |
-| Separate auth system (JWT tokens, Auth0, Passport.js) | The group already has Matrix accounts on Synapse. Reinventing auth for 8 users is unnecessary complexity. | `/account/whoami` as the single verification step |
-| `express-http-proxy` / `http-proxy-middleware` | A full proxy library is overkill when the service only proxies to CouchDB in structured ways (not transparent passthrough). The middleware reads, validates, and writes documents — it's CRUD, not forwarding. | Direct `nano` calls in route handlers |
-| `cors` npm package | Hono has CORS middleware built in (`import { cors } from 'hono/cors'`). | `app.use(cors({ origin: 'http://localhost:5173' }))` |
-| Redis / session store | No sessions — stateless token verification on every request is correct for this scale and security model. | Stateless Bearer token check per request |
-| CouchDB cluster setup | Single-node is correct for ~8 users. Cluster setup adds Erlang clustering complexity with no benefit. | `COUCHDB_SINGLE_NODE=true` env var + `finish_cluster` call |
-| `pm2` in the container | Containers already have process restart via `--restart` policy. PM2 inside Docker/Podman is an anti-pattern. | Podman restart policy on the container |
-| Separate database per user | CouchDB's per-user database model (CouchDB 1.x pattern) is obsolete for this use case — it complicates "list all party sheets". Use a single `runner_sheets` database with `userId` as a field + `_id`. | Single DB, query by `userId` field |
-
----
-
-## Stack Patterns by Variant
-
-**If SR6 rules differ significantly from SR5 at the dice math level:**
-- Keep dice logic in `src/lib/dice/sr5.ts` and `src/lib/dice/sr6.ts` as pure functions — no shared state, no framework.
-- The edition toggle stored in the group's sheet doc (or localStorage) determines which module is called.
-- Do not put dice logic in the backend service — dice are client-side, posted to chat as Matrix events.
-
-**If GM designation needs per-room-per-user granularity:**
-- Store GM docs in CouchDB as `{ _id: 'gm:roomId', gmUserId: string }` — one doc per room.
-- This avoids the need for a relational join and keeps the CouchDB document model clean.
-
-**If the VPS memory is severely constrained (<512MB total):**
-- Set CouchDB's Erlang VM to use fewer schedulers: add `ERL_FLAGS="+S 1"` to the CouchDB container environment.
-- The Node middleware (Hono + nano) idles at ~30-50MB. CouchDB with the `ulimits` cap idles at ~150-250MB.
+| Docker Swarm mode | Single node — Swarm adds complexity (Raft consensus, node management) with no benefit. The existing `external: true` secret syntax is the only Swarm-ism in the codebase; remove it. | file-based secrets in Compose v2 |
+| Kubernetes / k3s | Massive overkill for a private 8-person app. Resource overhead alone (k3s uses ~500MB RAM minimum) would constrain the CX22. | docker-compose on a single node |
+| Portainer | Nice UI but adds a container, a management daemon, and an attack surface. For a project with a DEPLOY.md, direct SSH + docker compose commands are sufficient. | `docker compose ps/logs/restart` via SSH |
+| Let's Encrypt wildcard certs | Requires DNS challenge, which requires Hetzner DNS API integration. Single-domain cert via HTTP challenge is simpler for one domain. | Standard certbot HTTP challenge |
+| TURN server | Already out of scope per PROJECT.md. Voice uses WebRTC peer-to-peer; the group is assumed to be on the same network. | (not needed for v1.3) |
+| Fail2ban | Valid security tool but optional for a private app with no public registration. SSH brute force is the main risk — mitigated by SSH key-only auth (`PasswordAuthentication no`). | Strong SSH key policy |
+| Watchtower (auto-updates) | Auto-updating Synapse in production is dangerous — homeserver.yaml schema changes between versions. Manual `docker compose pull && docker compose up -d` on a schedule is safer. | Manual version bumps with changelog review |
 
 ---
 
@@ -290,27 +222,26 @@ No new npm packages for the Vite app. Sheet API calls use the same `fetch` + Bea
 
 | Package | Compatible With | Notes |
 |---------|-----------------|-------|
-| `nano@11.0.1` | Node.js 18+ | Uses native `fetch` — Node 18 introduced it as experimental, Node 20+ stable. Node 22 is fully supported. |
-| `hono@4.12.5` | Node.js 18+ via `@hono/node-server` | Core Hono has zero Node-specific deps; the adapter targets Node 18+. |
-| `couchdb:3.5.1` | Docker/Podman, amd64/arm64 | Official image. Erlang/OTP 26.2.5 bundled. |
-| `@hono/node-server` | Must match Hono major version (4.x) | Install together; mismatched versions cause type errors. |
+| `matrixdotorg/synapse:v1.146.0` | nginx 1.27, Docker Engine 27 | Uses SQLite 3.x bundled in image. homeserver.yaml must set `x_forwarded: true` when behind nginx. |
+| nginx 1.27-alpine | certbot 3.x (Let's Encrypt) | certbot writes certs to `/etc/letsencrypt/live/` on host; nginx reads via volume mount. |
+| Docker Compose v2 file-based secrets | Docker Engine 24+ | `file:` secrets have been in Compose v2 since early versions. No Swarm required. |
+| CouchDB 3 (existing) | Docker Engine 27 | No change. Already working. |
+| Node 22-alpine (sheet-service) | Docker Engine 27 | No change. Already working. |
 
 ---
 
 ## Sources
 
-- [CouchDB 3.5.1 release announcement](https://blog.couchdb.org/2025/11/11/3-5-1/) — confirmed latest stable. HIGH confidence.
-- [CouchDB Docker Hub official image](https://hub.docker.com/_/couchdb) — env vars (`COUCHDB_USER`, `COUCHDB_PASSWORD`), CouchDB 3.x requires admin on start. HIGH confidence.
-- [CouchDB installation troubleshooting docs](https://docs.couchdb.org/en/stable/install/troubleshooting.html) — ulimit / Erlang memory issue documented. HIGH confidence.
-- [apache/couchdb issue #4926](https://github.com/apache/couchdb/issues/4926) — 1.5GB RAM on empty CouchDB with unlimited nofile. MEDIUM confidence (issue thread).
-- [nano npm package](https://www.npmjs.com/package/nano) — version 11.0.1, Node 18+ requirement, built-in TypeScript types. HIGH confidence.
-- [apache/couchdb-nano GitHub](https://github.com/apache/couchdb-nano) — official Apache library, Promise-based. HIGH confidence.
-- [hono npm package](https://www.npmjs.com/package/hono) — version 4.12.5. HIGH confidence.
-- [Hono Node.js getting started](https://hono.dev/docs/getting-started/nodejs) — `@hono/node-server` adapter requirement for Node runtime. HIGH confidence.
-- [Hono bearer-auth middleware docs](https://hono.dev/docs/middleware/builtin/bearer-auth) — built-in, no extra package. HIGH confidence.
-- WebSearch: Hono vs Express vs Fastify comparison 2025 — performance and DX tradeoffs. MEDIUM confidence (multiple independent sources agree on Hono's lighter footprint).
+- [element-hq/synapse GitHub releases](https://github.com/element-hq/synapse/releases) — v1.146.0 confirmed as latest stable March 2026. MEDIUM confidence (search result; Docker Hub not directly checked).
+- [Synapse reverse proxy documentation](https://matrix-org.github.io/synapse/latest/reverse_proxy.html) — nginx proxy headers, `x_forwarded` setting, `client_max_body_size`. HIGH confidence (official docs).
+- [Docker Compose secrets documentation](https://docs.docker.com/compose/how-tos/use-secrets/) — file-based secrets, `/run/secrets/` mount behavior. HIGH confidence (official docs).
+- [Docker UFW bypass issue](https://github.com/docker/for-linux/issues/690) — confirmed Docker bypasses UFW iptables chains. HIGH confidence (Docker GitHub issue, multiple corroborating sources).
+- [Hetzner Cloud Backups/Snapshots documentation](https://docs.hetzner.com/cloud/servers/backups-snapshots/overview/) — backup retention (7 slots), snapshot pricing. HIGH confidence (official Hetzner docs).
+- [Synapse postgres.md](https://matrix-org.github.io/synapse/latest/postgres.html) — SQLite "not recommended for production" language; PostgreSQL preference. HIGH confidence (official docs). Decision to use SQLite anyway is based on scale constraints — LOW confidence that this won't cause issues (monitor post-deploy).
+- WebSearch: certbot vs acme.sh comparison 2026 — certbot is better integrated on Ubuntu, acme.sh better for DNS/wildcard. MEDIUM confidence (multiple sources agree on this characterization).
+- WebSearch: Docker Compose file-based secrets security model 2026 — secrets mounted world-readable at `/run/secrets/`, better than env vars for `docker inspect` visibility. MEDIUM confidence.
 
 ---
 
-*Stack research for: ShadowrunMatrixClient v1.2 (CouchDB + Node middleware + SR dice)*
-*Researched: 2026-03-06*
+*Stack research for: ShadowrunMatrixClient v1.3 (Production Deployment — Hetzner CX22)*
+*Researched: 2026-03-09*
