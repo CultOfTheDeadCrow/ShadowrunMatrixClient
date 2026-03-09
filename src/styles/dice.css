@@ -1,0 +1,240 @@
+/* Dice Roll Dialog — cyberpunk pool builder overlay */
+/* z-index hierarchy: dice dialog (10003) > sheet panel (10002) > dossier (10001) > lightbox (10000) */
+
+/* ============================================================
+   OVERLAY — full-screen backdrop
+   ============================================================ */
+
+.dice-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 10003;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+
+/* ============================================================
+   PANEL — compact dialog card
+   ============================================================ */
+
+.dice-panel {
+  background: #0d0d0d;
+  border: 1px solid #00ff41;
+  color: #00ff41;
+  width: min(400px, 90vw);
+  padding: 1.25rem;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  box-shadow:
+    0 0 20px rgba(0, 255, 65, 0.15),
+    0 0 40px rgba(0, 255, 65, 0.05);
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+
+.dice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dice-close-btn {
+  background: transparent;
+  border: none;
+  color: #00ff41;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 0 0.25rem;
+  transition: color 0.15s ease;
+}
+
+.dice-close-btn:hover {
+  color: #ff0040;
+}
+
+/* ============================================================
+   BODY
+   ============================================================ */
+
+.dice-body {
+  padding: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* ============================================================
+   ROWS
+   ============================================================ */
+
+.dice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.dice-label {
+  color: rgba(0, 255, 65, 0.6);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.dice-value {
+  color: #00ff41;
+  font-size: 1rem;
+}
+
+.dice-total {
+  color: #00ff41;
+  font-size: 1.4rem;
+  font-weight: bold;
+}
+
+.dice-limit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.9rem;
+  color: rgba(0, 255, 65, 0.7);
+}
+
+/* ============================================================
+   MODIFIER ROW
+   ============================================================ */
+
+.dice-modifier-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dice-modifier-btn {
+  background: transparent;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  color: #00ff41;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  transition: background 0.15s ease;
+}
+
+.dice-modifier-btn:hover {
+  background: rgba(0, 255, 65, 0.1);
+}
+
+.dice-modifier-input {
+  background: #0a0a0a;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  color: #00ff41;
+  width: 60px;
+  text-align: center;
+  font-family: inherit;
+  font-size: 0.9rem;
+  padding: 0.25rem;
+  -moz-appearance: textfield;
+}
+
+.dice-modifier-input::-webkit-outer-spin-button,
+.dice-modifier-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+
+.dice-modifier-input:focus {
+  outline: none;
+  border-color: #00ff41;
+}
+
+/* ============================================================
+   DIVIDER
+   ============================================================ */
+
+.dice-divider {
+  border: none;
+  border-top: 1px solid rgba(0, 255, 65, 0.15);
+  margin: 0.75rem 0;
+}
+
+/* ============================================================
+   RESULT
+   ============================================================ */
+
+.dice-result {
+  padding: 8px 16px;
+  font-size: 0.78rem;
+  color: #00ff41;
+  word-break: break-word;
+  border-left: 2px solid #00ff41;
+  margin: 0 16px 8px;
+  opacity: 0.9;
+}
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+
+.dice-footer {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+
+.dice-btn {
+  background: transparent;
+  border: 1px solid #00ff41;
+  color: #00ff41;
+  font-family: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.dice-btn:hover:not(:disabled) {
+  background: rgba(0, 255, 65, 0.12);
+}
+
+.dice-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dice-btn--roll {
+  border-color: #00ff41;
+}
+
+.dice-btn--cancel {
+  border-color: rgba(0, 255, 65, 0.4);
+  color: rgba(0, 255, 65, 0.7);
+}
+
+/* ============================================================
+   NO CHANNEL STATE
+   ============================================================ */
+
+.dice-no-channel {
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}

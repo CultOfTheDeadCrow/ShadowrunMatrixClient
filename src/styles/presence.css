@@ -1,0 +1,245 @@
+/* Presence — glow effects, member panel, and related UI styles */
+
+/* ============================================================
+   GLOW EFFECT CLASSES
+   Applied to member names (not dots or labels).
+   Full intensity — used in member panel.
+   ============================================================ */
+
+.glow-online {
+  color: #00ff41;
+  text-shadow:
+    0 0 5px rgba(0, 255, 65, 0.8),
+    0 0 10px rgba(0, 255, 65, 0.6),
+    0 0 15px rgba(0, 255, 65, 0.4);
+  transition: text-shadow 0.5s ease, color 0.5s ease;
+}
+
+.glow-busy {
+  color: #ff4444;
+  text-shadow:
+    0 0 5px rgba(255, 68, 68, 0.8),
+    0 0 10px rgba(255, 68, 68, 0.6),
+    0 0 15px rgba(255, 68, 68, 0.4);
+  transition: text-shadow 0.5s ease, color 0.5s ease;
+}
+
+.glow-unavailable {
+  color: #ffaa00;
+  text-shadow:
+    0 0 5px rgba(255, 170, 0, 0.8),
+    0 0 10px rgba(255, 170, 0, 0.6),
+    0 0 15px rgba(255, 170, 0, 0.4);
+  transition: text-shadow 0.5s ease, color 0.5s ease;
+}
+
+.glow-offline {
+  color: #00ff41;
+  opacity: 0.3;
+  text-shadow: none;
+  transition: text-shadow 0.5s ease, color 0.5s ease, opacity 0.5s ease;
+}
+
+/* ============================================================
+   SUBTLE GLOW — used in chat timeline sender names.
+   Color tint only, no heavy text-shadow bloom.
+   ============================================================ */
+
+.glow-online--subtle {
+  text-shadow: 0 0 4px rgba(0, 255, 65, 0.25);
+  transition: text-shadow 0.5s ease;
+}
+
+.glow-busy--subtle {
+  text-shadow: 0 0 4px rgba(255, 68, 68, 0.25);
+  transition: text-shadow 0.5s ease;
+}
+
+.glow-unavailable--subtle {
+  text-shadow: 0 0 4px rgba(255, 170, 0, 0.25);
+  transition: text-shadow 0.5s ease;
+}
+
+.glow-offline--subtle {
+  text-shadow: none;
+  transition: text-shadow 0.5s ease;
+}
+
+/* ============================================================
+   MEMBER PANEL
+   Slides in from the right edge of the chat area.
+   ============================================================ */
+
+.member-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 240px;
+  background: #0d0d0d;
+  border-left: 1px solid #1a1a1a;
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 10;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.member-panel--visible {
+  transform: translateX(0);
+}
+
+.member-panel-header {
+  padding: 12px 16px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #00ff41;
+  opacity: 0.6;
+  border-bottom: 1px solid #1a1a1a;
+}
+
+.member-section-header {
+  padding: 8px 16px 4px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #00ff41;
+  opacity: 0.5;
+}
+
+.member-item {
+  padding: 4px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.member-role {
+  font-size: 0.65rem;
+  color: #00ff41;
+  opacity: 0.4;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Scrollbar for member panel — thin phosphor green */
+.member-panel::-webkit-scrollbar {
+  width: 4px;
+}
+
+.member-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.member-panel::-webkit-scrollbar-thumb {
+  background: rgba(0, 255, 65, 0.3);
+  border-radius: 2px;
+}
+
+/* ============================================================
+   MEMBER PANEL TOGGLE BUTTON
+   Appears in the chat header to open/close the member panel.
+   ============================================================ */
+
+.member-toggle-btn {
+  background: transparent;
+  border: 1px solid #1a1a1a;
+  color: #00ff41;
+  opacity: 0.6;
+  cursor: pointer;
+  padding: 4px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  transition: opacity 0.2s;
+}
+
+.member-toggle-btn:hover {
+  opacity: 1;
+  text-shadow: 0 0 5px rgba(0, 255, 65, 0.5);
+}
+
+.member-toggle-btn--active {
+  opacity: 1;
+  border-color: #00ff41;
+}
+
+/* ============================================================
+   PRESENCE SELECTOR DROPDOWN
+   Used to select the current user's own presence state.
+   ============================================================ */
+
+.presence-selector {
+  background: #0d0d0d;
+  border: 1px solid #1a1a1a;
+  color: #00ff41;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.presence-selector:focus {
+  border-color: #00ff41;
+  outline: none;
+}
+
+.presence-selector option {
+  background: #0d0d0d;
+  color: #00ff41;
+}
+
+/* ============================================================
+   SYSTEM MESSAGES
+   "runner disconnected" and other status events in chat.
+   ============================================================ */
+
+.system-message {
+  text-align: center;
+  padding: 4px 0;
+  font-size: 0.75rem;
+  color: #00ff41;
+  opacity: 0.4;
+  font-style: italic;
+  transition: opacity 0.5s ease-out;
+}
+
+.system-message--dismissing {
+  opacity: 0;
+}
+
+/* ============================================================
+   ONLINE COUNT IN ROOM SIDEBAR
+   Shows active runner count next to room name.
+   ============================================================ */
+
+.room-online-count {
+  font-size: 0.65rem;
+  color: #00ff41;
+  opacity: 0.3;
+  margin-left: auto;
+}
+
+/* ============================================================
+   STATUS BAR PRESENCE — right side layout
+   ============================================================ */
+
+.status-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ============================================================
+   SYSTEM EVENTS CONTAINER
+   Rendered below message list, above typing indicator.
+   ============================================================ */
+
+.system-events {
+  padding: 0 1rem;
+}

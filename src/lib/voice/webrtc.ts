@@ -1,0 +1,176 @@
+import type { VoiceSignal } from './signaling'
+
+// Module-level singletons — not in React state
+const peerConnections = new Map<string, RTCPeerConnection>()
+let localStream: MediaStream | null = null
+
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+]
+
+export function setLocalStream(stream: MediaStream): void {
+  localStream = stream
+}
+
+export function getLocalStream(): MediaStream | null {
+  return localStream
+}
+
+/**
+ * Create a new RTCPeerConnection for a remote peer.
+ * Uses perfect negotiation pattern: polite = localUserId < remoteUserId (alphabetical).
+ *
+ * @param remoteUserId - The Matrix userId of the remote peer
+ * @param localUserId - Our own Matrix userId
+ * @param onSignal - Callback to send signaling data (offer/answer/ICE) via Matrix
+ * @param onTrack - Callback when remote audio track arrives
+ * @param onConnectionFailed - Callback when connection state is 'failed' or 'disconnected'
+ */
+export function createPeer(
+  remoteUserId: string,
+  localUserId: string,
+  onSignal: (signal: Omit<VoiceSignal, 'from'>) => void,
+  onTrack: (userId: string, stream: MediaStream) => void,
+  onConnectionFailed: (userId: string) => void,
+): RTCPeerConnection {
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
+
+  // Add local audio tracks
+  if (localStream) {
+    for (const track of localStream.getTracks()) {
+      pc.addTrack(track, localStream)
+    }
+  }
+
+  // Perfect negotiation state
+  const polite = localUserId < remoteUserId
+  let makingOffer = false
+  let ignoreOffer = false
+  let isSettingRemoteAnswerPending = false
+
+  // Pending ICE candidates buffered before remote description is set
+  const pendingCandidates: RTCIceCandidateInit[] = []
+  let remoteDescriptionSet = false
+
+  pc.onnegotiationneeded = async () => {
+    try {
+      makingOffer = true
+      await pc.setLocalDescription()
+      onSignal({ type: 'offer', to: remoteUserId, description: pc.localDescription! })
+    } catch (err) {
+      console.error('[webrtc] negotiation error:', err)
+    } finally {
+      makingOffer = false
+    }
+  }
+
+  pc.onicecandidate = ({ candidate }) => {
+    if (candidate) {
+      onSignal({ type: 'ice-candidate', to: remoteUserId, candidate: candidate.toJSON() })
+    }
+  }
+
+  pc.ontrack = ({ streams }) => {
+    if (streams[0]) {
+      onTrack(remoteUserId, streams[0])
+    }
+  }
+
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+      onConnectionFailed(remoteUserId)
+    }
+  }
+
+  // Expose signal handler on the pc object via a custom property
+  ;(pc as RTCPeerConnection & { handleSignal: (s: VoiceSignal) => Promise<void> }).handleSignal =
+    async (signal: VoiceSignal) => {
+      if (signal.type === 'ice-candidate' && signal.candidate) {
+        if (!remoteDescriptionSet) {
+          pendingCandidates.push(signal.candidate)
+          return
+        }
+        try {
+          await pc.addIceCandidate(signal.candidate)
+        } catch (err) {
+          if (!ignoreOffer) console.error('[webrtc] addIceCandidate error:', err)
+        }
+      } else if (signal.description) {
+        const readyForOffer =
+          !makingOffer && (pc.signalingState === 'stable' || isSettingRemoteAnswerPending)
+        const offerCollision = signal.description.type === 'offer' && !readyForOffer
+        ignoreOffer = !polite && offerCollision
+        if (ignoreOffer) return
+
+        isSettingRemoteAnswerPending = signal.description.type === 'answer'
+        await pc.setRemoteDescription(signal.description)
+        isSettingRemoteAnswerPending = false
+        remoteDescriptionSet = true
+
+        // Flush buffered ICE candidates
+        for (const candidate of pendingCandidates) {
+          try {
+            await pc.addIceCandidate(candidate)
+          } catch (err) {
+            console.error('[webrtc] flushed candidate error:', err)
+          }
+        }
+        pendingCandidates.length = 0
+
+        if (signal.description.type === 'offer') {
+          await pc.setLocalDescription()
+          onSignal({ type: 'answer', to: remoteUserId, description: pc.localDescription! })
+        }
+      }
+    }
+
+  peerConnections.set(remoteUserId, pc)
+  return pc
+}
+
+/**
+ * Get the handleSignal function for a peer connection.
+ * Returns undefined if no connection exists for that userId.
+ */
+export function getPeerSignalHandler(
+  remoteUserId: string,
+): ((signal: VoiceSignal) => Promise<void>) | undefined {
+  const pc = peerConnections.get(remoteUserId) as
+    | (RTCPeerConnection & { handleSignal: (s: VoiceSignal) => Promise<void> })
+    | undefined
+  return pc?.handleSignal
+}
+
+/**
+ * Close a single peer connection and remove from map.
+ */
+export function closePeer(userId: string): void {
+  const pc = peerConnections.get(userId)
+  if (pc) {
+    pc.close()
+    peerConnections.delete(userId)
+  }
+}
+
+/**
+ * Close all peer connections. Call on disconnect or logout.
+ */
+export function closeAllPeers(): void {
+  for (const [userId, pc] of peerConnections) {
+    pc.close()
+    peerConnections.delete(userId)
+  }
+}
+
+/**
+ * Stop and release the local microphone stream.
+ * Call after closeAllPeers() on full disconnect.
+ */
+export function releaseLocalStream(): void {
+  if (localStream) {
+    for (const track of localStream.getTracks()) {
+      track.stop()  // OK here — fully disconnecting, not muting
+    }
+    localStream = null
+  }
+}

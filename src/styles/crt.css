@@ -1,0 +1,104 @@
+/* CRT monitor atmosphere effects — scanlines, flicker, vignette, phosphor glow */
+
+/* Scanline overlay + flicker: the ::before element handles both effects.
+   Normally renders scanlines; during flicker keyframes it briefly adds a dark
+   semi-transparent overlay to simulate phosphor instability brightness dips. */
+body.crt-enabled::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9998;
+  /* Default: scanlines only */
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 1px,
+    rgba(0, 0, 0, 0.4) 1px,
+    rgba(0, 0, 0, 0.4) 2px
+  );
+  background-size: 100% 2px;
+  animation: crt-flicker 8s step-end infinite;
+}
+
+/* Vignette: always-on edge darkening — opacity 1, no animation, always visible */
+body.crt-enabled::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9997;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 50%,
+    rgba(0, 0, 0, 0.55) 100%
+  );
+}
+
+/* Flicker: during dip frames the background switches to an almost-black overlay
+   (with step-end timing = instant snap, no interpolation — looks like a monitor blink).
+   Between dips: normal scanline pattern. */
+@keyframes crt-flicker {
+  /* Normal scanlines — 99% of the time */
+  0%,
+  100% {
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 1px,
+      rgba(0, 0, 0, 0.4) 1px,
+      rgba(0, 0, 0, 0.4) 2px
+    );
+    background-size: 100% 2px;
+  }
+
+  /* First dip at 40%: hard flash to heavily darkened screen */
+  41% {
+    background: rgba(0, 0, 0, 0.55);
+    background-size: 100% 100%;
+  }
+
+  /* Recovery — back to scanlines */
+  42% {
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 1px,
+      rgba(0, 0, 0, 0.4) 1px,
+      rgba(0, 0, 0, 0.4) 2px
+    );
+    background-size: 100% 2px;
+  }
+
+  /* Second dip at 80% */
+  80.5% {
+    background: rgba(0, 0, 0, 0.45);
+    background-size: 100% 100%;
+  }
+
+  /* Recovery */
+  81% {
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 1px,
+      rgba(0, 0, 0, 0.4) 1px,
+      rgba(0, 0, 0, 0.4) 2px
+    );
+    background-size: 100% 2px;
+  }
+}
+
+/* Phosphor glow utility: selective application on key UI elements (headers, status
+   indicators, interactive elements). Do NOT apply to body text or input fields. */
+.phosphor-glow {
+  text-shadow:
+    0 0 5px rgba(0, 255, 65, 0.7),
+    0 0 10px rgba(0, 255, 65, 0.4);
+}

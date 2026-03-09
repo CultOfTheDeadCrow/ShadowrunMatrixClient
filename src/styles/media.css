@@ -1,0 +1,208 @@
+/* ---- Inline image rendering ---- */
+.media-image-wrapper {
+  display: inline-block;
+  cursor: pointer;
+  position: relative;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  padding: 2px;
+  margin: 4px 0;
+}
+
+.media-image-placeholder {
+  background: rgba(0, 255, 65, 0.05);
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  min-width: 80px;
+  min-height: 60px;
+}
+
+.media-image--loaded {
+  display: block !important;
+}
+
+.media-error {
+  color: #ff4444;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+  padding: 4px;
+}
+
+/* ---- File download block ---- */
+.media-file-block {
+  margin: 4px 0;
+  font-family: var(--font-mono, monospace);
+}
+
+.media-file-download {
+  display: inline-block;
+  color: #00ff41;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+  padding: 4px 8px;
+  text-decoration: none;
+  font-size: 0.85em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 400px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.media-file-download:hover {
+  background: rgba(0, 255, 65, 0.08);
+  border-color: rgba(0, 255, 65, 0.8);
+}
+
+/* ---- Lightbox overlay ---- */
+.media-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0, 0, 0, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-lightbox-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 90vw;
+  max-height: 90vh;
+}
+
+.media-lightbox-img {
+  max-width: 90vw;
+  max-height: 80vh;
+  object-fit: contain;
+  border: 1px solid rgba(0, 255, 65, 0.6);
+}
+
+.media-lightbox-close {
+  background: transparent;
+  color: #00ff41;
+  border: 1px solid rgba(0, 255, 65, 0.5);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.85em;
+  padding: 4px 16px;
+  cursor: pointer;
+}
+
+.media-lightbox-close:hover {
+  background: rgba(0, 255, 65, 0.1);
+  border-color: #00ff41;
+}
+
+/* ============================================================
+   Composer attachment styles (Plan 07-03)
+   ============================================================ */
+
+/* ---- Composer layout override for attachment support ----
+   The attachment preview stacks above the composer row,
+   so we switch the outer flex container to column layout.
+   The existing row layout is preserved inside .composer-row. */
+.message-composer {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+/* ---- Composer attachment button ---- */
+.composer-attach-btn {
+  background: transparent;
+  color: rgba(0, 255, 65, 0.7);
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+  padding: 2px 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.composer-attach-btn:hover {
+  color: #00ff41;
+  border-color: rgba(0, 255, 65, 0.7);
+}
+
+.composer-attach-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---- Hidden file input ---- */
+.media-file-input-hidden {
+  display: none;
+}
+
+/* ---- Attachment preview area ---- */
+.media-attachment-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgba(0, 255, 65, 0.04);
+  border-bottom: 1px solid rgba(0, 255, 65, 0.15);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+}
+
+.media-preview-thumbnail {
+  max-width: 80px;
+  max-height: 60px;
+  object-fit: cover;
+  border: 1px solid rgba(0, 255, 65, 0.4);
+}
+
+.media-preview-chip {
+  color: rgba(0, 255, 65, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+
+.media-preview-remove,
+.media-preview-abort,
+.media-preview-retry {
+  background: transparent;
+  color: rgba(0, 255, 65, 0.7);
+  border: 1px solid rgba(0, 255, 65, 0.3);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+  padding: 1px 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.media-preview-remove:hover,
+.media-preview-abort:hover {
+  color: #ff4444;
+  border-color: #ff4444;
+}
+
+.media-preview-retry:hover {
+  color: #00ff41;
+  border-color: #00ff41;
+}
+
+/* ---- Progress bar ---- */
+.media-progress-bar {
+  color: #00ff41;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+
+/* ---- Drag-over drop zone ---- */
+.message-composer.drag-over {
+  outline: 2px dashed rgba(0, 255, 65, 0.6);
+  outline-offset: -2px;
+  background: rgba(0, 255, 65, 0.03);
+}

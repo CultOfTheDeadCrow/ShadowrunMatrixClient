@@ -1,0 +1,221 @@
+/* Voice — voice bar, peer panel, avatar circles, and speaking indicators */
+
+/* ============================================================
+   SPEAKING PULSE KEYFRAME
+   Phosphor green ring expands and fades — matches presence.css glow approach.
+   ============================================================ */
+
+@keyframes speaking-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(0, 255, 65, 0.7); }
+  70%  { box-shadow: 0 0 0 6px rgba(0, 255, 65, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 255, 65, 0); }
+}
+
+/* ============================================================
+   AVATAR WRAPPER
+   40x40px circle container for peer avatars.
+   ============================================================ */
+
+.peer-avatar-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.peer-avatar-wrap--speaking {
+  border: 2px solid #00ff41;
+  animation: speaking-pulse 1s ease-out infinite;
+}
+
+.peer-avatar-wrap--silent {
+  border: 2px solid #1a1a1a;
+  animation: none;
+}
+
+/* ============================================================
+   AVATAR IMAGE
+   Photo avatar when avatarUrl is available.
+   ============================================================ */
+
+.peer-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* ============================================================
+   INITIALS FALLBACK
+   Rendered when no avatarUrl is present.
+   Background color is set inline via getUserColor (deterministic HSL).
+   ============================================================ */
+
+.peer-avatar-initials {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+  font-size: 1rem;
+  font-weight: bold;
+  color: #0a0a0a;
+}
+
+/* ============================================================
+   VOICE BAR
+   Persistent session bar — spans full grid width.
+   Hidden (display:none) by default; .voice-bar--active reveals it.
+   ============================================================ */
+
+.voice-bar {
+  grid-column: 1 / -1;
+  display: none;
+  background: #0a0a0a;
+  border-top: 1px solid #00ff41;
+  height: 36px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+  font-size: 0.75rem;
+  color: #00ff41;
+}
+
+.voice-bar--active {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+}
+
+/* ============================================================
+   VOICE BAR CHILDREN
+   ============================================================ */
+
+.voice-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.voice-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Mute button — default (unmuted) state matches layout.css .disconnect-btn */
+.voice-mute-btn {
+  background: none;
+  border: 1px solid #333;
+  color: #00ff41;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  cursor: pointer;
+  padding: 0.3rem 0.8rem;
+  transition: all 0.2s;
+}
+
+.voice-mute-btn:hover {
+  border-color: #00ff41;
+  text-shadow: 0 0 8px #00ff41;
+  box-shadow: 0 0 8px rgba(0, 255, 65, 0.3);
+}
+
+/* Mute button — muted state (red) */
+.voice-mute-btn--muted {
+  border-color: #ff4444;
+  color: #ff4444;
+}
+
+.voice-mute-btn--muted:hover {
+  border-color: #ff4444;
+  text-shadow: 0 0 8px #ff4444;
+  box-shadow: 0 0 8px rgba(255, 68, 68, 0.3);
+}
+
+/* Disconnect button — always red (destructive action) */
+.voice-disconnect-btn {
+  background: none;
+  border: 1px solid #ff4444;
+  color: #ff4444;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  cursor: pointer;
+  padding: 0.3rem 0.8rem;
+  transition: all 0.2s;
+}
+
+.voice-disconnect-btn:hover {
+  border-color: #ff4444;
+  text-shadow: 0 0 8px #ff4444;
+  box-shadow: 0 0 8px rgba(255, 68, 68, 0.3);
+}
+
+/* ============================================================
+   PEER PANEL
+   Right sidebar — visible alongside voice session.
+   ============================================================ */
+
+.voice-peer-panel {
+  width: 180px;
+  background: #0a0a0a;
+  border-left: 1px solid #1a1a1a;
+  height: 100%;
+  overflow-y: auto;
+  padding: 1rem 0.75rem;
+  flex-shrink: 0;
+}
+
+.voice-panel-header {
+  font-size: 0.65rem;
+  color: #00ff41; /* phosphor green — UI-01 palette */
+  opacity: 0.4;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 1rem;
+}
+
+/* ============================================================
+   PEER LIST ITEMS
+   ============================================================ */
+
+.voice-peer-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #111;
+  text-align: center;
+}
+
+.voice-peer-name {
+  font-size: 0.7rem;
+  color: #00ff41;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-peer-muted {
+  font-size: 0.6rem;
+  color: #ff4444;
+  letter-spacing: 0.05em;
+}
+
+/* Scrollbar for peer panel — thin phosphor green, matches member panel */
+.voice-peer-panel::-webkit-scrollbar {
+  width: 4px;
+}
+
+.voice-peer-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.voice-peer-panel::-webkit-scrollbar-thumb {
+  background: rgba(0, 255, 65, 0.3);
+  border-radius: 2px;
+}
