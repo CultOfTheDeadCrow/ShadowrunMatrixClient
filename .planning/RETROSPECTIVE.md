@@ -4,6 +4,50 @@
 
 ---
 
+## Milestone: v1.2 — Runner Sheets & Dice
+
+**Shipped:** 2026-03-09
+**Phases:** 5 | **Plans:** 12 | **Timeline:** 2 days (2026-03-07 → 2026-03-09)
+**LOC:** ~11,786 (up from ~10,079 at v1.1)
+
+### What Was Built
+- Sheet backend service — CouchDB + Node/Express (port 8080); Matrix Bearer token auth with 60s in-memory cache; SR5 shape validation; three-container Podman stack with named network for inter-container DNS
+- Character sheet panel — Zustand `useSheetStore` with undefined/null/loaded cache; `SheetPanel` with view + edit modes for SR attributes, skills, derived values, gear; [SHEET] buttons in MemberPanel and StatusBar
+- Cross-user viewing & GM access — read-only for all party members; GM derived from Matrix power level ≥50; `isGmChecked` flag prevents flash on reload; backend `isRequesterGm()` with 30s TTL cache, fail-closed
+- Dice roll system — pure SR5 math library (`sr5.ts`, zero React deps); DiceRollDialog portal at z-index 10003; skill row click → pool builder → result posted via `client.sendMessage()`
+- v1.2 cleanup phase — structured audit + gap closure as milestone-end discipline
+
+### What Worked
+- **Containerized backend pattern** — The Podman three-container stack (Synapse + CouchDB + sheet-service) via named network for DNS was clean; `dev-server.sh` extension was straightforward; no external infrastructure required
+- **isAdmin pattern mirroring** — Deriving `isGm` from power level ≥50 following the same pattern as `isAdmin` (not persisted, re-derived on sync, `isGmChecked` flag) meant no new concepts; code structure was immediately familiar
+- **Pure math library isolation** — `sr5.ts` with zero React imports enabled clean phase separation (Phase 14-01 purely defines math, Phases 14-02/03 build UI); will also enable unit testing without jsdom in future
+- **Audit → cleanup phase workflow** — Running `/gsd:audit-milestone` then `/gsd:plan-milestone-gaps` (which produced Phase 15 cleanup) worked well; the cleanup phase was small but addressed real issues (isGm flash was a genuine UX bug)
+- **sub-component pattern** — MemberRow sub-component in MemberPanel (same file) for per-instance glitch hooks followed the Phase 8/10 DeactivateButton lesson without needing a new file
+
+### What Was Inefficient
+- **Continue-here file lingered** — The `.continue-here.md` from Phase 15 decision point wasn't cleaned up before archival (same pattern as v1.1 RETROSPECTIVE note); still a recurring issue
+- **MILESTONES.md CLI still doesn't extract accomplishments** — Same gap as v1.1; required manual population from SUMMARY.md files; low-friction workaround but worth noting
+- **SR6 edition toggle scoped out** — Was in original v1.2 requirements ("edition configurable SR5/SR6") but `sr5.ts` was built SR5-only; the pure-TS library design supports future extension but the feature was quietly not delivered; should have been explicitly de-scoped in REQUIREMENTS.md
+
+### Patterns Established
+- `sheetFetch()` follows `synapseAdminFetch` pattern — raw `fetch()` + Bearer from Zustand `useAuthStore.getState()` + env var base URL; consistent credential access without Matrix client dependency
+- Zustand cache: `undefined` = not fetched, `null` = 404/not found, `T` = loaded; `open()` auto-fetches on `undefined` only; `close()` preserves cache to avoid redundant re-fetches
+- `isGmChecked` flag pattern — complements `isAdmin`; ensures edit gates wait for the server check to complete before rendering; prevents flash of incorrect UI on page reload
+- Backend GM auth: `isRequesterGm()` reads Synapse joined_rooms + power_levels; 30s TTL cache keyed by userId; own-sheet writes bypass check entirely; fail-closed (403) on Synapse errors
+- `sendMessage()` not `sendEvent()` for dice results — `useRoomTimeline` sender filter drops own `m.text` from `sendEvent`; `sendMessage` bypasses dedup check correctly
+
+### Key Lessons
+1. **Explicit de-scope is required** — If a feature shrinks or gets cut during execution, update REQUIREMENTS.md explicitly. "SR6 edition" was in scope on day 1 but not delivered; the audit caught it as a coverage gap that had to be rationalized. Write the de-scope decision when you make it, not at audit time.
+2. **Podman named networks are the right pattern for multi-service local dev** — Container hostname DNS (not localhost port mapping) for inter-service communication avoids hardcoded ports and matches how containers talk in production. Adopt this as the default for any future containerized service.
+3. **Backend auth should mirror frontend auth patterns** — `isRequesterGm()` using the same Synapse power level approach as `checkGm()` on the frontend meant both sides were consistent and easy to reason about; divergence here would have created confusion.
+4. **Cleanup phases close audit debt effectively** — Phase 15 as a structured gap-closure phase (4 tasks, 1 plan) was cleaner than ad-hoc fixups during prior phases. Continue this pattern: audit → plan-milestone-gaps → execute cleanup → complete-milestone.
+
+### Cost Observations
+- Sessions: ~6-8 (estimated)
+- Notable: All 5 phases executed in a single concentrated session (2026-03-07); cleanup + audit + archival in a second session (2026-03-09)
+
+---
+
 ## Milestone: v1.1 — Content, Profiles & Admin
 
 **Shipped:** 2026-02-24
@@ -86,9 +130,12 @@
 |-----------|--------|-------|------------|
 | v1.0 | 6 | 23 | Initial build — established all core patterns |
 | v1.1 | 4 | 15 | Added media/profile/admin; Synapse API surface expanded significantly |
+| v1.2 | 5 | 12 | External service (CouchDB + Node) + SR5 game logic; first containerized backend |
 
 ### Top Lessons (Verified Across Milestones)
 
 1. **Verify Matrix SDK edge cases against Synapse version** — SDK docs lag behind Synapse; test authenticated media, API endpoint versions, and admin API paths in dev before planning
-2. **Per-component hook instances over shared instances** — `useGlitchHover` shared across sibling elements produces combined-textContent artifact; issue recurred in Phase 8 and Phase 10
-3. **Phase ordering as dependency management** — Establishing shared primitives (media.ts, auth patterns) in early phases prevents rework in dependent phases
+2. **Per-component hook instances over shared instances** — `useGlitchHover` shared across sibling elements produces combined-textContent artifact; issue recurred in Phase 8, 10, 12, 13
+3. **Phase ordering as dependency management** — Establishing shared primitives (media.ts, auth patterns, sheet API) in early phases prevents rework in dependent phases
+4. **Explicit de-scope during execution** — Update REQUIREMENTS.md at the moment a feature shrinks or is cut; catching it at audit time requires rationalization instead of clear documentation
+5. **Audit → cleanup phase → complete-milestone** — This three-step closure workflow is the right pattern; the cleanup phase is always small but addresses real issues (reload flashes, orphaned endpoints, doc gaps)

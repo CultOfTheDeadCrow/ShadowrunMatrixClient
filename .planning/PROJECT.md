@@ -2,9 +2,9 @@
 
 ## What This Is
 
-A cyberpunk-themed Matrix chat client for a small private tabletop RPG group (~8 people). Connects to a self-hosted Synapse homeserver and provides real-time text chat with inline media (images + files), forum-style threaded discussions, peer-to-peer voice chat, presence awareness, runner dossier profiles, and a server admin dashboard — all wrapped in an immersive retro-futuristic terminal aesthetic with CRT effects, glitch animations, and a theatrical boot sequence.
+A cyberpunk-themed Matrix chat client for a small private tabletop RPG group (~8 people). Connects to a self-hosted Synapse homeserver and provides real-time text chat with inline media (images + files), forum-style threaded discussions, peer-to-peer voice chat, presence awareness, runner dossier profiles, character sheets with SR5 dice rolls, and a server admin dashboard — all wrapped in an immersive retro-futuristic terminal aesthetic with CRT effects, glitch animations, and a theatrical boot sequence.
 
-**v1.0 shipped 2026-02-22. v1.1 shipped 2026-02-24. v1.2 in progress.**
+**v1.0 shipped 2026-02-22. v1.1 shipped 2026-02-24. v1.2 shipped 2026-03-09.**
 
 ## Core Value
 
@@ -40,17 +40,16 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 - ✓ Admin dashboard — `/admin` route with server-admin auth guard — v1.1
 - ✓ Admin room management — create/delete/type-change rooms via Synapse Admin API — v1.1
 - ✓ Admin user management — list registered users, deactivate accounts — v1.1
+- ✓ Character sheet backend service — CouchDB + Node middleware, Matrix token auth, containerized alongside Synapse — v1.2
+- ✓ Character sheet panel — in-app panel with SR attributes, skills, derived values, gear; own sheet editable, others read-only — v1.2
+- ✓ Cross-user sheet viewing — any party member can view any sheet read-only; GM can edit any sheet — v1.2
+- ✓ GM designation — derived from Matrix power level ≥50; full edit access to all sheets in session — v1.2
+- ✓ Dice roll dialog — click skill → pool builder + modifiers → SR5 result (hits, glitch, crit glitch, limit) posted to chat — v1.2
+- ✓ SR5 dice math — hits (5+), glitch (>half 1s), critical glitch flag, limit applied; pure TypeScript library — v1.2
 
 ### Active
 
-<!-- Current scope — v1.2 milestone -->
-
-- [ ] Character sheet backend service — CouchDB + Node middleware, Matrix token auth, containerized alongside Synapse
-- [ ] Character sheet panel — in-app panel with SR attributes, skills, derived values, gear/augmentations; own sheet editable
-- [ ] Cross-user sheet viewing — any party member can view any other's sheet read-only; GM can edit any sheet
-- [ ] GM designation per room — stored in backend, GM has full edit access to all sheets in that room
-- [ ] Dice roll dialog — click skill → pool preview + boni/mali modifiers → post full SR result to chat
-- [ ] SR dice math — hits (5+), glitch (>half 1s), critical glitch flag, limit applied; edition configurable (SR5/SR6)
+<!-- Next milestone requirements will be defined with /gsd:new-milestone -->
 
 ### Out of Scope
 
@@ -90,7 +89,13 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 
 **Presence:** Glow effects on names via `text-shadow` CSS. `--subtle` variant (0.25 opacity) in chat timeline, full glow in member panel. Own presence reads from Zustand store (optimistic); others read from Matrix SDK. Single `client.on(UserEvent.Presence)` listener to avoid `removeAllListeners` clobbering.
 
-**Z-index hierarchy:** glitch-flash (9999) > CRT scanlines (9998) > vignette/flicker (9997) > Lightbox portal (10000) > DossierModal portal (10001) > Admin/deactivate modals (10002).
+**Z-index hierarchy:** glitch-flash (9999) > CRT scanlines (9998) > vignette/flicker (9997) > Lightbox portal (10000) > DossierModal portal (10001) > SheetPanel (10002) > DiceRollDialog portal (10003).
+
+**Character sheets:** CouchDB backend at `sheet-service/` (Node/Express, port 8080). Matrix Bearer token auth with 60s in-memory cache. SR5 shape validation (attributes, skills, gear). Three-container Podman stack (Synapse + CouchDB + sheet-service) with named network `shadowrun-net` for DNS resolution. React client via `src/lib/sheets/api.ts` (`fetchSheet(userId)` / `saveSheet(userId, sheet)`). Zustand `useSheetStore` with undefined/null/loaded cache states. Own sheet editable; others read-only unless GM.
+
+**GM access:** `isGm` derived from Matrix power level ≥50 in any joined room — not persisted (follows `isAdmin` pattern); set via `checkGm(client)` after sync. `isGmChecked` flag in auth-store prevents edit button flash on reload. Backend enforces GM access via `isRequesterGm()` with 30s TTL Synapse power level lookup; own-sheet writes bypass check. Fail-closed on Synapse errors (403 safer than 500 for auth failures).
+
+**Dice system:** Pure SR5 math in `src/lib/dice/sr5.ts` (zero React deps). `rollPool(n)` → `countHits()`, `isGlitch()`, `isCritGlitch()`, `applyLimit()`. Limit derived from `limitTypeForAttr()` — null for EDG/ESS/MAG/RES. `DiceRollDialog` rendered via `ReactDOM.createPortal` at z-index 10003; skill row click in SheetPanel opens dialog. Results posted via `client.sendMessage()` (not `sendEvent` — own m.text events from sendEvent dropped by sender filter).
 
 ## Constraints
 
@@ -132,17 +137,15 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 | synapseAdminFetch reads from useAuthStore, not getMatrixClient() | Matrix client not initialized on /admin route (AppRoot not mounted) | ✓ Good — auth-store Zustand state available on fresh page load |
 | Raw fetch() for all Synapse Admin API calls | authedRequest uses wrong path prefix for /_synapse/admin/* | ✓ Good — correct; SDK authedRequest is /_matrix/* only |
 | Separate DeactivateButton sub-component per user row | Each row needs independent useGlitchHover instance; combined textContent produces glitch artifact | ✓ Good — same pattern as Phase 8 MessageActions fix |
-
-## Current Milestone: v1.2 Runner Sheets & Dice
-
-**Goal:** Give runners a living character sheet inside the terminal — full SR attributes and skills, clickable dice rolls with SR5/SR6 math posted to chat, and a shared CouchDB backend so all party members can view each other's sheets.
-
-**Target features:**
-- Character sheet service: CouchDB + Node middleware (Matrix token auth), containerized
-- Sheet panel: core attributes, skills, derived values, gear — editable for own, read-only for others
-- GM designation per room with edit access to all sheets
-- Dice roll dialog: build pool, add modifiers, post SR result (hits, glitch, crit glitch, limit) to chat
-- Edition config: SR5 (limits) vs SR6 (edge) rules toggleable per group
+| Raw fetch() for sheet service API | `sheetFetch()` follows `synapseAdminFetch` pattern — Bearer from Zustand auth-store + VITE_SHEET_SERVICE_URL base | ✓ Good — consistent with admin API pattern |
+| useSheetStore cache: undefined/null/loaded states | undefined=not fetched, null=404, CharacterSheet=loaded; open() auto-loads on undefined; close() preserves cache | ✓ Good — avoids redundant fetches on panel reopen |
+| isGm derives from Matrix power level ≥50 | No new roles system; same pattern as isAdmin; re-derived each login | ✓ Good — clean, no new infrastructure |
+| isGmChecked flag in auth-store | Prevents GM edit button flash on reload — stays false until checkGm() completes post-sync | ✓ Good — eliminates visible flicker |
+| Backend GM check: isRequesterGm() fail-closed | 403 is safer than 500 for Synapse auth failures; own-sheet writes bypass check entirely | ✓ Good — correct security posture |
+| sr5.ts zero React dependency | Pure TypeScript exports; enables future unit testing without jsdom | ✓ Good — clean separation |
+| DiceRollDialog at z-index 10003 | Above SheetPanel (10002), DossierModal (10001), Lightbox (10000), CRT effects | ✓ Good — correct stacking |
+| sendMessage() not sendEvent() for dice results | useRoomTimeline sender filter drops own m.text sent via sendEvent; sendMessage bypasses this | ✓ Good — dice results appear immediately |
+| MemberRow sub-component in MemberPanel file | Per-instance useGlitchHover(350) without separate file; same DeactivateButton pattern | ✓ Good — avoids file proliferation |
 
 ---
-*Last updated: 2026-03-06 after v1.2 milestone start*
+*Last updated: 2026-03-09 after v1.2 milestone (Runner Sheets & Dice)*

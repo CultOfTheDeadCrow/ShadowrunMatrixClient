@@ -2,35 +2,35 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
-status: Defining requirements
-stopped_at: Completed 15-v1.2-cleanup-01-PLAN.md
-last_updated: "2026-03-07T21:49:39.405Z"
-last_activity: 2026-03-06 — Milestone v1.2 started
+status: complete
+stopped_at: v1.2 milestone archived 2026-03-09
+last_updated: "2026-03-09T20:00:00.000Z"
+last_activity: 2026-03-09 — v1.2 milestone complete
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 12
   completed_plans: 12
-  percent: 0
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-06)
+See: .planning/PROJECT.md (updated 2026-03-09)
 
 **Core value:** Real-time communication that feels like jacking into a dystopian megacorp's internal network — text, threads, and voice in one immersive interface that makes the RPG group's out-of-game coordination feel in-world.
-**Current focus:** Milestone v1.2 — Runner Sheets & Dice (defining requirements)
+**Current focus:** v1.2 complete — run `/gsd:new-milestone` to start v1.3
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: All complete (v1.2 archived)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-03-06 — Milestone v1.2 started
+Status: Milestone complete — ready for v1.3
+Last activity: 2026-03-09 — v1.2 milestone archived (Runner Sheets & Dice)
 
-Progress: [░░░░░░░░░░] 0% (v1.2)
+Progress: [██████████] 100% (v1.2)
 
 ## Performance Metrics
 

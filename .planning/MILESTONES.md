@@ -1,5 +1,20 @@
 # Milestones
 
+## v1.2 Runner Sheets & Dice (Shipped: 2026-03-09)
+
+**Phases completed:** 5 phases, 12 plans
+**Timeline:** 2 days (2026-03-07 → 2026-03-09)
+**Codebase:** ~11,786 LOC (TypeScript + CSS)
+
+**Key accomplishments:**
+- Sheet backend service — CouchDB + Node/Express containerized via Podman; Matrix Bearer token auth with 60s in-memory cache; full SR5 sheet shape validation; three-container stack (Synapse + CouchDB + sheet service) wired via named Podman network for DNS resolution
+- Character sheet panel — Zustand sheet-store with undefined/null/loaded cache states; SheetPanel with view + edit modes for SR attributes, skills, derived values, gear; [SHEET] buttons in MemberPanel and StatusBar; slide-in at z-index 10002
+- Cross-user viewing & GM access — any party member can view any sheet read-only; GM derived from Matrix power level ≥50 in any joined room; backend `isRequesterGm()` with 30s TTL cache, fail-closed on Synapse error; `isGmChecked` flag prevents edit button flash on reload
+- Dice roll system — pure SR5 math library (`sr5.ts`, zero React deps); DiceRollDialog portal at z-index 10003; clickable skill rows → pool builder with limit preview → hits/glitch/critical-glitch result posted to active chat room via `client.sendMessage`
+- v1.2 cleanup — isGm reload flash fixed; orphaned GET /sheets/ endpoint removed; stale backend comment cleaned; missing SUMMARY frontmatter patched
+
+---
+
 ## v1.1 Content, Profiles & Admin (Shipped: 2026-02-24)
 
 **Phases completed:** 4 phases, 15 plans
