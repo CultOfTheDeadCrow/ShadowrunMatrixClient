@@ -19,14 +19,16 @@ Fix `docker-compose.yml` so it works on a plain Podman/Docker host without Swarm
 - File-based secrets (`file: ./secrets/name.txt`) are compatible with Podman Compose
 
 ### CouchDB credentials
-- Migrate CouchDB to file-based secrets — switch from `COUCHDB_USER`/`COUCHDB_PASSWORD` env vars to `COUCHDB_USER_FILE`/`COUCHDB_PASSWORD_FILE`
-- CouchDB's official image supports the `_FILE` variant natively
-- Removes COUCHDB_USER and COUCHDB_PASSWORD from `.env` entirely — credentials never appear in env vars or `podman inspect`
-- Result: all container credential reads go through `/run/secrets/` uniformly (sheet-service already does this)
+- CouchDB's official image does NOT support `COUCHDB_USER_FILE`/`COUCHDB_PASSWORD_FILE` (draft PR #276 unmerged as of 2026-03)
+- Use **custom entrypoint workaround**: add a shell script that reads `/run/secrets/couch_user` and `/run/secrets/couch_pw` and exports them as `COUCHDB_USER`/`COUCHDB_PASSWORD` before calling the real entrypoint
+- CouchDB service mounts `couch_user` and `couch_pw` secrets; custom entrypoint reads them and sets env vars
+- Removes COUCHDB_USER and COUCHDB_PASSWORD from `.env` — credentials never appear as plain env vars
+- Note: `sheet-service` already uses `COUCHDB_USER_FILE`/`COUCHDB_PASSWORD_FILE` correctly (that's the Node.js app reading the file, not CouchDB image — no change needed there)
 
 ### What stays in .env
 - `VITE_HOMESERVER_URL` and `VITE_SHEET_SERVICE_URL` — baked into React bundle at build time, not secrets, stay as build args
 - `ALLOWED_ORIGIN` — config value (not a secret), used by sheet-service for CORS, stays in `.env`
+- `COUCHDB_USER` and `COUCHDB_PASSWORD` removed from `.env` (moved to secrets/ files via custom entrypoint)
 
 ### Placeholder file strategy
 - Pattern: `.example` suffix — commit `secrets/*.txt.example`, gitignore `secrets/*.txt`
@@ -55,12 +57,12 @@ Fix `docker-compose.yml` so it works on a plain Podman/Docker host without Swarm
 
 ### Established Patterns
 - `:Z` volume flag on `couchdb_data:/opt/couchdb/data:Z` — Podman SELinux relabeling, must be preserved
-- `sheet-service` reads credentials via `_FILE` env vars pointing to `/run/secrets/` — CouchDB should match this exactly
+- `sheet-service` reads credentials via `_FILE` env vars pointing to `/run/secrets/` — this is unchanged, no edits needed to sheet-service
 
 ### Integration Points
 - `secrets:` top-level block in compose: change `external: true` → `file: ./secrets/name.txt` for both `couch_user` and `couch_pw`; add `pg_password` entry for Phase 17
 - `.gitignore` needs `secrets/*.txt` added
-- `.env.example` replaces existing bare file — remove COUCHDB_USER/COUCHDB_PASSWORD, add comments
+- `.env.example` replaces existing bare file — remove COUCHDB_USER/COUCHDB_PASSWORD (now in secrets/), add comments
 
 </code_context>
 
