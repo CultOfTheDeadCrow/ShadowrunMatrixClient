@@ -29,7 +29,7 @@ In the [Hetzner Cloud Console](https://console.hetzner.cloud/):
 
 ## 2. Configure Hetzner Cloud Firewall
 
-> **WARNING:** Do this **before** installing Docker. Docker bypasses UFW by inserting iptables rules directly. A Hetzner Cloud Firewall operates at the hypervisor level and cannot be bypassed this way. If you skip this and use UFW instead, Docker will expose all container ports to the internet.
+> **WARNING:** Do this **before** starting containers. Rootful container engines (including `podman` run as root) can insert iptables rules that bypass UFW. A Hetzner Cloud Firewall operates at the hypervisor level and cannot be bypassed this way.
 
 In the Hetzner Cloud Console:
 
@@ -51,7 +51,7 @@ All other inbound traffic is blocked by default. Do **not** open port 5984 (Couc
 
 ---
 
-## 3. Install Docker Engine
+## 3. Install Podman
 
 SSH into the server:
 
@@ -59,37 +59,17 @@ SSH into the server:
 ssh root@YOUR_SERVER_IP
 ```
 
-Remove any conflicting packages:
-
-```sh
-for pkg in docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc; do
-  apt-get remove -y $pkg 2>/dev/null || true
-done
-```
-
-Add Docker's official GPG key and APT repository:
+Install Podman and podman-compose:
 
 ```sh
 apt-get update
-apt-get install -y ca-certificates curl
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
-
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
-  https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
-  | tee /etc/apt/sources.list.d/docker.list > /dev/null
-
-apt-get update
-apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+apt-get install -y podman podman-compose
 ```
 
-Verify the install (use `docker compose` — the v2 plugin, no hyphen):
+Verify the install:
 
 ```sh
-docker compose version
+podman compose version
 ```
 
 ---
@@ -146,7 +126,7 @@ Use strong random strings for passwords:
 openssl rand -hex 20
 ```
 
-> **WARNING:** `secrets/pg_password.txt` **must** be set before the first `docker compose up`. PostgreSQL reads and sets the database password only on first initialization. If you change `secrets/pg_password.txt` after the `postgres_data` volume has been created, the running database will still use the original password and authentication will fail. To recover: `docker compose down -v` (destroys all volumes — data loss) and reprovision from this step.
+> **WARNING:** `secrets/pg_password.txt` **must** be set before the first `podman compose up`. PostgreSQL reads and sets the database password only on first initialization. If you change `secrets/pg_password.txt` after the `postgres_data` volume has been created, the running database will still use the original password and authentication will fail. To recover: `podman compose down -v` (destroys all volumes — data loss) and reprovision from this step.
 
 ---
 
@@ -170,7 +150,7 @@ ALLOWED_ORIGIN=https://YOUR_DOMAIN
 
 ## 8. Configure Synapse (homeserver.yaml)
 
-> **WARNING: PERMANENT** — `server_name` and `public_baseurl` in homeserver.yaml **cannot be changed** after the first `docker compose up` without destroying all data (users, rooms, messages, signing keys). Set these to your final production domain now, before starting anything.
+> **WARNING: PERMANENT** — `server_name` and `public_baseurl` in homeserver.yaml **cannot be changed** after the first `podman compose up` without destroying all data (users, rooms, messages, signing keys). Set these to your final production domain now, before starting anything.
 
 Copy the template:
 
@@ -207,16 +187,16 @@ Copy homeserver.yaml into the Docker volume before the first start:
 
 ```sh
 # Create the volume so it exists before we copy into it
-docker volume create $(basename "$PWD")_synapse_data
+podman volume create $(basename "$PWD")_synapse_data
 
 # Find the volume mount path on disk
-docker volume inspect $(basename "$PWD")_synapse_data | grep Mountpoint
+podman volume inspect $(basename "$PWD")_synapse_data | grep Mountpoint
 
-# Copy the file — replace /var/lib/docker/volumes/... with the actual Mountpoint value
-cp synapse/homeserver.yaml /var/lib/docker/volumes/$(basename "$PWD")_synapse_data/_data/homeserver.yaml
+# Copy the file — replace /var/lib/containers/storage/volumes/... with the actual Mountpoint value
+cp synapse/homeserver.yaml /var/lib/containers/storage/volumes/$(basename "$PWD")_synapse_data/_data/homeserver.yaml
 ```
 
-> **WARNING:** If you start Synapse before copying homeserver.yaml, Synapse auto-generates a minimal configuration using SQLite. The stack will then fail to start because the PostgreSQL locale (`LC_COLLATE=C LC_CTYPE=C`) check will fail. To recover: `docker compose down -v` (destroys all volumes — data loss) and start over from Step 6.
+> **WARNING:** If you start Synapse before copying homeserver.yaml, Synapse auto-generates a minimal configuration using SQLite. The stack will then fail to start because the PostgreSQL locale (`LC_COLLATE=C LC_CTYPE=C`) check will fail. To recover: `podman compose down -v` (destroys all volumes — data loss) and start over from Step 6.
 
 ---
 
@@ -251,7 +231,7 @@ nginx cannot start without TLS certificates (it will exit if the `ssl_certificat
 **Step A1:** Temporarily switch nginx to HTTP-only mode. Comment out the `listen 443 ssl` server block in `nginx/nginx.conf` so nginx starts with only the port 80 block (ACME challenge + redirect). Then bring up just the frontend:
 
 ```sh
-docker compose up -d frontend
+podman compose up -d frontend
 ```
 
 Verify nginx is running and port 80 is reachable:
@@ -264,7 +244,7 @@ curl -sI http://YOUR_DOMAIN | head -5
 
 ```sh
 # TEST RUN — use --staging (produces untrusted cert, verify the process works)
-docker compose run --rm certbot certbot certonly --webroot \
+podman compose run --rm certbot certbot certonly --webroot \
   --webroot-path /var/www/certbot \
   -d YOUR_DOMAIN \
   --email YOUR_EMAIL \
@@ -277,10 +257,10 @@ Once you confirm the staging run succeeds, delete the staging cert and issue the
 
 ```sh
 # Remove staging cert
-docker compose run --rm certbot certbot delete --cert-name YOUR_DOMAIN
+podman compose run --rm certbot certbot delete --cert-name YOUR_DOMAIN
 
 # PRODUCTION — only run once per domain per week
-docker compose run --rm certbot certbot certonly --webroot \
+podman compose run --rm certbot certbot certonly --webroot \
   --webroot-path /var/www/certbot \
   -d YOUR_DOMAIN \
   --email YOUR_EMAIL \
@@ -291,7 +271,7 @@ docker compose run --rm certbot certbot certonly --webroot \
 **Step A3:** Confirm the certificate was issued:
 
 ```sh
-docker compose run --rm certbot ls /etc/letsencrypt/live/YOUR_DOMAIN/
+podman compose run --rm certbot ls /etc/letsencrypt/live/YOUR_DOMAIN/
 ```
 
 Expected output:
@@ -307,11 +287,11 @@ cert.pem  chain.pem  fullchain.pem  privkey.pem  README
 **Step B2:** Build and start the full stack:
 
 ```sh
-docker compose build \
+podman compose build \
   --build-arg VITE_HOMESERVER_URL=https://YOUR_DOMAIN \
   --build-arg VITE_SHEET_SERVICE_URL=https://YOUR_DOMAIN/sheets
 
-docker compose up -d
+podman compose up -d
 ```
 
 The `--build-arg` values bake the URLs into the React SPA at build time (Vite replaces `import.meta.env.*` at compile time, not runtime).
@@ -324,7 +304,7 @@ Run all checks before provisioning users. All should pass.
 
 ```sh
 # All services should show "healthy" or "running"
-docker compose ps
+podman compose ps
 
 # Synapse is responding (expect JSON with supported versions)
 curl -sf https://YOUR_DOMAIN/_matrix/client/versions | head -c 100
@@ -336,7 +316,7 @@ curl -sI https://YOUR_DOMAIN | grep -i 'HTTP/'
 curl -sI http://YOUR_DOMAIN | grep -i 'location'
 
 # certbot renewal dry-run (verifies the renewal process works before the cert expires)
-docker compose exec certbot certbot renew --dry-run
+podman compose exec certbot certbot renew --dry-run
 
 # Matrix .well-known client discovery endpoint
 curl -sf https://YOUR_DOMAIN/.well-known/matrix/client
@@ -376,14 +356,14 @@ bash scripts/provision-users.sh
 Provision the admin user separately (needed for the Synapse Admin Dashboard):
 
 ```sh
-docker compose exec synapse register_new_matrix_user \
+podman compose exec synapse register_new_matrix_user \
   --config /data/homeserver.yaml \
   --user admin_username \
   --password "strong_admin_password" \
   --admin
 ```
 
-> **WARNING:** `registration_shared_secret` in homeserver.yaml **must** be set to a real value (not the `YOUR_REGISTRATION_SHARED_SECRET` placeholder) before running either provisioning command. Both `provision-users.sh` and `register_new_matrix_user` authenticate against this secret. If the placeholder was not replaced, provisioning will fail with an authentication error. Fix: edit `synapse/homeserver.yaml`, replace the placeholder, copy the updated file to the volume, and restart Synapse: `docker compose restart synapse`.
+> **WARNING:** `registration_shared_secret` in homeserver.yaml **must** be set to a real value (not the `YOUR_REGISTRATION_SHARED_SECRET` placeholder) before running either provisioning command. Both `provision-users.sh` and `register_new_matrix_user` authenticate against this secret. If the placeholder was not replaced, provisioning will fail with an authentication error. Fix: edit `synapse/homeserver.yaml`, replace the placeholder, copy the updated file to the volume, and restart Synapse: `podman compose restart synapse`.
 
 ---
 
@@ -411,7 +391,7 @@ Before any upgrade or destructive operation:
 
 ### What Is Backed Up
 
-Hetzner backups and snapshots capture the entire server disk, including all Docker named volumes:
+Hetzner backups and snapshots capture the entire server disk, including all named container volumes:
 
 | Volume | Contents |
 |---|---|
@@ -427,7 +407,7 @@ For an off-server backup of a specific volume:
 
 ```sh
 # Export postgres_data to a local tar archive
-docker run --rm \
+podman run --rm \
   -v $(basename "$PWD")_postgres_data:/data \
   -v "$PWD":/backup \
   alpine \
@@ -440,10 +420,10 @@ docker run --rm \
 
 | Symptom | Likely Cause | Fix |
 |---|---|---|
-| Synapse fails with locale error on startup | `postgres_data` volume initialized without `POSTGRES_INITDB_ARGS` | `docker compose down -v` (data loss), reprovision from Step 6 |
-| CORS errors in browser; character sheets don't load | `ALLOWED_ORIGIN` has trailing slash or wrong domain | Fix `.env`, restart: `docker compose restart sheet-service` |
-| certbot ACME challenge fails | DNS not propagated, or nginx not serving port 80 | Verify: `dig +short YOUR_DOMAIN`; check: `docker compose ps frontend` |
+| Synapse fails with locale error on startup | `postgres_data` volume initialized without `POSTGRES_INITDB_ARGS` | `podman compose down -v` (data loss), reprovision from Step 6 |
+| CORS errors in browser; character sheets don't load | `ALLOWED_ORIGIN` has trailing slash or wrong domain | Fix `.env`, restart: `podman compose restart sheet-service` |
+| certbot ACME challenge fails | DNS not propagated, or nginx not serving port 80 | Verify: `dig +short YOUR_DOMAIN`; check: `podman compose ps frontend` |
 | nginx fails to start (exit 1, no cert error) | TLS cert paths don't exist yet — full TLS config started before Phase A | Follow two-phase bootstrap: complete Phase A before Phase B |
-| `register_new_matrix_user` authentication error | `registration_shared_secret` placeholder not replaced | Edit `synapse/homeserver.yaml`, replace `YOUR_REGISTRATION_SHARED_SECRET`, copy to volume, `docker compose restart synapse` |
+| `register_new_matrix_user` authentication error | `registration_shared_secret` placeholder not replaced | Edit `synapse/homeserver.yaml`, replace `YOUR_REGISTRATION_SHARED_SECRET`, copy to volume, `podman compose restart synapse` |
 | Sheet service returns 401/403 | Token validation against wrong Synapse URL | Check `SYNAPSE_INTERNAL_URL` in `docker-compose.yml` is `http://synapse:8008` |
 | Matrix federation failing | Trailing slash on `proxy_pass` or wrong location regex | Verify `nginx/nginx.conf`: `proxy_pass http://synapse:8008;` (no slash), location `~ ^(/_matrix|/_synapse)` |
