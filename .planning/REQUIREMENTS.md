@@ -40,8 +40,8 @@
 
 ### Deployment Guide
 
-- [ ] **DOCS-01**: `DEPLOY.md` step-by-step first-deploy guide covering: Hetzner Cloud Firewall setup (ports 22/80/443 only), Docker Engine install, DNS A record, `secrets/` population, two-phase cert bootstrap sequence (HTTP-only nginx → issue cert → full TLS config), `docker compose build` with correct env vars, `docker compose up`, user provisioning script, verification checklist
-- [ ] **DOCS-02**: DEPLOY.md includes backup documentation (enable Hetzner automated backups, manual snapshot procedure before upgrades)
+- [x] **DOCS-01**: `DEPLOY.md` step-by-step first-deploy guide covering: Hetzner Cloud Firewall setup (ports 22/80/443 only), Docker Engine install, DNS A record, `secrets/` population, two-phase cert bootstrap sequence (HTTP-only nginx → issue cert → full TLS config), `docker compose build` with correct env vars, `docker compose up`, user provisioning script, verification checklist
+- [x] **DOCS-02**: DEPLOY.md includes backup documentation (enable Hetzner automated backups, manual snapshot procedure before upgrades)
 
 ## Out of Scope
 
@@ -77,8 +77,8 @@
 | TLS-01 | Phase 19 | Complete |
 | TLS-02 | Phase 19 | Complete |
 | TLS-03 | Phase 19 | Complete |
-| DOCS-01 | Phase 20 | Pending |
-| DOCS-02 | Phase 20 | Pending |
+| DOCS-01 | Phase 20 | Complete |
+| DOCS-02 | Phase 20 | Complete |
 
 **Coverage:**
 - v1 requirements: 19 total

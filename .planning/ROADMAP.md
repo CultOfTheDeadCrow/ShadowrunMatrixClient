@@ -49,7 +49,7 @@
 - [x] **Phase 17: Synapse & PostgreSQL in Compose** — Add Synapse and PostgreSQL services to docker-compose.yml, commit homeserver.yaml.template with production settings, wire SYNAPSE_INTERNAL_URL to sheet-service (completed 2026-03-10)
 - [x] **Phase 18: nginx TLS + Matrix Proxy Config** — Full nginx.conf rewrite: HTTP→HTTPS redirect, TLS, Matrix/admin proxy location, sheet-service proxy, upload size limit, WebSocket headers, .well-known endpoints (completed 2026-03-10)
 - [x] **Phase 19: Let's Encrypt Bootstrap + Renewal** — certbot service in compose, two-phase cert bootstrap sequence, automated 12-hour renewal loop, renewal dry-run verified (completed 2026-03-10)
-- [ ] **Phase 20: User Provisioning + DEPLOY.md** — provision-users.sh script, DEPLOY.md first-deploy guide with verification checklist and backup documentation
+- [x] **Phase 20: User Provisioning + DEPLOY.md** — provision-users.sh script, DEPLOY.md first-deploy guide with verification checklist and backup documentation (completed 2026-03-10)
 
 </details>
 

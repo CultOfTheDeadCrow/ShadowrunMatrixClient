@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Production Ready
 status: Roadmap created, awaiting plan-phase
-stopped_at: Completed 20-01-PLAN.md
-last_updated: "2026-03-10T10:13:10.614Z"
+stopped_at: Completed 20-02-PLAN.md
+last_updated: "2026-03-10T10:16:44.091Z"
 last_activity: 2026-03-09 — v1.3 roadmap created
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -72,6 +72,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 18-nginx-tls-matrix-proxy-config P01 | 3 | 2 tasks | 1 files |
 | Phase 19-lets-encrypt-bootstrap-renewal P01 | 101 | 2 tasks | 4 files |
 | Phase 20-user-provisioning-deploy-md P01 | 38 | 1 tasks | 3 files |
+| Phase 20-user-provisioning-deploy-md P02 | 180 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,9 @@ Recent decisions affecting current work:
 - [Phase 20-user-provisioning-deploy-md]: scripts/users.txt gitignored — real credentials must never be committed; users.example.txt is the committed template
 - [Phase 20-user-provisioning-deploy-md]: POSIX sh (not bash) for provision-users.sh — broadest compatibility on production host
 - [Phase 20-user-provisioning-deploy-md]: --no-admin flag used for regular Matrix users; operator removes it for the first admin account
+- [Phase 20-user-provisioning-deploy-md]: No ssl_stapling in nginx — Let's Encrypt discontinued OCSP in 2025; directive produces warnings with no benefit
+- [Phase 20-user-provisioning-deploy-md]: [Phase 20-02]: staging flag mandatory for test cert runs — 5 real certs/domain/week LE limit documented as WARNING in DEPLOY.md
+- [Phase 20-user-provisioning-deploy-md]: [Phase 20-02]: homeserver.yaml copy-to-volume includes docker volume create before copy — ensures volume exists before first start
 
 ### v1.3 Phase Ordering Rationale
 
@@ -134,8 +138,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-10T10:13:10.613Z
-Stopped at: Completed 20-01-PLAN.md
+Last session: 2026-03-10T10:16:44.089Z
+Stopped at: Completed 20-02-PLAN.md
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
