@@ -104,7 +104,9 @@ Plans:
   1. Browser reaches the app on HTTPS port 443 with a valid (non-self-signed) Let's Encrypt certificate; no browser security warning
   2. HTTP requests to port 80 (except `/.well-known/acme-challenge/`) redirect to HTTPS with 301
   3. certbot service in compose runs a 12-hour renewal loop; `certbot renew --dry-run` succeeds without errors
-**Plans**: TBD
+**Plans**: 1 plan
+Plans:
+- [ ] 19-01-PLAN.md — certbot service + volumes in compose, nginx.conf two-block TLS rewrite, Containerfile EXPOSE 443 + autoreload script
 
 ### Phase 20: User Provisioning + DEPLOY.md
 **Goal**: A first-time deployer can take a fresh Hetzner CX22 from zero to a running production instance by following DEPLOY.md, and bulk user provisioning is scripted
@@ -127,4 +129,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-10 — Phase 18 planned (1 plan)*
+*Last updated: 2026-03-10 — Phase 19 planned (1 plan)*
