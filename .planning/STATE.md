@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Production Ready
 status: Roadmap created, awaiting plan-phase
-stopped_at: Phase 16 planned — 2 plans ready for execution
-last_updated: "2026-03-10T05:20:01.127Z"
+stopped_at: Completed 16-compose-foundation-fix plan 02 (16-02-PLAN.md)
+last_updated: "2026-03-10T05:23:14.801Z"
 last_activity: 2026-03-09 — v1.3 roadmap created
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -65,6 +65,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 14-dice-roll-system P01 | 71 sec   | 2     | 2     |
 | Phase 14-dice-roll-system P02 | 31 sec   | 2     | 2     |
 | Phase 15-v1.2-cleanup P01 | 136 sec  | 3     | 5     |
+| Phase 16-compose-foundation-fix P02 | 31 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -82,6 +83,7 @@ Recent decisions affecting current work:
 - `server_name` and `public_baseurl` in homeserver.yaml are permanent — must be set before first `docker compose up`; changing them later requires full data wipe
 - `enable_registration: false` in homeserver.yaml — private server, all accounts pre-provisioned via script
 - File-based compose secrets (`file: ./secrets/name.txt`) replace broken `external: true` Swarm-only pattern
+- [Phase 16-compose-foundation-fix]: COUCHDB_USER and COUCHDB_PASSWORD removed from .env.example — they live exclusively in secrets/ files read by the custom entrypoint
 
 ### v1.3 Phase Ordering Rationale
 
@@ -111,9 +113,9 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-10T05:20:01.125Z
-Stopped at: Phase 16 planned — 2 plans ready for execution
-Resume file: .planning/phases/16-compose-foundation-fix/16-01-PLAN.md
+Last session: 2026-03-10T05:23:14.800Z
+Stopped at: Completed 16-compose-foundation-fix plan 02 (16-02-PLAN.md)
+Resume file: None
 Next action: `/gsd:plan-phase 16`
 
 ---
