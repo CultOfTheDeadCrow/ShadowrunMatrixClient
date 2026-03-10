@@ -63,7 +63,10 @@
   1. `docker compose config` completes without error on a host with no Docker Swarm initialized
   2. `secrets/couch_user.txt`, `secrets/couch_pw.txt`, and `secrets/pg_password.txt` placeholder files exist in repo (gitignored real values); compose mounts them to containers correctly
   3. `.env.example` lists every required environment variable with a description, so a new deployer knows exactly what to set
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [ ] 16-01-PLAN.md — Fix compose secrets block, custom CouchDB entrypoint, secrets/ placeholder files, .gitignore
+- [ ] 16-02-PLAN.md — Rewrite .env.example as commented deployment template
 
 ### Phase 17: Synapse & PostgreSQL in Compose
 **Goal**: Synapse and PostgreSQL are running as compose services, the homeserver.yaml.template captures all production settings before first deploy, and the sheet-service can reach Synapse internally
@@ -119,4 +122,4 @@
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-09 — v1.3 Production Ready phases 16–20 added*
+*Last updated: 2026-03-10 — Phase 16 planned (2 plans)*
