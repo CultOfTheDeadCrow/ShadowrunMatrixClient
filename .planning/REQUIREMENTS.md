@@ -8,8 +8,8 @@
 
 ### Compose Foundation
 
-- [ ] **STACK-01**: `docker-compose.yml` secrets migrated from `external: true` to file-based (`file: ./secrets/name.txt`) — fixes blocking bug that prevents `docker compose up` on non-Swarm host
-- [ ] **STACK-02**: `secrets/` directory with placeholder files for `couch_user`, `couch_pw`, and `pg_password` committed (gitignored actual values); PostgreSQL password mounted into both `postgres` and `synapse` containers
+- [x] **STACK-01**: `docker-compose.yml` secrets migrated from `external: true` to file-based (`file: ./secrets/name.txt`) — fixes blocking bug that prevents `docker compose up` on non-Swarm host
+- [x] **STACK-02**: `secrets/` directory with placeholder files for `couch_user`, `couch_pw`, and `pg_password` committed (gitignored actual values); PostgreSQL password mounted into both `postgres` and `synapse` containers
 - [x] **STACK-03**: `.env.example` documents all required environment variables for production (`VITE_HOMESERVER_URL`, `VITE_SHEET_SERVICE_URL`, `ALLOWED_ORIGIN`); CouchDB credentials are documented via `secrets/*.txt.example` files (CouchDB 3.x does not support `_FILE` env vars natively — credentials are injected via custom entrypoint from `/run/secrets/`)
 
 ### Synapse & Database
@@ -60,8 +60,8 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| STACK-01 | Phase 16 | Pending |
-| STACK-02 | Phase 16 | Pending |
+| STACK-01 | Phase 16 | Complete |
+| STACK-02 | Phase 16 | Complete |
 | STACK-03 | Phase 16 | Complete |
 | SYN-01 | Phase 17 | Pending |
 | SYN-02 | Phase 17 | Pending |
