@@ -1,0 +1,56 @@
+# homeserver.yaml.template — Production settings for ShadowrunMatrixClient Synapse
+#
+# INSTRUCTIONS: Before first `docker compose up`:
+#   1. Copy this file to the synapse_data volume:
+#      cp synapse/homeserver.yaml.template /var/lib/docker/volumes/<project>_synapse_data/_data/homeserver.yaml
+#   2. Fill in ALL YOUR_* placeholders (see DEPLOY.md for full procedure)
+#
+# WARNING: server_name and public_baseurl are PERMANENT.
+#   Set them to your real production domain BEFORE the first `docker compose up`.
+#   Changing them later requires a full data wipe (all users, rooms, messages lost).
+#
+# Source: https://matrix-org.github.io/synapse/latest/usage/configuration/config_documentation.html
+
+server_name: "YOUR_SERVER_NAME"
+public_baseurl: "https://YOUR_PUBLIC_BASEURL/"
+
+pid_file: /data/homeserver.pid
+
+listeners:
+  - port: 8008
+    tls: false
+    type: http
+    x_forwarded: true
+    bind_addresses: ['::']
+    resources:
+      - names: [client, federation]
+        compress: false
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: "YOUR_PG_PASSWORD"
+    database: synapse
+    host: postgres
+    port: 5432
+    cp_min: 5
+    cp_max: 10
+
+media_store_path: /data/media_store
+
+signing_key_path: "/data/YOUR_SERVER_NAME.signing.key"
+
+log_config: "/data/YOUR_SERVER_NAME.log.config"
+
+enable_registration: false
+
+registration_shared_secret: "YOUR_REGISTRATION_SHARED_SECRET"
+
+rc_message:
+  per_second: 100
+  burst_count: 500
+
+max_upload_size: 50M
+
+report_stats: false
