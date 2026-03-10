@@ -202,7 +202,7 @@ cp synapse/homeserver.yaml /var/lib/containers/storage/volumes/$(basename "$PWD"
 
 ## 9. Configure nginx
 
-In `nginx/nginx.conf`, replace every `YOUR_DOMAIN` occurrence with your actual domain. The placeholders appear in:
+In `nginx.conf`, replace every `YOUR_DOMAIN` occurrence with your actual domain. The placeholders appear in:
 
 - `server_name YOUR_DOMAIN;` (port 443 block)
 - `ssl_certificate /etc/letsencrypt/live/YOUR_DOMAIN/fullchain.pem;`
@@ -213,7 +213,7 @@ In `nginx/nginx.conf`, replace every `YOUR_DOMAIN` occurrence with your actual d
 Use a global find-and-replace in your editor or:
 
 ```sh
-sed -i 's/YOUR_DOMAIN/matrix.example.com/g' nginx/nginx.conf
+sed -i 's/YOUR_DOMAIN/matrix.example.com/g' nginx.conf
 ```
 
 (Replace `matrix.example.com` with your actual domain.)
@@ -228,7 +228,7 @@ nginx cannot start without TLS certificates (it will exit if the `ssl_certificat
 
 > **WARNING:** Use `--staging` for **all test runs**. Let's Encrypt enforces a hard limit of **5 real certificate issuances per domain per week**. Exhausting this limit blocks production deployment for up to 7 days. The staging environment has no such limit and produces untrusted certificates that exercise the same ACME flow.
 
-**Step A1:** Temporarily switch nginx to HTTP-only mode. Comment out the `listen 443 ssl` server block in `nginx/nginx.conf` so nginx starts with only the port 80 block (ACME challenge + redirect). Then bring up just the frontend:
+**Step A1:** Temporarily switch nginx to HTTP-only mode. Comment out the `listen 443 ssl` server block in `nginx.conf` so nginx starts with only the port 80 block (ACME challenge + redirect). Then bring up just the frontend:
 
 ```sh
 podman compose up -d frontend
@@ -282,7 +282,7 @@ cert.pem  chain.pem  fullchain.pem  privkey.pem  README
 
 ### Phase B — Enable Full TLS
 
-**Step B1:** Restore the full TLS `nginx/nginx.conf` — uncomment the `listen 443 ssl` server block that you commented out in Step A1. The `ssl_certificate` paths now point to the certs certbot just wrote.
+**Step B1:** Restore the full TLS `nginx.conf` — uncomment the `listen 443 ssl` server block that you commented out in Step A1. The `ssl_certificate` paths now point to the certs certbot just wrote.
 
 **Step B2:** Build and start the full stack:
 
@@ -426,4 +426,4 @@ podman run --rm \
 | nginx fails to start (exit 1, no cert error) | TLS cert paths don't exist yet — full TLS config started before Phase A | Follow two-phase bootstrap: complete Phase A before Phase B |
 | `register_new_matrix_user` authentication error | `registration_shared_secret` placeholder not replaced | Edit `synapse/homeserver.yaml`, replace `YOUR_REGISTRATION_SHARED_SECRET`, copy to volume, `podman compose restart synapse` |
 | Sheet service returns 401/403 | Token validation against wrong Synapse URL | Check `SYNAPSE_INTERNAL_URL` in `docker-compose.yml` is `http://synapse:8008` |
-| Matrix federation failing | Trailing slash on `proxy_pass` or wrong location regex | Verify `nginx/nginx.conf`: `proxy_pass http://synapse:8008;` (no slash), location `~ ^(/_matrix|/_synapse)` |
+| Matrix federation failing | Trailing slash on `proxy_pass` or wrong location regex | Verify `nginx.conf`: `proxy_pass http://synapse:8008;` (no slash), location `~ ^(/_matrix|/_synapse)` |

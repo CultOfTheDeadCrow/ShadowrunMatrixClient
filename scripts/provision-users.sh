@@ -13,7 +13,7 @@ while IFS=: read -r username password; do
     ''|\#*) continue ;;
   esac
   echo "Provisioning user: $username"
-  docker compose exec synapse register_new_matrix_user \
+  podman compose exec synapse register_new_matrix_user \
     --config /data/homeserver.yaml \
     --user "$username" \
     --password "$password" \
