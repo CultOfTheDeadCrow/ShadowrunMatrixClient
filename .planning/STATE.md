@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Production Ready
 status: Roadmap created, awaiting plan-phase
-stopped_at: Completed 18-01-PLAN.md
-last_updated: "2026-03-10T09:28:36.139Z"
+stopped_at: Completed 19-01-PLAN.md
+last_updated: "2026-03-10T09:44:08.395Z"
 last_activity: 2026-03-09 — v1.3 roadmap created
 progress:
   total_phases: 5
-  completed_phases: 3
-  total_plans: 5
-  completed_plans: 5
+  completed_phases: 4
+  total_plans: 6
+  completed_plans: 6
   percent: 0
 ---
 
@@ -70,6 +70,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 17 P01 | 86 | 2 tasks | 2 files |
 | Phase 17 P02 | 28 | 1 tasks | 1 files |
 | Phase 18-nginx-tls-matrix-proxy-config P01 | 3 | 2 tasks | 1 files |
+| Phase 19-lets-encrypt-bootstrap-renewal P01 | 101 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -97,6 +98,9 @@ Recent decisions affecting current work:
 - [Phase 18-nginx-tls-matrix-proxy-config]: proxy_pass http://synapse:8008; — no trailing slash; trailing slash causes URI rewriting breaking Matrix federation
 - [Phase 18-nginx-tls-matrix-proxy-config]: location ~ ^(/_matrix|/_synapse) regex covers both Matrix API and full Synapse admin namespace
 - [Phase 18-nginx-tls-matrix-proxy-config]: ACME challenge location block included in HTTP-only Phase 18 so Phase 19 adds TLS without re-editing proxy logic
+- [Phase 19-lets-encrypt-bootstrap-renewal]: No ssl_stapling — Let's Encrypt discontinued OCSP 2025; directive produces warnings with no benefit
+- [Phase 19-lets-encrypt-bootstrap-renewal]: certbot depends_on frontend — certbot renewal requires nginx serving ACME challenge on port 80
+- [Phase 19-lets-encrypt-bootstrap-renewal]: 99-autoreload.sh backgrounded loop (trailing &) so script exits immediately — nginx:alpine entrypoint.d hooks must exit for nginx to start
 
 ### v1.3 Phase Ordering Rationale
 
@@ -126,8 +130,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-10T09:25:19.490Z
-Stopped at: Completed 18-01-PLAN.md
+Last session: 2026-03-10T09:44:08.394Z
+Stopped at: Completed 19-01-PLAN.md
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
