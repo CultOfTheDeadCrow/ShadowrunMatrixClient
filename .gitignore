@@ -31,3 +31,6 @@ secrets/*.txt
 
 # User provisioning credentials — example file committed; real file gitignored
 scripts/users.txt
+
+# Synapse config — filled from template with plaintext credentials; must not be committed
+synapse/homeserver.yaml
