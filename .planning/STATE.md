@@ -142,13 +142,14 @@ None.
 |---|-------------|------|--------|-----------|
 | 2 | check deployment for docker specific steps and replace them with podman | 2026-03-10 | 58753ac | [2-check-deployment-for-docker-specific-ste](./quick/2-check-deployment-for-docker-specific-ste/) |
 | 3 | full test suite for all components | 2026-03-10 | 2bee5e2 | [3-i-want-a-full-test-suite-for-all-compone](./quick/3-i-want-a-full-test-suite-for-all-compone/) |
+| 4 | fix both gaps — podman in provision-users.sh, nginx.conf path in DEPLOY.md, .env.example placeholder, homeserver.yaml gitignored | 2026-03-10 | a9df71b | [4-fix-both-gaps](./quick/4-fix-both-gaps/) |
 
 ## Session Continuity
 
-Last session: 2026-03-10T11:33:00.000Z
-Stopped at: Completed quick-3 (full test suite — 75 tests, 13 files, npm test exits 0)
+Last session: 2026-03-10T10:44:47Z
+Stopped at: Completed quick-4 (fix both gaps — 4 audit findings closed, v1.3 at 19/19)
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
 ---
-*Last updated: 2026-03-10 - Completed quick task 3: full test suite for all components (75 passing tests)*
+*Last updated: 2026-03-10 - Completed quick task 4: fix both gaps (GAP-01, GAP-02, ADVISORY-01, ADVISORY-02 — v1.3 audit 19/19)*
