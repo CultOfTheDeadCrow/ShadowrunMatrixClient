@@ -23,12 +23,15 @@ services:
       COUCHDB_PASSWORD_FILE: /run/secrets/couch_pw
       COUCHDB_URL: http://couchdb:5984
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost}
+      SYNAPSE_INTERNAL_URL: http://synapse:8008
     secrets:
       - couch_user
       - couch_pw
     restart: unless-stopped
     depends_on:
       couchdb:
+        condition: service_healthy
+      synapse:
         condition: service_healthy
 
   couchdb:
