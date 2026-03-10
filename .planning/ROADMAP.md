@@ -116,7 +116,10 @@ Plans:
   1. `scripts/provision-users.sh` successfully creates Matrix accounts in bulk when given a populated `scripts/users.txt`; `scripts/users.example.txt` shows the expected format
   2. DEPLOY.md covers the full sequence: Hetzner Cloud Firewall setup, Docker Engine install, DNS A record, secrets population, two-phase cert bootstrap, `docker compose build` with env vars, `docker compose up`, user provisioning, and a verification checklist
   3. DEPLOY.md includes backup documentation: enabling Hetzner automated backups and the manual snapshot procedure before upgrades
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [ ] 20-01-PLAN.md — provision-users.sh POSIX sh script and users.example.txt template
+- [ ] 20-02-PLAN.md — DEPLOY.md complete first-deploy guide with verification checklist and backup documentation
 
 ## Progress
 
@@ -129,4 +132,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-10 — Phase 19 planned (1 plan)*
+*Last updated: 2026-03-10 — Phase 20 planned (2 plans)*
