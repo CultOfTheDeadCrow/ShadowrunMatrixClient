@@ -1,5 +1,20 @@
 # Milestones
 
+## v1.3 Production Ready (Shipped: 2026-03-10)
+
+**Phases completed:** 5 phases, 8 plans
+**Timeline:** 1 day (2026-03-10)
+**Codebase:** ~773 LOC added across infra files (docker-compose.yml, nginx.conf, DEPLOY.md, scripts/)
+
+**Key accomplishments:**
+- Compose foundation fix — migrated `external: true` secrets to file-based; custom CouchDB entrypoint bridges /run/secrets/ to env vars; pg_password secret pre-provisioned for Synapse
+- Synapse + PostgreSQL in compose — `matrixdotorg/synapse:v1.146.0` + `postgres:16-alpine` with health-gated startup ordering; `homeserver.yaml.template` with all production settings (rate limits, x_forwarded, registration disabled)
+- nginx full reverse proxy — `location ~ ^(/_matrix|/_synapse)` with no trailing-slash `proxy_pass`; sheet-service proxy; .well-known/matrix endpoints; 50M upload limit; WebSocket upgrade headers
+- Let's Encrypt TLS — certbot service with 12-hour renewal loop; two-server-block nginx (port 80 ACME+redirect, port 443 TLS+proxy); `99-autoreload.sh` for cert pickup without container restart
+- `provision-users.sh` bulk account provisioning + `DEPLOY.md` 450-line numbered guide from blank Hetzner CX22 to running production instance; two-phase TLS bootstrap, 8 WARNING callouts, verification checklist, backup docs
+
+---
+
 ## v1.2 Runner Sheets & Dice (Shipped: 2026-03-09)
 
 **Phases completed:** 5 phases, 12 plans

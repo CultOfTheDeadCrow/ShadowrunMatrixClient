@@ -1,0 +1,6 @@
+# Format: username:password (one per line)
+# Blank lines and lines starting with # are ignored.
+# Copy this file to users.txt and replace with real credentials before running provision-users.sh.
+# Run as admin (omit --no-admin) for the first admin user — see DEPLOY.md.
+shadowrunner:ChangeMe123!
+gamemaster:ChangeMe123!

@@ -4,6 +4,39 @@
 
 ---
 
+## Milestone: v1.3 — Production Ready
+
+**Shipped:** 2026-03-10
+**Phases:** 5 | **Plans:** 8 | **Timeline:** 1 day
+
+### What Was Built
+- Compose secrets migration — file-based secrets replacing broken `external: true`; custom CouchDB entrypoint bridging `/run/secrets/` to env vars
+- Synapse + PostgreSQL in compose — `matrixdotorg/synapse:v1.146.0` + `postgres:16-alpine`; health-gated startup; `homeserver.yaml.template` with all production settings
+- nginx full reverse proxy — `location ~ ^(/_matrix|/_synapse)` with no trailing slash; sheet-service proxy; `.well-known` endpoints; 50M upload; WebSocket upgrade headers
+- Let's Encrypt TLS — certbot service with 12h renewal loop; two-server-block nginx (port 80 ACME+redirect, port 443 TLS); `99-autoreload.sh` for cert pickup without container restart
+- `provision-users.sh` + `DEPLOY.md` — 450-line numbered deploy guide from blank Hetzner CX22 to production; two-phase TLS bootstrap; 8 WARNING callouts; verification checklist
+
+### What Worked
+- **Audit → quick-fix workflow** — Audit found 2 critical gaps (provision-users.sh used `docker compose` on podman-only host; DEPLOY.md had wrong `nginx/nginx.conf` path); `/gsd:quick` fixed both in one pass. The pattern worked well for targeted post-phase fixes
+- **Phase ordering enforced by dependencies** — The strict ordering (16→17→18→19→20) with explicit `depends_on` constraints made execution clean; no backtracking required
+- **Static template + placeholder approach** — `homeserver.yaml.template` with `YOUR_*` placeholders rather than runtime substitution kept the infrastructure simple and auditable
+
+### What Was Inefficient
+- **Docker vs podman mismatch** — provision-users.sh was written with `docker compose` despite the entire project running on podman; caught by integration checker during audit but not by the executor. DEPLOY.md docker→podman migration (quick-2) set the context but the script was written independently
+- **MILESTONES.md CLI still doesn't extract accomplishments** — Same recurring gap; required manual entry again
+- **nginx.conf path error in DEPLOY.md** — `nginx/nginx.conf` vs `nginx.conf` at repo root; a simple path reference error that slipped through phase verification (the verifier checked file existence, not DEPLOY.md's sed commands against the repo structure)
+
+### Patterns Established
+- Two-phase TLS bootstrap is the correct sequence for nginx + certbot on the same host — HTTP-only first, issue cert, then add TLS config
+- `location ~ ^(/_matrix|/_synapse)` with no trailing slash on `proxy_pass` is the canonical Matrix proxy pattern for this codebase
+- `99-autoreload.sh` in `/docker-entrypoint.d/` with trailing `&` — required pattern for nginx:alpine cert-pickup hooks; without `&` nginx never starts
+
+### Key Lessons
+- Milestone audit integration checker catches cross-file consistency issues (script calls `docker compose`, deploy guide installs `podman`) that per-phase verifiers miss
+- DEPLOY.md accuracy needs runtime-path verification, not just content verification — the file referenced a path that doesn't exist and the static verifier couldn't catch it
+
+---
+
 ## Milestone: v1.2 — Runner Sheets & Dice
 
 **Shipped:** 2026-03-09

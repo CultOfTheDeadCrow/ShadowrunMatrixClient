@@ -28,3 +28,9 @@ dist-ssr
 
 # Secrets — real values are gitignored; *.txt.example files are committed as templates
 secrets/*.txt
+
+# User provisioning credentials — example file committed; real file gitignored
+scripts/users.txt
+
+# Synapse config — filled from template with plaintext credentials; must not be committed
+synapse/homeserver.yaml

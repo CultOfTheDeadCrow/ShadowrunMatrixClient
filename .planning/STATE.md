@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Production Ready
 status: Roadmap created, awaiting plan-phase
-stopped_at: Completed 19-01-PLAN.md
-last_updated: "2026-03-10T09:47:49.700Z"
+stopped_at: Completed quick-4 (fix both gaps — 4 audit findings closed, v1.3 at 19/19)
+last_updated: "2026-03-10T10:48:16.514Z"
 last_activity: 2026-03-09 — v1.3 roadmap created
 progress:
   total_phases: 5
-  completed_phases: 4
-  total_plans: 6
-  completed_plans: 6
+  completed_phases: 5
+  total_plans: 8
+  completed_plans: 8
   percent: 0
 ---
 
@@ -71,6 +71,8 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 17 P02 | 28 | 1 tasks | 1 files |
 | Phase 18-nginx-tls-matrix-proxy-config P01 | 3 | 2 tasks | 1 files |
 | Phase 19-lets-encrypt-bootstrap-renewal P01 | 101 | 2 tasks | 4 files |
+| Phase 20-user-provisioning-deploy-md P01 | 38 | 1 tasks | 3 files |
+| Phase 20-user-provisioning-deploy-md P02 | 180 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -101,6 +103,12 @@ Recent decisions affecting current work:
 - [Phase 19-lets-encrypt-bootstrap-renewal]: No ssl_stapling — Let's Encrypt discontinued OCSP 2025; directive produces warnings with no benefit
 - [Phase 19-lets-encrypt-bootstrap-renewal]: certbot depends_on frontend — certbot renewal requires nginx serving ACME challenge on port 80
 - [Phase 19-lets-encrypt-bootstrap-renewal]: 99-autoreload.sh backgrounded loop (trailing &) so script exits immediately — nginx:alpine entrypoint.d hooks must exit for nginx to start
+- [Phase 20-user-provisioning-deploy-md]: scripts/users.txt gitignored — real credentials must never be committed; users.example.txt is the committed template
+- [Phase 20-user-provisioning-deploy-md]: POSIX sh (not bash) for provision-users.sh — broadest compatibility on production host
+- [Phase 20-user-provisioning-deploy-md]: --no-admin flag used for regular Matrix users; operator removes it for the first admin account
+- [Phase 20-user-provisioning-deploy-md]: No ssl_stapling in nginx — Let's Encrypt discontinued OCSP in 2025; directive produces warnings with no benefit
+- [Phase 20-user-provisioning-deploy-md]: [Phase 20-02]: staging flag mandatory for test cert runs — 5 real certs/domain/week LE limit documented as WARNING in DEPLOY.md
+- [Phase 20-user-provisioning-deploy-md]: [Phase 20-02]: homeserver.yaml copy-to-volume includes docker volume create before copy — ensures volume exists before first start
 
 ### v1.3 Phase Ordering Rationale
 
@@ -128,12 +136,20 @@ None.
 
 None.
 
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 2 | check deployment for docker specific steps and replace them with podman | 2026-03-10 | 58753ac | [2-check-deployment-for-docker-specific-ste](./quick/2-check-deployment-for-docker-specific-ste/) |
+| 3 | full test suite for all components | 2026-03-10 | 2bee5e2 | [3-i-want-a-full-test-suite-for-all-compone](./quick/3-i-want-a-full-test-suite-for-all-compone/) |
+| 4 | fix both gaps — podman in provision-users.sh, nginx.conf path in DEPLOY.md, .env.example placeholder, homeserver.yaml gitignored | 2026-03-10 | a9df71b | [4-fix-both-gaps](./quick/4-fix-both-gaps/) |
+
 ## Session Continuity
 
-Last session: 2026-03-10T09:44:08.394Z
-Stopped at: Completed 19-01-PLAN.md
+Last session: 2026-03-10T10:44:47Z
+Stopped at: Completed quick-4 (fix both gaps — 4 audit findings closed, v1.3 at 19/19)
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
 ---
-*Last updated: 2026-03-09 — v1.3 roadmap created*
+*Last updated: 2026-03-10 - Completed quick task 4: fix both gaps (GAP-01, GAP-02, ADVISORY-01, ADVISORY-02 — v1.3 audit 19/19)*
