@@ -34,9 +34,9 @@
 
 ### TLS / HTTPS
 
-- [ ] **TLS-01**: nginx serves app and Matrix API on HTTPS port 443 with Let's Encrypt certificate
-- [ ] **TLS-02**: HTTP (port 80) redirects to HTTPS; ACME challenge path (`/.well-known/acme-challenge/`) served for certbot webroot challenge
-- [ ] **TLS-03**: certbot service added to compose with shared volumes (`letsencrypt`, `acme_webroot`); 12-hour renewal loop configured
+- [x] **TLS-01**: nginx serves app and Matrix API on HTTPS port 443 with Let's Encrypt certificate
+- [x] **TLS-02**: HTTP (port 80) redirects to HTTPS; ACME challenge path (`/.well-known/acme-challenge/`) served for certbot webroot challenge
+- [x] **TLS-03**: certbot service added to compose with shared volumes (`letsencrypt`, `acme_webroot`); 12-hour renewal loop configured
 
 ### Deployment Guide
 
@@ -74,9 +74,9 @@
 | PROXY-03 | Phase 18 | Complete |
 | PROXY-04 | Phase 18 | Complete |
 | PROXY-05 | Phase 18 | Complete |
-| TLS-01 | Phase 19 | Pending |
-| TLS-02 | Phase 19 | Pending |
-| TLS-03 | Phase 19 | Pending |
+| TLS-01 | Phase 19 | Complete |
+| TLS-02 | Phase 19 | Complete |
+| TLS-03 | Phase 19 | Complete |
 | DOCS-01 | Phase 20 | Pending |
 | DOCS-02 | Phase 20 | Pending |
 
