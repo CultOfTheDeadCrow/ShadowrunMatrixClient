@@ -92,7 +92,9 @@ Plans:
   3. `/.well-known/matrix/client` and `/.well-known/matrix/server` return correct JSON from nginx
   4. File and image uploads up to 50MB succeed (nginx `client_max_body_size 50M` in effect)
   5. Matrix long-poll sync connections hold open (WebSocket upgrade headers `Connection: upgrade`, `Upgrade: $http_upgrade` configured)
-**Plans**: TBD
+**Plans**: 1 plan
+Plans:
+- [ ] 18-01-PLAN.md — Rewrite nginx.conf with full proxy config: Matrix proxy, sheet-service proxy, well-known endpoints, upload limit, WebSocket headers
 
 ### Phase 19: Let's Encrypt Bootstrap + Renewal
 **Goal**: The server has a valid Let's Encrypt TLS certificate, HTTPS is served on port 443, HTTP redirects to HTTPS, and renewal runs automatically without manual intervention
@@ -125,4 +127,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-10 — Phase 17 planned (2 plans)*
+*Last updated: 2026-03-10 — Phase 18 planned (1 plan)*
