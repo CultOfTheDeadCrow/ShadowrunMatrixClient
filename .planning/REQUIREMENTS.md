@@ -26,11 +26,11 @@
 
 ### nginx Proxy
 
-- [ ] **PROXY-01**: nginx proxies `/_matrix/*` and `/_synapse/*` to Synapse via `location ~ ^(/_matrix|/_synapse)` with no trailing slash on `proxy_pass http://synapse:8008`
-- [ ] **PROXY-02**: nginx proxies `/sheets/*` to sheet-service internal endpoint
-- [ ] **PROXY-03**: nginx serves `.well-known/matrix/client` and `.well-known/matrix/server` JSON endpoints
-- [ ] **PROXY-04**: `client_max_body_size 50M` configured in nginx (default 1M blocks all image/file uploads)
-- [ ] **PROXY-05**: WebSocket upgrade headers configured (`Connection: upgrade`, `Upgrade: $http_upgrade`) for Matrix long-poll sync
+- [x] **PROXY-01**: nginx proxies `/_matrix/*` and `/_synapse/*` to Synapse via `location ~ ^(/_matrix|/_synapse)` with no trailing slash on `proxy_pass http://synapse:8008`
+- [x] **PROXY-02**: nginx proxies `/sheets/*` to sheet-service internal endpoint
+- [x] **PROXY-03**: nginx serves `.well-known/matrix/client` and `.well-known/matrix/server` JSON endpoints
+- [x] **PROXY-04**: `client_max_body_size 50M` configured in nginx (default 1M blocks all image/file uploads)
+- [x] **PROXY-05**: WebSocket upgrade headers configured (`Connection: upgrade`, `Upgrade: $http_upgrade`) for Matrix long-poll sync
 
 ### TLS / HTTPS
 
@@ -69,11 +69,11 @@
 | SYN-04 | Phase 17 | Complete |
 | SYN-05 | Phase 17 | Complete |
 | USER-01 | Phase 20 | Pending |
-| PROXY-01 | Phase 18 | Pending |
-| PROXY-02 | Phase 18 | Pending |
-| PROXY-03 | Phase 18 | Pending |
-| PROXY-04 | Phase 18 | Pending |
-| PROXY-05 | Phase 18 | Pending |
+| PROXY-01 | Phase 18 | Complete |
+| PROXY-02 | Phase 18 | Complete |
+| PROXY-03 | Phase 18 | Complete |
+| PROXY-04 | Phase 18 | Complete |
+| PROXY-05 | Phase 18 | Complete |
 | TLS-01 | Phase 19 | Pending |
 | TLS-02 | Phase 19 | Pending |
 | TLS-03 | Phase 19 | Pending |

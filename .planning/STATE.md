@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Production Ready
 status: Roadmap created, awaiting plan-phase
-stopped_at: Completed 17-02-PLAN.md
-last_updated: "2026-03-10T09:08:59.993Z"
+stopped_at: Completed 18-01-PLAN.md
+last_updated: "2026-03-10T09:25:19.492Z"
 last_activity: 2026-03-09 — v1.3 roadmap created
 progress:
   total_phases: 5
-  completed_phases: 2
-  total_plans: 4
-  completed_plans: 4
+  completed_phases: 3
+  total_plans: 5
+  completed_plans: 5
   percent: 0
 ---
 
@@ -69,6 +69,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 16-compose-foundation-fix P01 | 99 | 2 tasks | 6 files |
 | Phase 17 P01 | 86 | 2 tasks | 2 files |
 | Phase 17 P02 | 28 | 1 tasks | 1 files |
+| Phase 18-nginx-tls-matrix-proxy-config P01 | 3 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,9 @@ Recent decisions affecting current work:
 - [Phase 17]: No host port bindings on synapse or postgres — internal only; nginx proxies in Phase 18
 - [Phase 17]: Static homeserver.yaml.template with YOUR_* placeholders — deployer fills once before first start; no runtime substitution complexity
 - [Phase 17]: SYNAPSE_INTERNAL_URL uses compose service name http://synapse:8008 — localhost fallback in auth.js does not resolve inside container
+- [Phase 18-nginx-tls-matrix-proxy-config]: proxy_pass http://synapse:8008; — no trailing slash; trailing slash causes URI rewriting breaking Matrix federation
+- [Phase 18-nginx-tls-matrix-proxy-config]: location ~ ^(/_matrix|/_synapse) regex covers both Matrix API and full Synapse admin namespace
+- [Phase 18-nginx-tls-matrix-proxy-config]: ACME challenge location block included in HTTP-only Phase 18 so Phase 19 adds TLS without re-editing proxy logic
 
 ### v1.3 Phase Ordering Rationale
 
@@ -122,8 +126,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-10T09:06:23.736Z
-Stopped at: Completed 17-02-PLAN.md
+Last session: 2026-03-10T09:25:19.490Z
+Stopped at: Completed 18-01-PLAN.md
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
