@@ -4,7 +4,7 @@
 
 A cyberpunk-themed Matrix chat client for a small private tabletop RPG group (~8 people). Connects to a self-hosted Synapse homeserver and provides real-time text chat with inline media (images + files), forum-style threaded discussions, peer-to-peer voice chat, presence awareness, runner dossier profiles, character sheets with SR5 dice rolls, and a server admin dashboard — all wrapped in an immersive retro-futuristic terminal aesthetic with CRT effects, glitch animations, and a theatrical boot sequence.
 
-**v1.0 shipped 2026-02-22. v1.1 shipped 2026-02-24. v1.2 shipped 2026-03-09.**
+**v1.0 shipped 2026-02-22. v1.1 shipped 2026-02-24. v1.2 shipped 2026-03-09. v1.3 shipped 2026-03-10.**
 
 ## Core Value
 
@@ -46,6 +46,12 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 - ✓ GM designation — derived from Matrix power level ≥50; full edit access to all sheets in session — v1.2
 - ✓ Dice roll dialog — click skill → pool builder + modifiers → SR5 result (hits, glitch, crit glitch, limit) posted to chat — v1.2
 - ✓ SR5 dice math — hits (5+), glitch (>half 1s), critical glitch flag, limit applied; pure TypeScript library — v1.2
+
+- ✓ Compose secrets migrated from `external: true` to file-based (`file: ./secrets/name.txt`); CouchDB entrypoint bridges secrets to env vars — v1.3
+- ✓ Synapse + PostgreSQL in docker-compose.yml with health-gated startup, `homeserver.yaml.template` with production settings — v1.3
+- ✓ nginx full reverse proxy — Matrix API, sheet service, .well-known endpoints, 50M upload limit, WebSocket upgrade headers — v1.3
+- ✓ Let's Encrypt TLS — certbot service with 12h renewal loop, two-phase bootstrap sequence, nginx autoreload script — v1.3
+- ✓ `provision-users.sh` bulk Matrix account provisioning + `DEPLOY.md` zero-to-production deploy guide for Hetzner CX22 — v1.3
 
 ### Active
 
@@ -146,17 +152,15 @@ Real-time communication that feels like jacking into a dystopian megacorp's inte
 | DiceRollDialog at z-index 10003 | Above SheetPanel (10002), DossierModal (10001), Lightbox (10000), CRT effects | ✓ Good — correct stacking |
 | sendMessage() not sendEvent() for dice results | useRoomTimeline sender filter drops own m.text sent via sendEvent; sendMessage bypasses this | ✓ Good — dice results appear immediately |
 | MemberRow sub-component in MemberPanel file | Per-instance useGlitchHover(350) without separate file; same DeactivateButton pattern | ✓ Good — avoids file proliferation |
-
-## Current Milestone: v1.3 Production Ready
-
-**Goal:** Make the full stack deployable on a single Hetzner CX22 VPS — all services in one docker-compose.yml, HTTPS via nginx + Let's Encrypt, Synapse proxied behind nginx, production homeserver.yaml template, and a step-by-step deploy guide.
-
-**Target features:**
-- Synapse added to docker-compose.yml alongside nginx, sheet-service, CouchDB
-- nginx proxies /_matrix/* and /_synapse/* to Synapse; serves React app at /
-- HTTPS on port 443 with Let's Encrypt cert (HTTP → HTTPS redirect)
-- Production homeserver.yaml template committed (registration disabled, rate limits, media store)
-- DEPLOY.md: step-by-step first-deploy guide for fresh Hetzner CX22
+| File-based compose secrets (`file: ./secrets/name.txt`) | `external: true` is Swarm-only; plain podman host has no secret store pre-registration | ✓ Good — compose runs without Swarm |
+| Custom CouchDB entrypoint for secret bridging | CouchDB 3.x lacks native `_FILE` env var convention; entrypoint reads `/run/secrets/` and exports | ✓ Good — only viable pattern for CouchDB |
+| No host port bindings on Synapse/PostgreSQL | Internal-only; nginx proxies externally; reduces attack surface | ✓ Good — correct security posture |
+| `x_forwarded: true` in homeserver.yaml | Without it, all clients appear as nginx container IP — collapses per-user rate limiting | ✓ Good — required for rate limit correctness |
+| Two-phase TLS bootstrap (HTTP-only first, then TLS) | nginx won't start without certs; certbot can't issue certs without nginx on port 80 | ✓ Good — the only working sequence |
+| `location ~ ^(/_matrix\|/_synapse)` no trailing slash | Trailing slash on proxy_pass rewrites URI, breaking Matrix federation signature verification | ✓ Good — critical; established pattern |
+| 99-autoreload.sh backgrounded loop (trailing &) | nginx:alpine entrypoint.d hooks must exit; backgrounding lets nginx start immediately | ✓ Good — required; without & nginx never starts |
+| No ssl_stapling | Let's Encrypt discontinued OCSP in 2025; directive produces warnings with no benefit | ✓ Good — correct for LE certs |
+| `server_name` permanence warning in DEPLOY.md | Must be set before first `podman compose up`; changing requires full data wipe | ✓ Good — critical deployer warning |
 
 ---
-*Last updated: 2026-03-09 after v1.3 milestone start*
+*Last updated: 2026-03-10 after v1.3 milestone complete*
