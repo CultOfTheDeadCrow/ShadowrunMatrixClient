@@ -22,7 +22,7 @@
 
 ### User Provisioning
 
-- [ ] **USER-01**: `scripts/provision-users.sh` bulk-creates Matrix accounts via `register_new_matrix_user`; reads from `scripts/users.txt` (gitignored); `scripts/users.example.txt` committed as template showing format
+- [x] **USER-01**: `scripts/provision-users.sh` bulk-creates Matrix accounts via `register_new_matrix_user`; reads from `scripts/users.txt` (gitignored); `scripts/users.example.txt` committed as template showing format
 
 ### nginx Proxy
 
@@ -68,7 +68,7 @@
 | SYN-03 | Phase 17 | Complete |
 | SYN-04 | Phase 17 | Complete |
 | SYN-05 | Phase 17 | Complete |
-| USER-01 | Phase 20 | Pending |
+| USER-01 | Phase 20 | Complete |
 | PROXY-01 | Phase 18 | Complete |
 | PROXY-02 | Phase 18 | Complete |
 | PROXY-03 | Phase 18 | Complete |
