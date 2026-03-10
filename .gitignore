@@ -25,3 +25,6 @@ dist-ssr
 
 # Environment
 .env
+
+# Secrets — real values are gitignored; *.txt.example files are committed as templates
+secrets/*.txt

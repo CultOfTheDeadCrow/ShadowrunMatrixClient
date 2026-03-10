@@ -8,6 +8,10 @@ services:
         VITE_SHEET_SERVICE_URL: ${VITE_SHEET_SERVICE_URL}
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme_webroot:/var/www/certbot:ro
     restart: unless-stopped
     depends_on:
       - sheet-service
@@ -19,22 +23,32 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      COUCHDB_URL: http://${COUCHDB_USER:-admin}:${COUCHDB_PASSWORD:-changeme}@couchdb:5984
+      COUCHDB_USER_FILE: /run/secrets/couch_user
+      COUCHDB_PASSWORD_FILE: /run/secrets/couch_pw
+      COUCHDB_URL: http://couchdb:5984
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost}
+      SYNAPSE_INTERNAL_URL: http://synapse:8008
+    secrets:
+      - couch_user
+      - couch_pw
     restart: unless-stopped
     depends_on:
       couchdb:
+        condition: service_healthy
+      synapse:
         condition: service_healthy
 
   couchdb:
     image: couchdb:3
     ports:
       - "127.0.0.1:5984:5984"
-    environment:
-      COUCHDB_USER: ${COUCHDB_USER:-admin}
-      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:-changeme}
+    entrypoint: ["/usr/local/bin/couchdb-entrypoint.sh"]
     volumes:
       - couchdb_data:/opt/couchdb/data:Z
+      - ./scripts/couchdb-entrypoint.sh:/usr/local/bin/couchdb-entrypoint.sh:ro,Z
+    secrets:
+      - couch_user
+      - couch_pw
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5984/"]
@@ -42,9 +56,71 @@ services:
       timeout: 5s
       retries: 5
 
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: synapse
+      POSTGRES_DB: synapse
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    secrets:
+      - pg_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U synapse"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  synapse:
+    image: matrixdotorg/synapse:v1.146.0
+    restart: unless-stopped
+    environment:
+      SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
+    volumes:
+      - synapse_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fSs", "http://localhost:8008/_matrix/client/versions"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme_webroot:/var/www/certbot
+    entrypoint: >
+      /bin/sh -c 'trap exit TERM;
+      while :; do
+        certbot renew;
+        sleep 12h & wait $${!};
+      done'
+    depends_on:
+      - frontend
+
 volumes:
   couchdb_data:
+  synapse_data:
+  postgres_data:
+  letsencrypt:
+  acme_webroot:
 
 networks:
   default:
     name: shadowrun-net
+
+secrets:
+  couch_user:
+    file: ./secrets/couch_user.txt
+  couch_pw:
+    file: ./secrets/couch_pw.txt
+  pg_password:
+    file: ./secrets/pg_password.txt

@@ -1,312 +1,436 @@
 # Pitfalls Research
 
-**Domain:** CouchDB-backed character sheet service + SR5/SR6 dice mechanics — added to existing React/Synapse Matrix client
-**Researched:** 2026-03-06
-**Confidence:** HIGH for CouchDB/CORS/Podman (official docs + known browser constraints); HIGH for SR dice edge cases (rules text confirmed via community analysis); MEDIUM for Matrix token auth caching patterns (official spec + inference from Synapse rate-limit docs)
+**Domain:** Production deployment — Synapse + nginx + Let's Encrypt on a single Hetzner VPS (v1.3)
+**Researched:** 2026-03-09
+**Confidence:** HIGH for nginx/Synapse proxy config (official Synapse docs confirmed via multiple sources); HIGH for Docker secrets non-Swarm limitation (Docker official docs); HIGH for Vite build-time env baking (Vite official docs + multiple implementation reports); MEDIUM for Let's Encrypt bootstrap ordering (community-verified patterns); MEDIUM for Synapse homeserver.yaml production hardening (official config docs + community guides)
 
 ---
 
 ## Critical Pitfalls
 
-### Pitfall 1: CouchDB CORS Wildcard + Credentials Incompatibility
+### Pitfall 1: nginx proxy_pass Trailing Slash Breaks Matrix Signature Verification
 
 **What goes wrong:**
-Setting `origins = *` in CouchDB's CORS config while also needing `credentials = true` causes all credentialed browser requests to be rejected with a CORS error. The browser will refuse to use credentials (cookies or Authorization headers) when the server responds with `Access-Control-Allow-Origin: *`. Since the Node middleware talks to CouchDB server-side (not from the browser), this is only a problem if anyone tries to expose CouchDB directly to the browser — but it is a trap that gets hit when debugging: a developer opens the CouchDB Fauxton admin UI from a different origin, or tests directly from a browser dev console, and gets CORS failures that lead them to set `origins = *`, which then silently breaks credentialed requests.
+Writing `proxy_pass http://synapse:8008/;` (with a trailing slash) instead of `proxy_pass http://synapse:8008;` causes nginx to canonicalise the request URI before forwarding it. Matrix federation uses cryptographic signatures over the full request URI. When nginx strips the location prefix and rewrites the path, the URI the signature was computed against no longer matches what Synapse receives. This causes federation signature verification failures — remote servers cannot join rooms, send messages, or accept invites. The client-server API also misbehaves because path-based routing breaks.
 
 **Why it happens:**
-This is a browser CORS spec constraint, not a CouchDB bug. `Access-Control-Allow-Origin: *` explicitly prohibits `Access-Control-Allow-Credentials: true` per the CORS spec. CouchDB enforces this by refusing to set both simultaneously. Many tutorials set `origins = *` as a "just make it work" step without noting that this disables any credential-based auth from the browser.
+nginx documentation treats `proxy_pass` with a URI (including a bare `/`) differently from `proxy_pass` with just a host:port. With a URI present, nginx rewrites the request path. With host:port only, nginx forwards the original URI unchanged. The trailing slash is a natural instinct when writing proxy directives and the error is not obvious from nginx logs.
 
 **How to avoid:**
-CouchDB should NOT be directly exposed to the browser at all. The Node middleware is the only consumer of CouchDB. Configure CouchDB to bind only to `127.0.0.1` (or the pod-internal network interface) and disable CORS entirely on CouchDB — CORS is irrelevant when the only client is a same-host Node process. The Vite dev server or the React app never contacts CouchDB directly.
+Use `proxy_pass http://synapse:8008;` — no path, no trailing slash, ever. The official Synapse reverse proxy documentation explicitly warns: "Do not add a path (even a single /) after the port in proxy_pass, otherwise nginx will canonicalise the URI and cause signature verification errors."
 
-**Warning signs:**
-- `credentials = true` and `origins = *` appearing together in `local.ini`
-- A mapped port for CouchDB in `podman-compose.yml` / `dev-server.sh` that is accessible from the browser's origin
-- Developer console showing CORS errors on requests to port 5984
-
-**Phase to address:**
-CouchDB + Node middleware service setup phase (first backend phase).
-
----
-
-### Pitfall 2: Node Middleware Calling Synapse `/account/whoami` on Every Request — No Token Cache
-
-**What goes wrong:**
-The Node middleware must verify that each incoming request's Matrix Bearer token is valid. The naïve implementation calls `GET /_matrix/client/v3/account/whoami` on every API request. At ~8 users, a user with the sheet panel open triggers a verification call on every sheet read, every skill update, and every dice roll submission — potentially dozens per minute. Synapse's default `rc_message` rate limiter applies to authenticated requests from a user, including admin API calls. Under burst conditions the middleware's own whoami calls can trigger 429 responses, breaking auth verification.
-
-**Why it happens:**
-The `whoami` endpoint is the simplest way to verify a Matrix access token without maintaining a token database. It also returns the `user_id` needed for permission checks (own sheet vs. others' sheets). But with no caching, the middleware has O(n_requests) calls to Synapse, and Synapse's rate limiter does not distinguish "app-level auth verification" from user traffic.
-
-**How to avoid:**
-Cache verified tokens in the middleware process with a short TTL (e.g., 60 seconds). Use a Map keyed by token string, storing `{ userId, expiresAt }`. On each request: if token is in cache and not expired, skip the whoami call. On 401 from CouchDB or explicit logout, evict the cache entry. The TTL should be shorter than Matrix's default session expiry (which is effectively infinite until logout) — 60s is a reasonable balance between freshness and call reduction. Importantly, do NOT use a long TTL: if a user is deactivated via the admin panel, the middleware would continue accepting their requests for the TTL duration.
-
-**Warning signs:**
-- Middleware logs showing a whoami call on every `GET /sheet/:userId` request
-- 429 responses from Synapse appearing in middleware error logs during normal usage
-- Latency on all sheet endpoints dominated by the Synapse round-trip
-
-**Phase to address:**
-Node middleware auth layer phase.
-
----
-
-### Pitfall 3: CouchDB Document Conflicts from Concurrent Sheet Edits — Blind Retry Overwrites Other User's Changes
-
-**What goes wrong:**
-CouchDB uses optimistic concurrency: every `PUT` requires the current `_rev`. If two users (e.g., a player and the GM) update a sheet within the same second, the second `PUT` returns `409 Conflict`. A naïve retry pattern — fetch the latest `_rev`, re-apply the same update, then re-PUT — silently overwrites changes made by the other user between the two writes. For a character sheet this means one user's attribute edits are lost.
-
-**Why it happens:**
-CouchDB's MVCC model is correct for replication scenarios. In a single-node middleware, 409 means "someone wrote between your read and your write." The correct response is to merge changes, not to fetch-and-overwrite. Most Node tutorials show simple retry-until-success loops that do exactly the wrong thing.
-
-**How to avoid:**
-Implement conflict resolution as a field-level merge, not a document-level overwrite. The middleware should:
-1. Catch 409 on `PUT`
-2. Fetch the latest document
-3. Apply only the specific fields that were changed in this request to the latest document (delta-merge, not replace-all)
-4. Retry the `PUT` with the new `_rev`
-
-For character sheets, a field-level merge is safe because SR attributes are independent values — a GM editing Initiative does not conflict with a player editing Agility. Limit retries to 3 attempts; after that, return 409 to the client with a "sheet was modified, refresh and retry" message.
-
-**Warning signs:**
-- Sheet saves silently dropping changes reported by users
-- `conflicts` array appearing in `GET /sheet/:id?conflicts=true` responses
-- "Oops, I just overrode your edit" appearing in playtesting
-
-**Phase to address:**
-CouchDB document design and middleware write endpoints phase.
-
----
-
-### Pitfall 4: Podman Rootless Networking — Containers Cannot Reach Each Other via `localhost`
-
-**What goes wrong:**
-In Podman rootless mode (the standard for non-root dev setups), containers in separate pods/containers do NOT share a network namespace. `localhost` inside the Node middleware container resolves to that container's loopback, not the host or the CouchDB container. A Node middleware configured with `COUCHDB_URL=http://localhost:5984` will get connection refused at runtime even though CouchDB is running on the same host.
-
-**Why it happens:**
-Podman rootless uses `pasta` (since Podman 5.0; previously `slirp4netns`) for network isolation. Unlike Docker's default bridge where all containers share a `docker0` bridge with routable IPs, rootless Podman containers are isolated. Within the same Podman pod (not just the same host), containers share a network namespace and CAN use localhost — but only if they are explicitly in the same pod.
-
-**How to avoid:**
-Use a Podman pod: `podman pod create --name shadowrun-backend` then start both CouchDB and the Node middleware in the same pod. Within a pod, `localhost:5984` works as expected. Alternatively, create a custom Podman network with DNS enabled (`podman network create shadowrun-net`) and address containers by name (`http://couchdb:5984`). The `dev-server.sh` approach already used for Synapse should be extended with the same pattern. Synapse is likely in its own container — it does not need to be co-podded with CouchDB; only the middleware needs to reach CouchDB.
-
-**Warning signs:**
-- `ECONNREFUSED` in Node middleware logs when targeting `localhost:5984`
-- `podman ps` shows all containers running, but middleware health check fails
-- Works when run directly on host with `node server.js`, fails inside container
-
-**Phase to address:**
-Containerization and Podman networking phase.
-
----
-
-### Pitfall 5: SR5 Glitch Calculation with a 1-Die Pool Always Flags Critical Glitch
-
-**What goes wrong:**
-SR5 glitch rule: glitch = more than half the dice show 1. Critical glitch = glitch AND zero hits. With a dice pool of 1: rolling a 1 satisfies "more than half" (1 > 0.5), AND a 1 is not a hit, so it is simultaneously a glitch and a zero-hits result — flagged as a critical glitch. This is mathematically correct per the rules, but startling: a 16.67% chance of critical glitch on a single die is much higher than most players expect. Implementations that use `Math.floor(pool / 2)` as the threshold get it wrong for odd-numbered pools.
-
-**The correct formula:**
-```
-glitch_threshold = Math.floor(pool / 2) + (pool % 2 === 0 ? 0 : 0)
-// WRONG — this gives floor(1/2)=0, so ≥1 ones triggers glitch on a 1-die pool ✓
-// Actually: threshold = strictly more than half = pool / 2
-// ones_count > pool / 2  (using strict >, not >=)
-// For pool=1: ones_count > 0.5 → ones_count >= 1 → any 1 is a glitch ✓
-// For pool=2: ones_count > 1 → need 2 ones → both dice must be 1 ✓
-// For pool=3: ones_count > 1.5 → need 2 ones ✓
-```
-
-Use `ones > pool / 2` (strict greater-than with floating point comparison).
-
-**Why it happens:**
-Developers use integer division `Math.floor(pool / 2)` as the threshold and compare with `>=`, which gives a different result on odd pools. On pool=3: `Math.floor(3/2)=1`, `ones >= 1` triggers glitch with a single 1 — WRONG (should require 2).
-
-**How to avoid:**
-Use `ones > pool / 2` directly. Do not use integer division. Add unit tests for pools 1, 2, 3, 4, 5 covering the boundary cases. Separately handle the `pool <= 0` case before rolling (see Pitfall 6).
-
-**Warning signs:**
-- Pool-3 tests showing glitch rates of ~42% instead of the expected ~14%
-- Players complaining that the dice roller is "too harsh"
-
-**Phase to address:**
-SR dice math implementation phase.
-
----
-
-### Pitfall 6: Zero or Negative Dice Pool — Auto-Fail vs. Long Shot Ambiguity
-
-**What goes wrong:**
-SR5 rules specify that a pool reduced to 0 or below is an automatic failure — unless the player spends an Edge point to make a Long Shot Test (rolling Edge dice instead). A naive implementation that passes `pool = 0` or `pool = -2` to a `rollDice(pool)` function will either crash (`Array(0)` is valid but confusing), return an empty result treated as success, or call `Math.random()` zero times and return no hits (which is technically a critical glitch: zero hits, and "more than half" of zero dice showing 1 is undefined).
-
-**Why it happens:**
-Dice modifiers (wound penalties, environmental modifiers, gear penalties) stack. It is entirely possible in play for a pool to go negative. The dice engine is typically implemented as "roll N d6, count 5s and 6s" — there is no natural guard for N ≤ 0.
-
-**How to avoid:**
-Add an explicit pre-roll check:
-```typescript
-if (effectivePool <= 0) {
-  return {
-    hits: 0,
-    ones: 0,
-    isGlitch: false,
-    isCriticalGlitch: false,
-    isAutoFail: true,
-    longShotAvailable: true,
-    rawPool: effectivePool,
-  };
+Correct location block:
+```nginx
+location ~ ^(/_matrix|/_synapse) {
+    proxy_pass http://synapse:8008;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Host $host;
+    client_max_body_size 50M;
+    proxy_http_version 1.1;
 }
 ```
-The UI should detect `isAutoFail` and offer the Long Shot dialog (roll Edge dice) separately. Never pass a zero or negative value to the roll function. In SR6, limits are removed, but the zero-pool rule still applies.
 
 **Warning signs:**
-- JavaScript `Array(-1)` error in dice engine
-- "NaN hits" displayed in chat
-- A pool showing 0 counting as a success because `ones > 0 / 2 = 0` → false → no glitch → 0 hits treated as clean zero
+- Federation errors: "Invalid signature for server" in Synapse logs
+- Remote Matrix users cannot join rooms or messages fail to federate
+- `/_synapse/admin/` returns 404 instead of 403/200 (path was rewritten)
 
 **Phase to address:**
-SR dice math implementation phase.
+nginx configuration phase (Synapse proxy setup).
 
 ---
 
-### Pitfall 7: SR5 Limit of 0 Produces No Hits Regardless of Roll
+### Pitfall 2: nginx location Block Omits `/_synapse/admin/*` — Admin API Returns 404
 
 **What goes wrong:**
-SR5 limits cap the maximum hits on a test. A limit of 0 means NO hits are counted regardless of the roll — the result is always 0 hits. This is rules-correct but counterintuitive. If the implementation applies `Math.min(hits, limit)` and `limit = 0`, every roll returns 0 hits. A user rolling 8 dice with 6 actual hits, against a limit of 0, scores 0 hits — which then appears to be a critical glitch if they also have no other successes. Implementations often forget to handle this as a display concern: "you scored 6 hits, but your limit of 0 reduced it to 0" needs to be surfaced to the player, not silently zeroed.
+The official Synapse nginx example uses `location ~ ^(/_matrix|/_synapse/client)`. This proxies `/_synapse/client/*` endpoints (used for some client APIs) but NOT `/_synapse/admin/*`. The existing app uses `/_synapse/admin/v1/` for all admin panel calls (`synapseAdminFetch()`). With this location block, admin API requests hit nginx's file-serving logic and return 404 because no file exists at that path.
 
 **Why it happens:**
-Limits of 0 can arise from extremely damaged or improvised gear, or from stacked penalties. Developers testing with normal limits (2–8) never hit this case.
+The Synapse docs example is conservative — it only exposes endpoints needed for a typical client-server setup. The `/_synapse/admin/` path is intentionally omitted in minimal examples because some operators prefer to block admin API access from the public internet. But this app requires the admin API to be reachable from the browser.
 
 **How to avoid:**
-After applying the limit cap, store both raw hits and limited hits separately in the result:
-```typescript
-const rawHits = dice.filter(d => d >= 5).length;
-const cappedHits = limit !== null ? Math.min(rawHits, limit) : rawHits;
-```
-Display both in the chat result when `cappedHits < rawHits`. In SR6 (no limits), this whole calculation is skipped; the edition flag must gate this logic.
-
-**Warning signs:**
-- Chat messages showing "0 hits" with no explanation on large dice pools
-- Players thinking the dice roller is broken when limit is 0 or 1
-
-**Phase to address:**
-SR dice math implementation phase.
-
----
-
-### Pitfall 8: SR5 vs SR6 Edition Switch — Limit Field Silently Ignored in SR6
-
-**What goes wrong:**
-Character sheets stored for SR5 include a `limit` field on skills and attributes. When the group switches to SR6 (or tests with SR6 config), the limits field is still present in documents but should be ignored. If the dice engine reads `limit` unconditionally, SR6 rolls will be incorrectly capped. Conversely, if a sheet is created in SR6 mode and the `limit` field is omitted, loading it in SR5 mode causes `undefined` limit → `Math.min(hits, undefined) = NaN`.
-
-**Why it happens:**
-The edition config is global (per group), not per-document. Documents don't know which edition they were created under. The dice engine is called with whatever is in the sheet document without edition-gating.
-
-**How to avoid:**
-The edition flag should be in the middleware's config (or a top-level config document in CouchDB), not derived from document fields. The dice roll API endpoint should accept `edition` as a parameter and apply limits only when `edition === 'sr5'`. Sheet documents should store limits as a field regardless of edition — they're simply ignored in SR6. Validate that when `edition === 'sr5'`, limit is a non-negative integer; default to `Infinity` (no cap) if missing.
-
-**Warning signs:**
-- `NaN` hits in chat when loading SR6 sheets in SR5 mode
-- SR6 rolls returning fewer hits than expected (limit field still being applied)
-
-**Phase to address:**
-SR dice math implementation phase, edition config design.
-
----
-
-### Pitfall 9: Matrix Chat Roll Message — Markdown/Special Characters in `body` vs `formatted_body`
-
-**What goes wrong:**
-Matrix `m.room.message` events have two text fields: `body` (plain text fallback) and `formatted_body` (HTML, used when `format: "org.matrix.custom.html"`). SR dice results contain characters that markdown-render differently than intended: `≥`, `→`, backticks, asterisks, and brackets. In the `body` field, the existing react-markdown renderer in the chat timeline will interpret `**6 hits**` as bold and `[crit glitch]` as a link attempt. Unescaped `<` characters in the `formatted_body` break HTML parsing.
-
-**Why it happens:**
-The dice result string is generated programmatically and injected directly into the message body without escaping. The existing message renderer applies markdown to all `m.text` messages. Dice results were not designed as user-typed markdown.
-
-**How to avoid:**
-Use the `org.matrix.custom.html` format for dice result messages: provide a clean `formatted_body` with explicit HTML (no markdown) and a plain-text `body` with no markdown syntax. In `formatted_body`, escape `<`, `>`, `&` in all dynamic strings. In `body`, avoid `*`, `_`, `[`, `]`, `` ` `` characters — use plain ASCII equivalents (e.g., `>>` instead of `→`, parentheses instead of brackets for the result summary). The existing `react-markdown` renderer will apply to `body` if `formatted_body` is absent; with `format: "org.matrix.custom.html"` present, clients should prefer the HTML version.
-
-**Warning signs:**
-- Dice results in chat showing raw asterisks as bold text
-- "NaN" or "undefined" in formatted dice results (unrelated escaping bug, caught early)
-- Bracket pairs in roll descriptions rendering as empty links
-
-**Phase to address:**
-Dice roll chat posting phase.
-
----
-
-### Pitfall 10: Sheet Panel Z-Index Conflict with Existing DossierModal and Lightbox
-
-**What goes wrong:**
-The existing z-index hierarchy is: CRT scanlines (9998), Lightbox portal (10000), DossierModal portal (10001), Admin modals (10002). A new character sheet panel implemented as a side-panel (not a portal) will live in the normal DOM flow at whatever z-index its CSS module assigns. If the sheet panel's container has `position: relative` or `overflow: hidden`, it creates a new stacking context that isolates the panel's z-index from the global hierarchy — the panel can appear under the CRT scanline overlay (9998) even if the panel itself has `z-index: 9999`.
-
-**Why it happens:**
-CSS transforms, `opacity < 1`, `overflow: hidden`, `isolation: isolate`, and `will-change` all create new stacking contexts. Any parent element of the sheet panel with one of these properties resets z-index scope. CSS Modules obscure this because the generated class names don't reveal the stacking context they create.
-
-**How to avoid:**
-For the sheet panel (non-modal sliding panel), set it to render at the same DOM level as the main layout, not inside a deeply nested component. Assign it a z-index below 9997 (i.e., below CRT effects that must overlay everything). If the panel needs to appear above the chat timeline but below the CRT scanlines, `z-index: 100` is sufficient. For any sheet-triggered modal (e.g., dice roll dialog), use `ReactDOM.createPortal` targeting `document.body`, and assign z-index 10003 (above existing admin modals). Document the new z-index in PROJECT.md under the z-index hierarchy.
-
-**Warning signs:**
-- Sheet panel content appearing under the CRT scanline CSS overlay
-- Dice roll dialog hidden behind DossierModal
-- Glitch hover effect not firing on sheet panel elements (glitch-flash at 9999 may be occluded)
-
-**Phase to address:**
-Character sheet panel React component phase.
-
----
-
-### Pitfall 11: CouchDB Proxy Authentication Secret Not Configured — Identity Spoofing Risk
-
-**What goes wrong:**
-CouchDB supports "proxy authentication" where the Node middleware passes a trusted `X-Auth-CouchDB-UserName` header to identify the user, and CouchDB accepts it without the user providing a password. If `proxy_use_secret` is NOT enabled in CouchDB's config, any process with network access to CouchDB can impersonate any user by sending arbitrary `X-Auth-CouchDB-UserName` headers. Since CouchDB is on the pod-internal network (not exposed to the internet), the threat is lower — but if a user finds a way to call CouchDB directly (e.g., via a misconfigured port), they can read or overwrite anyone's sheet.
-
-**Why it happens:**
-The default CouchDB config has `proxy_use_secret = false`. Documentation tutorials show the proxy auth pattern without always enabling the secret. The shared-secret validation (HMAC of username + secret) requires generating and storing a `chttpd_auth/secret` value in both CouchDB config and the Node middleware's env.
-
-**How to avoid:**
-Enable `proxy_use_secret = true` in CouchDB's `local.ini`. Generate a random secret at container init time and share it via environment variable between the CouchDB container and the Node middleware container (e.g., `COUCHDB_PROXY_SECRET`). The middleware generates the HMAC-SHA1 of the username and includes it as `X-Auth-CouchDB-Token`. Without this, never expose the CouchDB port outside the pod. For this project's scale (~8 users), the secret approach is straightforward and should be the default from day one.
-
-**Warning signs:**
-- CouchDB `local.ini` shows `proxy_use_secret = false` (or omitted, defaulting false)
-- CouchDB port 5984 is mapped to host in `podman-compose.yml` without firewall restriction
-- No `COUCHDB_PROXY_SECRET` in the middleware's env configuration
-
-**Phase to address:**
-CouchDB + Node middleware security configuration phase.
-
----
-
-### Pitfall 12: Character Sheet Schema — SR5/SR6 Attribute Differences Baked Into Document Structure Too Early
-
-**What goes wrong:**
-SR5 and SR6 share most attributes (Body, Agility, Reaction, Strength, Willpower, Logic, Intuition, Charisma, Edge, Magic/Resonance) but differ in derived values and the presence of limits. Designing a document schema that embeds SR5 limits as top-level required fields makes SR6 documents invalid by that schema — or forces null/undefined values everywhere in SR6 mode. Conversely, designing for SR6 first and adding limits as optional fields causes type errors in SR5 mode when limits are expected to be numbers.
-
-**Why it happens:**
-Schema design during an initial sprint tends to optimise for the first edition implemented. When the second edition is added (even just as a config toggle), structural assumptions break and require either a migration or a messy union type.
-
-**How to avoid:**
-Design documents with a `schemaVersion` field from day one (start at `1`). Separate the invariant core (attributes shared by both editions) from edition-specific extensions:
-```json
-{
-  "_id": "sheet::userId",
-  "schemaVersion": 1,
-  "userId": "...",
-  "edition": "sr5",
-  "core": { "body": 4, "agility": 5, ... },
-  "sr5": { "limits": { "physical": 6, "mental": 5, "social": 4 } },
-  "sr6": {},
-  "skills": [...],
-  "gear": [...],
-  "augmentations": [...]
+Use `/_synapse` (without the `/client` suffix) to cover both client and admin Synapse namespaces:
+```nginx
+location ~ ^(/_matrix|/_synapse) {
+    proxy_pass http://synapse:8008;
+    ...
 }
 ```
-The middleware reads `edition` from the document and applies edition-specific logic. Future schema changes increment `schemaVersion` and the middleware handles migration on read (lazy migration pattern). CouchDB has no schema enforcement — the discipline is entirely in the middleware.
+This proxies all `/_synapse/*` subpaths including admin. If tighter access control is needed, add an `allow`/`deny` block to restrict `/_synapse/admin/` to specific IPs.
 
 **Warning signs:**
-- `limit` fields appearing in SR6 character sheet TypeScript types as `number | undefined`
-- A "migration script" being discussed before v1.2 ships (too early — schema should be designed to avoid it)
-- Different document shapes for different users depending on which edition was selected at creation time
+- Admin dashboard shows 404 on all API calls in production but works locally
+- `curl https://your-domain/_synapse/admin/v1/server_version` returns nginx 404 page (HTML) instead of JSON
 
 **Phase to address:**
-CouchDB document design phase (before any sheets are created).
+nginx configuration phase (Synapse proxy setup).
+
+---
+
+### Pitfall 3: Synapse `x_forwarded: true` Missing in homeserver.yaml — Wrong Client IPs, Rate Limiting Breaks
+
+**What goes wrong:**
+Without `x_forwarded: true` in the Synapse listener configuration, Synapse reads the client IP as the nginx container's internal IP (e.g., `172.18.0.3`) instead of the real client IP from `X-Forwarded-For`. This has two consequences: (1) Synapse's IP-based rate limiting applies the same bucket to ALL clients because they all appear to come from the same nginx IP, so one user's burst exhausts the rate limit for everyone; (2) rate limit exemptions for trusted IPs do not apply correctly.
+
+**Why it happens:**
+This setting defaults to `false` in freshly generated `homeserver.yaml`. When Synapse runs directly (not behind a proxy), it correctly reads the TCP source IP. Behind nginx in Docker, the source IP is always the nginx container, not the real user.
+
+**How to avoid:**
+In `homeserver.yaml`, set:
+```yaml
+listeners:
+  - port: 8008
+    tls: false
+    type: http
+    x_forwarded: true
+    resources:
+      - names: [client, federation]
+        compress: false
+```
+
+Do NOT set `bind_addresses: ['127.0.0.1']` in the Docker Synapse container — that is for bare-metal installs and will prevent the nginx container from reaching Synapse. In Docker, Synapse binds to `0.0.0.0` on the internal network and nginx is the only access point.
+
+**Warning signs:**
+- All Matrix client requests appear to originate from a single IP in Synapse logs
+- Rate limit errors occur for all users simultaneously when one user sends bursts
+- `/_matrix/client/v3/account/whoami` returns 429 during normal usage for everyone
+
+**Phase to address:**
+Synapse homeserver.yaml production configuration phase.
+
+---
+
+### Pitfall 4: Let's Encrypt Bootstrap Chicken-and-Egg — nginx Won't Start Without Certs, Certbot Needs nginx to Issue Certs
+
+**What goes wrong:**
+The standard nginx HTTPS configuration includes `ssl_certificate /etc/letsencrypt/live/domain/fullchain.pem`. On first deploy, this file does not exist. nginx fails to start with "cannot load certificate" and exits immediately. But the ACME HTTP-01 challenge requires nginx to be running on port 80 to serve `/.well-known/acme-challenge/` responses. The two services are mutually blocked.
+
+**Why it happens:**
+nginx validates certificate paths at startup and will not start if they are missing. Certbot cannot obtain a certificate without HTTP access to the server. This is a classic circular dependency.
+
+**How to avoid:**
+Two-phase deployment approach:
+
+Phase A (first deploy only):
+1. Start nginx with an HTTP-only config (no TLS, no certificate references). The nginx.conf already does this. Add a `/.well-known/acme-challenge/` location block that serves from a shared volume.
+2. Run certbot as a one-shot container with the webroot authenticator, writing challenge files to the shared volume.
+3. Wait for certbot to succeed and write certs to `/etc/letsencrypt/live/`.
+4. Switch nginx.conf to the HTTPS config and reload.
+
+In docker-compose.yml:
+```yaml
+certbot:
+  image: certbot/certbot
+  volumes:
+    - certbot_certs:/etc/letsencrypt
+    - certbot_www:/var/www/certbot
+  # Run manually: docker compose run certbot certonly --webroot ...
+
+nginx:
+  volumes:
+    - certbot_certs:/etc/letsencrypt:ro
+    - certbot_www:/var/www/certbot:ro
+```
+
+nginx location for ACME:
+```nginx
+location /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+}
+```
+
+For renewal, run certbot as a cron job or scheduled container; then `docker compose exec nginx nginx -s reload`.
+
+**Warning signs:**
+- nginx container exits immediately on first deploy (`docker compose logs nginx` shows "PEM_read_bio" error)
+- Certbot returns "Connection refused" or "404 Not Found" for the challenge URL
+- Certificates volume is empty on first run
+
+**Phase to address:**
+nginx TLS + Let's Encrypt setup phase.
+
+---
+
+### Pitfall 5: Docker Secrets with `external: true` Require Swarm — Fails on a Single VPS with `docker compose`
+
+**What goes wrong:**
+The existing `docker-compose.yml` declares `secrets` with `external: true`:
+```yaml
+secrets:
+  couch_user:
+    external: true
+  couch_pw:
+    external: true
+```
+`external: true` means Docker should look up the secret from the Swarm secret store (`docker secret create`). On a non-Swarm single VPS running plain `docker compose`, this fails at `docker compose up` with an error like "secret not found" or requires Swarm to be initialized. Docker Swarm is not appropriate for a single-node VPS deployment without the overhead of Swarm management.
+
+**Why it happens:**
+Docker secrets were designed for Swarm. The `external: true` syntax tells Compose to defer to the Swarm secret store. The `sheet-service` container currently reads `/run/secrets/couch_user` and `/run/secrets/couch_pw` via `COUCHDB_USER_FILE` / `COUCHDB_PASSWORD_FILE` environment variables — a valid pattern that works correctly once secrets are available. The problem is only in how secrets are sourced.
+
+**How to avoid:**
+Replace `external: true` with `file:`-based secrets pointing to local files not committed to git:
+```yaml
+secrets:
+  couch_user:
+    file: ./secrets/couch_user.txt
+  couch_pw:
+    file: ./secrets/couch_pw.txt
+```
+
+Create `./secrets/` directory with `.gitignore` covering it. Populate on the server during first deploy. The container-side `/run/secrets/` path behaviour is identical — Docker Compose mounts the file content at the expected path. The `_FILE` pattern in `sheet-service` continues to work unchanged.
+
+Alternatively, for this project's simplicity needs, directly use environment variables in the compose file read from a `.env` file (already the pattern used by `couchdb` service with `COUCHDB_USER: ${COUCHDB_USER}`). The `.env` file should be in `.gitignore` and created on the server during deploy.
+
+**Warning signs:**
+- `docker compose up` fails with "secret 'couch_user' not found" or similar
+- Attempting to run `docker secret create couch_user ...` — this command requires Swarm to be active
+- `docker info | grep Swarm` shows `inactive`
+
+**Phase to address:**
+Docker Compose production configuration phase (secrets and credentials).
+
+---
+
+### Pitfall 6: VITE_HOMESERVER_URL Is Baked Into the JavaScript Bundle at Build Time — Cannot Be Changed at Runtime
+
+**What goes wrong:**
+Vite replaces `import.meta.env.VITE_HOMESERVER_URL` with a literal string during `vite build`. The compiled JavaScript bundle contains the hardcoded URL (e.g., `"http://localhost:8008"`). When the same image is deployed to production, the built-in URL points to localhost, not the production domain. The app loads, appears to work, but all Matrix API calls go to `http://localhost:8008` — which is unreachable from the user's browser.
+
+The current docker-compose.yml passes the build arg:
+```yaml
+args:
+  VITE_HOMESERVER_URL: ${VITE_HOMESERVER_URL}
+```
+This is the correct pattern — but it means the image MUST be rebuilt for each deployment environment. You cannot `docker pull` the same image and change the URL at runtime via `environment:`.
+
+**Why it happens:**
+Vite's static analysis replaces `import.meta.env.VITE_*` at build time. This is a feature (enables tree-shaking, dead code elimination) but means the compiled output is environment-specific. Unlike Node.js `process.env`, there is no runtime lookup.
+
+**How to avoid:**
+Ensure the production build is always triggered with the correct `VITE_HOMESERVER_URL` set in the `.env` file on the build machine (or VPS). Document this explicitly in DEPLOY.md:
+
+```bash
+# On the VPS, .env must contain:
+VITE_HOMESERVER_URL=https://your-domain.com
+
+# Then rebuild:
+docker compose build frontend
+docker compose up -d frontend
+```
+
+Never try to override `VITE_HOMESERVER_URL` via `docker compose run -e` — it has no effect on already-built bundles.
+
+Do NOT expose `VITE_HOMESERVER_URL` as a secret or hide it — it is embedded in the JavaScript bundle and visible to any user who inspects the source. It is a public URL, not a credential.
+
+**Warning signs:**
+- App loads but immediately fails login with "network error" or "CORS" error
+- Browser dev tools Network tab shows requests going to `localhost:8008` or the wrong URL
+- `docker compose build --no-cache` resolves the issue after updating `.env`
+
+**Phase to address:**
+Frontend build and Docker configuration phase.
+
+---
+
+### Pitfall 7: Synapse `server_name` Is Permanent — Cannot Be Changed Without Losing All Data
+
+**What goes wrong:**
+The `server_name` in `homeserver.yaml` is the Matrix identity of the homeserver. All user IDs (`@user:server_name`), room IDs (`!room:server_name`), and event signatures are permanently tied to this value. If the server_name is set to a temporary value during testing (e.g., `localhost`, `192.168.1.100`, or a domain that later changes), the entire database must be wiped and recreated to change it. There is no migration path.
+
+**Why it happens:**
+Developers often run `docker run matrixdotorg/synapse generate` on their local machine to quickly generate a config, using whatever hostname is convenient. Then the generated `homeserver.yaml` is committed or copied to the VPS with the wrong `server_name`. The error only becomes visible when users log in and their user IDs contain the wrong domain.
+
+**How to avoid:**
+Set `server_name` to the final production domain (e.g., `your-domain.com`) from the very first config generation. Generate the config directly on the VPS or with the final domain explicitly specified:
+```bash
+docker run -it --rm \
+  -v /path/to/synapse/data:/data \
+  -e SYNAPSE_SERVER_NAME=your-domain.com \
+  -e SYNAPSE_REPORT_STATS=no \
+  matrixdotorg/synapse:latest generate
+```
+
+Commit the `server_name` value to the DEPLOY.md and make it a deployment checklist item. For this project, all user accounts are pre-provisioned — if `server_name` changes, all accounts must be recreated.
+
+**Warning signs:**
+- `homeserver.yaml` contains `server_name: localhost` or an IP address
+- User IDs in the app show `@username:localhost` instead of `@username:your-domain.com`
+- Synapse startup log warns "Server name does not match"
+
+**Phase to address:**
+Synapse homeserver.yaml production configuration phase (first step).
+
+---
+
+### Pitfall 8: nginx `client_max_body_size` Default of 1M Blocks File and Image Uploads
+
+**What goes wrong:**
+nginx defaults to `client_max_body_size 1m`. The app supports image uploads (clipboard paste, drag-drop) and file attachments. Synapse's default `max_upload_size` is 50M. Any file over 1MB uploaded through the app hits nginx first, which rejects it with HTTP 413 before the request reaches Synapse. The user sees a generic upload error with no indication that the file size limit is the cause.
+
+**Why it happens:**
+nginx's conservative default protects against abuse. The Synapse reverse proxy documentation explicitly notes this must be aligned, but it is easy to miss when focusing on routing configuration.
+
+**How to avoid:**
+In nginx config, set `client_max_body_size` to match or exceed Synapse's `max_upload_size`:
+```nginx
+location ~ ^(/_matrix|/_synapse) {
+    proxy_pass http://synapse:8008;
+    client_max_body_size 50M;
+    ...
+}
+```
+
+Also set in `homeserver.yaml`:
+```yaml
+max_upload_size: 50M
+```
+
+Keep both values in sync. If Synapse is configured for smaller uploads (e.g., 10M for a low-storage VPS), set nginx to match.
+
+**Warning signs:**
+- File uploads fail in the app with a generic error
+- `docker compose logs nginx` shows 413 errors on `POST /_matrix/media/`
+- Small images upload fine, files over 1MB fail
+
+**Phase to address:**
+nginx configuration phase + Synapse homeserver.yaml phase.
+
+---
+
+### Pitfall 9: Synapse Registration Left Enabled in Production — Open to Spam and Abuse
+
+**What goes wrong:**
+The dev `homeserver.yaml` has `enable_registration: true` and `enable_registration_without_verification: true` to allow creating test accounts easily. If this config is deployed to production unchanged, anyone who discovers the homeserver URL can self-register. For a private RPG group with pre-provisioned accounts, this means strangers can join the homeserver, read room history (if rooms have default join permissions), and consume server resources.
+
+**Why it happens:**
+The config generated for local dev is optimised for ease of account creation. There is no automatic "production hardening" step. The `enable_registration` flag is not prominently highlighted as a security concern in many deployment guides.
+
+**How to avoid:**
+The production `homeserver.yaml` template must explicitly set:
+```yaml
+enable_registration: false
+```
+
+Also disable:
+```yaml
+enable_registration_without_verification: false
+```
+
+User accounts are provisioned via the Synapse Admin API using `registration_shared_secret` or `admin` user. Keep `registration_shared_secret` in the production config but do not expose it. Document the account provisioning command in DEPLOY.md.
+
+**Warning signs:**
+- `curl https://your-domain/_matrix/client/v3/register` returns a registration flow (not an error)
+- Unknown user IDs appear in the Synapse admin user list
+- Synapse logs show registration attempts from unknown IPs
+
+**Phase to address:**
+Synapse homeserver.yaml production configuration phase.
+
+---
+
+### Pitfall 10: Synapse Data Volume Owned by Root — Container Startup Fails with Permission Denied
+
+**What goes wrong:**
+The Synapse Docker image runs as UID 991 (the `synapse` user). When the Docker volume or bind-mount directory is created by the host (or by a previous command run as root), the data directory is owned by root:root. Synapse cannot write its database, media store, or log files and exits immediately with "Permission denied: '/data/homeserver.yaml'" or "Permission denied: '/data/media_store'".
+
+**Why it happens:**
+When `docker compose up` creates a named volume for the first time, the volume is owned by root. If a bind mount is used, the host directory created by `mkdir` is owned by the user who ran mkdir (often root or the deploy user, not UID 991). The Synapse container's non-root user cannot write to it.
+
+**How to avoid:**
+For named volumes, Docker normally initialises the volume ownership from the container's declared `VOLUME` directive — but this only works reliably when the container is the first to write. The safest approach: before starting Synapse for the first time, run the config generation step (which runs as root and sets up the volume), then confirm the data directory is writable by UID 991.
+
+For bind mounts: explicitly `chown 991:991 /path/to/synapse/data` on the host before starting the container.
+
+Alternatively, use the `SYNAPSE_UID` and `SYNAPSE_GID` environment variables supported by the official Synapse Docker image to run Synapse as the host user:
+```yaml
+environment:
+  SYNAPSE_UID: "1000"
+  SYNAPSE_GID: "1000"
+```
+
+**Warning signs:**
+- `docker compose logs synapse` shows "PermissionError" or "Permission denied" immediately at startup
+- `ls -la /path/to/synapse/data` on host shows `root root` ownership
+- Container restarts immediately (restart policy catches the crash)
+
+**Phase to address:**
+Synapse Docker volume and first-deploy setup phase.
+
+---
+
+### Pitfall 11: SQLite Database Used in Production — Will Not Handle Concurrent Writes, Causes Corruption Under Load
+
+**What goes wrong:**
+The Synapse Docker image defaults to SQLite for the database. For a small private group (~8 users), SQLite works initially. However, Matrix's event flow generates many concurrent writes — message sends, read receipts, presence updates, media uploads, sync polling from multiple clients. SQLite's file-level locking causes "database is locked" errors under concurrent access. Over time this leads to data corruption, dropped events, or Synapse crashes.
+
+**Why it happens:**
+SQLite is the default because it requires zero setup. The dev homeserver.yaml uses it. Guides often skip the database migration step for "small servers." At 8 users with the Synapse default config, problems may not manifest immediately but will appear once multiple users are actively chatting simultaneously.
+
+**How to avoid:**
+Use PostgreSQL from the first production deploy. Add a postgres service to docker-compose.yml. Configure homeserver.yaml with:
+```yaml
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: ${POSTGRES_PASSWORD}
+    database: synapse
+    host: postgres
+    port: 5432
+    cp_min: 5
+    cp_max: 10
+```
+
+Important: PostgreSQL for Synapse MUST be created with `LC_COLLATE='C'` and `LC_CTYPE='C'` and `ENCODING='UTF8'`. Without this, Synapse will refuse to start. The `POSTGRES_INITDB_ARGS` environment variable in the postgres service must be set:
+```yaml
+postgres:
+  image: postgres:16-alpine
+  environment:
+    POSTGRES_INITDB_ARGS: "--lc-collate=C --lc-ctype=C --encoding=UTF8"
+```
+
+**Warning signs:**
+- `homeserver.yaml` contains `name: sqlite3`
+- Synapse logs show "database is locked" during active use
+- Events stop appearing in chat intermittently
+
+**Phase to address:**
+Synapse Docker Compose integration phase (database setup).
+
+---
+
+### Pitfall 12: Synapse Rate Limits Block WebRTC ICE Candidate Signaling — Voice Chat Breaks in Production
+
+**What goes wrong:**
+WebRTC signaling in this app sends custom Matrix events (`net.shadownet.webrtc`) for offer, answer, and ICE candidates. ICE candidate gathering generates a burst of events — often 10–20 events in under a second per peer connection. Synapse's default `rc_message` rate limit (typically ~10 messages/second burst, 1/second sustained) throttles these events and returns 429. With 4+ users connecting to voice simultaneously, the burst of ICE events triggers rate limiting, candidates are dropped, and voice connections fail to establish.
+
+The dev `homeserver.yaml` already raises these limits (`rc_message: per_second: 100, burst_count: 500` per PROJECT.md). This config must be carried forward to production — it is easy to forget when creating a fresh production config from the Synapse generate command.
+
+**Why it happens:**
+Fresh `homeserver.yaml` generation restores default rate limits. The production template needs to explicitly include the elevated limits. The failure mode (voice doesn't connect, or connects for some users but not others) is not obviously rate-limit related.
+
+**How to avoid:**
+The production `homeserver.yaml` template must include:
+```yaml
+rc_message:
+  per_second: 100
+  burst_count: 500
+
+rc_join:
+  per_second: 10
+  burst_count: 50
+```
+
+Verify these settings survive the config generation step. Document in DEPLOY.md that default Synapse rate limits break the WebRTC signaling.
+
+**Warning signs:**
+- Voice chat works in local dev but not in production
+- Synapse logs show 429 responses to `PUT /_matrix/client/v3/rooms/{roomId}/send/net.shadownet.webrtc/`
+- ICE candidate events missing in browser dev tools during connection attempt
+
+**Phase to address:**
+Synapse homeserver.yaml production configuration phase.
 
 ---
 
@@ -314,12 +438,12 @@ CouchDB document design phase (before any sheets are created).
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| No token cache in middleware | Simpler auth code, no TTL logic | 429 rate-limit errors under normal use; latency on every request | Never — add cache from the start |
-| Direct CouchDB admin credentials in middleware (instead of proxy auth) | Skip HMAC setup | Admin account has unrestricted DB access; leaked env var = full DB compromise | Never for production; OK for throwaway local dev only |
-| `schemaVersion` omitted from first document design | Saves one field | Impossible to migrate documents later without scanning all docs for heuristic type detection | Never — one field costs nothing |
-| Dice roll math without unit tests | Faster to ship | Silent wrong results that players notice but can't diagnose; subtle float/integer bugs invisible without tests | Never — dice math is the core correctness requirement |
-| Sheet panel as modal rather than slide-in panel | Easier z-index management | Users cannot reference sheet while typing in chat | Acceptable for MVP if labeled as temporary |
-| No conflict retry logic (return 409 to client) | Simpler middleware | User sees "save failed" on simultaneous GM + player edits | Acceptable for MVP; must be resolved before group play |
+| Keep SQLite for production | No PostgreSQL setup overhead | Database locking under concurrent writes; no supported migration path later without wiping | Never for production — switch from day one |
+| Use `.env` instead of file secrets | Simpler compose file; removes Swarm dependency | Credentials visible in process environment; leaked `.env` = full access | Acceptable for single-VPS private deployment if `.env` has 600 permissions and is not in git |
+| HTTP-only nginx (skip Let's Encrypt) | No bootstrap complexity | Matrix clients reject insecure connections; authenticated media requires HTTPS in modern browsers | Never for any network-accessible deployment |
+| Copy dev homeserver.yaml to production verbatim | Fast first deploy | Registration enabled, debug logging on, SQLite database, wrong rate limits | Never — always use a production-specific config |
+| Rebuild frontend image on VPS | Avoid separate build pipeline | VPS build requires all dev dependencies and ~2+ min compile time; Hetzner CX22 (2 vCPU) will be slow | Acceptable for this project's scale; proper CI/CD is overkill for 8 users |
+| Manual certificate renewal | No cronjob setup | Certificates expire after 90 days; service goes down silently | Never — always automate renewal on first deploy |
 
 ---
 
@@ -327,13 +451,15 @@ CouchDB document design phase (before any sheets are created).
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| CouchDB ↔ Node middleware | Using CouchDB admin credentials in middleware instead of proxy auth | Use proxy auth (`X-Auth-CouchDB-UserName` + HMAC secret); admin creds have unrestricted access and cannot be scoped per-user |
-| Synapse `whoami` ↔ middleware | Calling whoami on every request | Cache token → userId mapping with 60s TTL; evict on logout or 401 |
-| Matrix SDK ↔ dice roll post | Using `client.sendTextMessage()` for dice results | Use `client.sendMessage()` with `format: "org.matrix.custom.html"` and explicit `body` + `formatted_body`; sendTextMessage does not support formatted_body |
-| Podman ↔ CouchDB + middleware | Separate containers addressing each other via `localhost` | Use a shared Podman pod or named network with DNS; `localhost` in rootless containers is container-local |
-| CouchDB `_rev` ↔ concurrent writes | Fetch-latest-rev then overwrite on 409 | Delta-merge: apply only changed fields to latest doc, retry PUT; full-document replacement silently drops concurrent changes |
-| SR dice engine ↔ zero pool | Passing `pool = 0` to roll function | Guard before calling roll engine: return `isAutoFail: true` result immediately; never pass ≤ 0 to roll |
-| React sheet panel ↔ existing z-index | Inline panel using high z-index to appear above chat | Keep panel below 9997; use portal + z-index 10003 for dice modal overlay |
+| nginx → Synapse | `proxy_pass http://synapse:8008/;` with trailing slash | `proxy_pass http://synapse:8008;` — no path, no slash |
+| nginx → Synapse | Location block `/_synapse/client` only | Use `/_synapse` to cover admin API at `/_synapse/admin/` |
+| nginx → Synapse | Default `client_max_body_size 1m` | Set `client_max_body_size 50M` in location block |
+| certbot → nginx | nginx config references SSL cert on first deploy | Use HTTP-only nginx config for cert issuance; switch to HTTPS config after certs exist |
+| Docker Compose → secrets | `external: true` on non-Swarm host | Use `file:` secrets pointing to gitignored local files, or plain `.env` variables |
+| Vite → production URL | Setting `VITE_HOMESERVER_URL` in `environment:` at runtime | Must be an `ARG` at build time; document in DEPLOY.md that `.env` must be set before `docker compose build` |
+| Synapse → nginx network | `bind_addresses: ['127.0.0.1']` in homeserver.yaml | Omit or use `['0.0.0.0']` — 127.0.0.1 is for bare-metal; in Docker the nginx container is not localhost |
+| PostgreSQL → Synapse | Creating PostgreSQL without C locale | Must use `LC_COLLATE=C LC_CTYPE=C ENCODING=UTF8` — Synapse refuses to start otherwise |
+| sheet-service → Synapse | sheet-service verifying Matrix tokens against `localhost:8008` | In Docker, Synapse is reachable at `http://synapse:8008` (service name), not localhost |
 
 ---
 
@@ -341,10 +467,11 @@ CouchDB document design phase (before any sheets are created).
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Whoami call per request | Latency on all sheet API calls; Synapse 429 under burst | Token cache with 60s TTL in middleware process | With 8 users, burst during session start (all users reload) |
-| Full document fetch before every field update | Double read-write on every attribute change | Use a single `PATCH`-style middleware endpoint that applies a delta internally; batch small field updates | Even at 8 users if sheet auto-saves on every keystroke |
-| CouchDB design docs with complex map functions | Slow index build on first query after restart | Keep views simple; for this scale (8 users × 1 sheet each) a scan is acceptable | Not a concern at 8 docs total; would matter at 1000+ |
-| Polling CouchDB from React for live sheet updates | Polling interval × open tabs drains connections | Use CouchDB `_changes` feed via middleware SSE or WebSocket; or accept that sheet updates require manual refresh for v1.2 | At 8 users, polling every 5s is fine; SSE is cleaner but not critical for MVP |
+| Synapse SQLite under concurrent sync | "database is locked" log errors; events dropped | Use PostgreSQL from first deploy | With 3+ users actively chatting simultaneously |
+| nginx serving Synapse media without proxy buffering | Long response times for media; nginx worker processes blocked | Set `proxy_buffering off` for media endpoints or ensure adequate proxy buffer sizes | With multiple users viewing images concurrently |
+| Let's Encrypt rate limit (5 certs/domain/week) | "too many certificates already issued" from certbot | Use `--staging` flag during initial testing; only run production cert issuance when config is confirmed working | After 5 failed issuance attempts in 7 days |
+| Synapse media store on ephemeral volume | All uploaded images lost on container recreate | Mount media store to a persistent named volume | First time container is recreated (deploy, restart, etc.) |
+| No nginx keepalive to Synapse | High connection overhead for Matrix clients with many sync requests | Add `proxy_http_version 1.1` and `proxy_set_header Connection ""` to Synapse location block | Under active use with 8 clients all long-polling |
 
 ---
 
@@ -352,11 +479,13 @@ CouchDB document design phase (before any sheets are created).
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| CouchDB port exposed to host without firewall | Any user on LAN reads/writes all sheets directly | Bind CouchDB to pod-internal interface only; never publish port 5984 to host |
-| Matrix token forwarded to CouchDB | CouchDB does not understand Matrix tokens; silently treats request as anonymous | Middleware must consume Matrix token for auth, then use proxy auth headers for CouchDB — two separate auth layers |
-| GM designation stored client-side only | Client sends `isGM: true` field that middleware trusts | GM role must be stored in CouchDB (e.g., a `gm-roles` document per room) and verified server-side on every write |
-| No rate limit on dice roll POST endpoint | A user could spam dice results to a room (Matrix rate limits apply, but middleware adds extra surface) | Middleware should enforce per-user rate limit on the roll endpoint (e.g., 10 rolls/10s) independent of Synapse |
-| `proxy_use_secret = false` with CouchDB | Anything on the pod network can impersonate any user | Enable `proxy_use_secret = true` and shared HMAC secret from first deployment |
+| `enable_registration: true` in production | Any external user can create accounts and access rooms | Set `enable_registration: false` in production homeserver.yaml template |
+| CouchDB port 5984 bound to `0.0.0.0` in production | CouchDB admin interface publicly accessible | Keep `127.0.0.1:5984:5984` binding from existing compose file; never change to `5984:5984` |
+| `registration_shared_secret` committed to git | Anyone with repo access can create admin accounts | Keep homeserver.yaml out of git or use environment variable substitution for the secret value |
+| Synapse data volume readable by other containers | Adjacent compromise reaches Matrix data | Use named volumes, not bind mounts to shared directories; ensure volume ownership is restricted |
+| HTTP redirect missing — site accessible on port 80 | Matrix clients and browsers may use HTTP; tokens sent in cleartext | nginx must redirect all port 80 traffic to HTTPS; no exceptions except `/.well-known/acme-challenge/` |
+| `VITE_HOMESERVER_URL` containing internal hostname | Bundle exposes internal network topology | Use the public domain in `VITE_HOMESERVER_URL`; never use docker service names or internal IPs |
+| PostgreSQL port exposed to host | Database accessible without nginx or Synapse auth | Do not map PostgreSQL port in compose file; it should have no `ports:` entry |
 
 ---
 
@@ -364,29 +493,28 @@ CouchDB document design phase (before any sheets are created).
 
 | Pitfall | User Impact | Better Approach |
 |---------|-------------|-----------------|
-| Dice roll dialog blocks navigation until dismissed | Player opens roll dialog, then needs to check another room — is stuck | Use a floating, dismissible dice tray or allow background dismiss; auto-dismiss after posting roll to chat |
-| Sheet save failure is silent | Player edits attributes, 409 conflict discards changes with no feedback | Show a visible "save conflict — sheet was modified by another user, refresh to see latest" toast |
-| "Critical glitch" shown on every 1-die roll of 1 | Player with a 1-die pool rolling a 1 sees "CRITICAL GLITCH" and thinks the roller is wrong | Add a tooltip or note: "1-die pool: any 1 is a glitch (you had 1 of 1 dice show 1)" to explain the math |
-| SR5 limit display when limit = 0 or 1 | "You scored 4 hits — limit 0 — result: 0 hits" looks like a bug | Show "Limit 0 applied — all hits suppressed" explicitly; consider warning when limit is unusually low |
-| Sheet panel opens over the chat area on narrow screens | Desktop-only, but still: panel overlay obscures recent rolls | Sheet panel should slide in alongside the member panel, not over the chat timeline |
-| Dice result in chat has no roll breakdown on hover | Players can't verify the result | Include individual dice face values in `formatted_body` as a collapsible detail or a fixed-width monospace array: `[1,3,5,6,2,5]` |
+| App deployed with wrong VITE_HOMESERVER_URL (localhost) | App loads but login fails with no explanation | Build checklist item: verify HOMESERVER_URL in `.env` before build; test login immediately after deploy |
+| HTTP redirect not working — browser shows "not secure" | Users may share the HTTP URL which bypasses HTTPS | Test both `http://domain` (should redirect) and `https://domain` (should work) as deploy verification step |
+| Synapse not in compose until after nginx is configured | Nginx starts, serves app, but all Matrix API calls return 502 | Add Synapse to compose and verify `/_matrix/client/versions` returns 200 before announcing deploy |
+| Certificate auto-renewal not set up — expires after 90 days | Sudden TLS errors; all users locked out | Add renewal cron + nginx reload to deploy checklist as mandatory step, not optional |
 
 ---
 
 ## "Looks Done But Isn't" Checklist
 
-- [ ] **CouchDB CORS:** Verify CouchDB binds only to internal interface — run `curl http://localhost:5984` from the browser host; it should refuse connection on port 5984 if not port-published
-- [ ] **Token cache eviction:** Verify that after admin deactivates a user, their subsequent sheet requests return 401 within the TTL window (not instantly, but within 60s)
-- [ ] **Conflict handling:** Verify simultaneous GM + player sheet write produces a merged result, not a 409 visible to the user or a silent data loss
-- [ ] **Zero pool guard:** Run unit test: `rollDice(0)` and `rollDice(-3)` both return `isAutoFail: true` without executing any random calls
-- [ ] **Glitch math:** Run unit test confirming `pool=1, ones=1` is critical glitch; `pool=2, ones=1` is NOT a glitch; `pool=3, ones=2` IS a glitch
-- [ ] **SR5 limit=0:** Verify roll with limit=0 returns 0 hits with an explicit message, not silent zero
-- [ ] **SR6 no limit:** Verify that with `edition=sr6`, limit field is not read and does not cap hits
-- [ ] **Dice chat message:** Verify asterisks, brackets, and `>=` signs in dice result body do not render as markdown artifacts
-- [ ] **Z-index stack:** Open DossierModal, then open dice roll dialog — dice dialog should appear above DossierModal (z-index 10003 > 10001)
-- [ ] **Proxy auth secret:** Verify `proxy_use_secret=true` is set; attempt a direct CouchDB request with a fake X-Auth-CouchDB-UserName header — it should be rejected
-- [ ] **GM designation:** Verify that a non-GM user sending `{ isGM: true }` to the middleware is still denied edit access to another user's sheet
-- [ ] **Schema version field:** Every created sheet document has `schemaVersion: 1` and a read-back produces identical structure
+- [ ] **server_name:** Confirm `homeserver.yaml` server_name matches the production domain — `grep server_name /path/to/homeserver.yaml` should NOT show `localhost` or an IP
+- [ ] **Registration disabled:** `curl https://your-domain/_matrix/client/v3/register` should return `{"errcode":"M_FORBIDDEN","error":"Registration has been disabled"}` or similar, NOT a registration flow
+- [ ] **nginx proxy_pass:** Verify no trailing slash — `grep proxy_pass nginx.conf` should show `http://synapse:8008;` without `/` at end
+- [ ] **Admin API reachable:** `curl https://your-domain/_synapse/admin/v1/server_version` with admin token returns JSON, not nginx 404
+- [ ] **Upload size:** Upload a 5MB image in chat — it should succeed without 413 error
+- [ ] **HTTPS redirect:** `curl -I http://your-domain` should return 301/302 to HTTPS, not serve content
+- [ ] **VITE_HOMESERVER_URL:** Open browser dev tools, search bundle JS for the URL string — confirm it contains the production domain, not localhost
+- [ ] **Docker secrets:** `docker compose up` succeeds without Swarm — no "secret not found" errors; `docker info | grep Swarm` shows inactive
+- [ ] **PostgreSQL locale:** Synapse startup log shows "Connected to PostgreSQL" without errors about collation
+- [ ] **Media persistence:** Upload an image, `docker compose restart synapse`, reload app — image still loads
+- [ ] **Rate limits:** With 4 users joining voice simultaneously, connections establish within 5 seconds — no ICE candidate 429 errors in Synapse logs
+- [ ] **Certificate renewal test:** Run `docker compose run certbot renew --dry-run` — should report "simulating renewal" success
+- [ ] **Well-known (if needed):** If using delegation, `curl https://your-domain/.well-known/matrix/client` returns correct JSON
 
 ---
 
@@ -394,12 +522,14 @@ CouchDB document design phase (before any sheets are created).
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| CouchDB CORS misconfiguration | LOW | Update `local.ini`, restart CouchDB container; no data affected |
-| Conflicted documents from no-merge retry | MEDIUM | Use `GET /sheet/:id?conflicts=true` to find conflicted revisions; write a one-time script to merge winning + losing rev fields; delete losing revision |
-| Schema mismatch after structural change | HIGH | Write a migration endpoint in middleware: `POST /admin/migrate-schema`; scan all sheet docs, apply transformation, save with incremented `schemaVersion`; must be run before app restart |
-| Dice math wrong results shipped | MEDIUM | Fix formula, add unit tests, redeploy middleware; any roll results already posted to Matrix chat are historical and cannot be recalled |
-| Proxy auth secret not set + direct CouchDB access discovered | HIGH | Rotate CouchDB admin password, set `proxy_use_secret=true`, generate new HMAC secret, redeploy; audit CouchDB `_changes` feed for unauthorized writes |
-| Z-index conflict (panel under CRT overlay) | LOW | CSS-only fix; adjust z-index value in CSS module, no logic change |
+| Wrong VITE_HOMESERVER_URL baked into bundle | LOW | Update `.env`, rebuild frontend image (`docker compose build frontend`), redeploy (`docker compose up -d frontend`); no data loss |
+| server_name wrong in homeserver.yaml | HIGH | Wipe Synapse data directory, regenerate config with correct server_name, reprovision all user accounts; all room history lost |
+| SQLite corruption | HIGH | Stop Synapse, attempt `sqlite3 homeserver.db ".recover"`, migrate to PostgreSQL using `synapse_port_db` tool; partial data recovery likely |
+| Certbot rate-limited (too many cert attempts) | MEDIUM | Wait 7 days for rate limit reset; use `--staging` for all testing in the interim; domain-specific limit is 5 certs/7 days |
+| nginx 413 blocking uploads | LOW | Add `client_max_body_size 50M` to nginx location block, reload nginx (`docker compose exec nginx nginx -s reload`); no data loss |
+| Docker secrets external:true failing | LOW | Replace `external: true` with `file: ./secrets/name.txt`, create secrets files, `docker compose up -d`; no data loss |
+| Let's Encrypt cert expired (no auto-renewal) | LOW-MEDIUM | Run `docker compose run certbot renew`, reload nginx; recovery is fast but user access was blocked |
+| PostgreSQL locale wrong (Synapse won't start) | HIGH | Drop and recreate the PostgreSQL database with correct locale; all Synapse data in that DB is lost; reprovision from backup |
 
 ---
 
@@ -407,41 +537,39 @@ CouchDB document design phase (before any sheets are created).
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| CouchDB CORS wildcard + credentials | Phase: CouchDB service setup | `curl` from browser host to CouchDB port fails; middleware can reach CouchDB internally |
-| No token cache → Synapse 429 | Phase: Node middleware auth layer | Middleware logs show single whoami call per token within TTL window |
-| 409 conflict overwrites data | Phase: CouchDB document design + write endpoints | Simultaneous write test produces merged result |
-| Podman rootless localhost isolation | Phase: Containerization + networking | `podman exec middleware curl http://couchdb:5984` succeeds; `curl http://localhost:5984` from outside pod fails |
-| SR5 glitch wrong integer division | Phase: SR dice math | Unit tests pass for pools 1–5 boundary cases |
-| Zero/negative pool crash | Phase: SR dice math | Unit tests: `rollDice(0)` returns auto-fail, no exception |
-| Limit=0 silent zeroing | Phase: SR dice math | Unit test + chat message shows explicit limit-applied notice |
-| SR5/SR6 edition flag gate | Phase: Dice roll API + edition config | SR6 rolls ignore limit field; SR5 rolls apply it |
-| Markdown in dice chat body | Phase: Dice roll chat posting | Dice result chat messages render cleanly in existing react-markdown renderer |
-| Sheet panel z-index conflict | Phase: Sheet panel React component | Dice modal appears above DossierModal; panel does not clip under CRT overlay |
-| Proxy auth no secret | Phase: CouchDB security config | Fake username header rejected by CouchDB; `proxy_use_secret=true` in config |
-| Schema SR5/SR6 baked-in too early | Phase: CouchDB document design | `schemaVersion` present in all documents; SR6 and SR5 sheets have identical top-level structure |
+| proxy_pass trailing slash | nginx configuration | `curl https://domain/_synapse/admin/v1/server_version` returns JSON |
+| Admin API 404 from wrong location block | nginx configuration | Admin dashboard functions in production |
+| x_forwarded missing | Synapse homeserver.yaml | Synapse logs show real client IPs, not nginx container IP |
+| Let's Encrypt bootstrap deadlock | nginx TLS + certbot setup | HTTPS works; HTTP redirects to HTTPS |
+| Docker secrets external:true non-Swarm | Docker Compose production config | `docker compose up` completes without Swarm errors |
+| VITE_HOMESERVER_URL baked wrong | Frontend build documentation | Login succeeds; bundle contains production domain |
+| server_name set incorrectly | Synapse first-deploy checklist | User IDs show production domain |
+| nginx 1M upload limit | nginx configuration | 5MB file upload succeeds |
+| Registration left enabled | Synapse homeserver.yaml | Registration endpoint returns M_FORBIDDEN |
+| Synapse volume permission denied | Synapse Docker setup | Synapse starts cleanly, no PermissionError in logs |
+| SQLite in production | Synapse Docker Compose + database setup | PostgreSQL connected; no SQLite config in homeserver.yaml |
+| Rate limits break WebRTC signaling | Synapse homeserver.yaml | Voice chat connects with 4+ users; no 429 in Synapse logs during ICE exchange |
 
 ---
 
 ## Sources
 
-- CouchDB 3.5 Authentication docs: https://docs.couchdb.org/en/stable/config/auth.html
-- CouchDB 3.5 HTTP Server (CORS config): https://docs.couchdb.org/en/stable/config/http.html
-- MDN CORS credentials with wildcard origin: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS/Errors/CORSNotSupportingCredentials
-- CouchDB wildcard + credentials incompatibility (GitHub): https://github.com/pouchdb/add-cors-to-couchdb/issues/2
-- CouchDB replication and conflict model: https://docs.couchdb.org/en/stable/replication/conflicts.html
-- CouchDB proxy authentication Node.js reverse proxy: https://www.npmjs.com/package/couchdb-auth-proxy
-- Podman basic networking docs: https://github.com/containers/podman/blob/main/docs/tutorials/basic_networking.md
-- Podman pasta DNS TCP resolution issue: https://github.com/containers/podman/issues/23239
-- Podman host unreachable from container bridge (v5): https://github.com/containers/podman/issues/22653
-- Shadowrun 5e Dice Mechanics (Fandom SRD): https://shadowrun-5th-srd.fandom.com/wiki/Dice_Mechanics
-- SR5 zero dice pool ruling (Shadowrun official forums): https://forums.shadowruntabletop.com/index.php?topic=2880.0
-- SR6 limits removal and Edge system overhaul: https://www.shadowrunsixthworld.com/shadowrun-sixth-world-faq/
-- SR6 errata August 2019: https://www.shadowrunsixthworld.com/wp-content/uploads/SR6-Core-Rulebook-Errata-Aug-2019.pdf
-- Matrix spec m.room.message formatting: https://spec.matrix.org/unstable/client-server-api/
-- Synapse rate limiting configuration: https://matrix-org.github.io/synapse/latest/usage/configuration/config_documentation.html
-- Neighbourhoodie CouchDB automatic conflict resolution (2024): https://neighbourhood.ie/blog/2024/12/11/automatic-conflict-resolution
-- Josh W. Comeau CSS stacking contexts: https://www.joshwcomeau.com/css/stacking-contexts/
+- Synapse Reverse Proxy official docs: https://matrix-org.github.io/synapse/latest/reverse_proxy.html
+- Synapse Configuration Manual: https://matrix-org.github.io/synapse/latest/usage/configuration/config_documentation.html
+- Synapse Docker Hub README: https://hub.docker.com/r/matrixdotorg/synapse
+- Synapse reverse_proxy.md (GitHub): https://github.com/matrix-org/synapse/blob/develop/docs/reverse_proxy.md
+- Synapse issue #12064 (admin API 404 with default location block): https://github.com/matrix-org/synapse/issues/12064
+- Synapse issue #3294 (invalid signature from trailing slash): https://github.com/matrix-org/synapse/issues/3294
+- Synapse issue #15202 (permission denied on data volume): https://github.com/matrix-org/synapse/issues/15202
+- Docker Compose Secrets official docs: https://docs.docker.com/compose/how-tos/use-secrets/
+- Docker Swarm Secrets (external: true requires Swarm): https://docs.docker.com/engine/swarm/secrets/
+- Docker secrets non-Swarm community discussion: https://forums.docker.com/t/secrets-in-docker-without-swarm-does-not-work/127401
+- Vite env variables and modes (official): https://vite.dev/guide/env-and-mode
+- Vite runtime environment variables workaround (DEV Community): https://dev.to/dutchskull/setting-up-dynamic-environment-variables-with-vite-and-docker-5cmj
+- Let's Encrypt + nginx + Docker bootstrap problem: https://mindsers.blog/en/post/https-using-nginx-certbot-docker/
+- nginx + certbot Docker volume setup: https://pentacent.medium.com/nginx-and-lets-encrypt-with-docker-in-less-than-5-minutes-b4b8a60d3a71
+- Synapse delegation / well-known: https://matrix-org.github.io/synapse/latest/delegate.html
 
 ---
-*Pitfalls research for: CouchDB + SR dice + Matrix token auth integration (v1.2 Runner Sheets & Dice)*
-*Researched: 2026-03-06*
+*Pitfalls research for: Production deployment — Synapse + nginx + Let's Encrypt on Hetzner CX22 (v1.3)*
+*Researched: 2026-03-09*

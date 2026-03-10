@@ -1,17 +1,17 @@
 # Project Research Summary
 
-**Project:** ShadowrunMatrixClient v1.1 — Content, Profiles & Admin
-**Domain:** Matrix chat client — media upload/display, runner profiles, Synapse Admin dashboard
-**Researched:** 2026-02-23
-**Confidence:** HIGH (SDK types verified from installed package; codebase directly inspected; Synapse Admin API from official docs)
+**Project:** ShadowrunMatrixClient — v1.3 Production Deployment
+**Domain:** Single-VPS infrastructure deployment (Matrix homeserver + React SPA on Hetzner CX22)
+**Researched:** 2026-03-09
+**Confidence:** HIGH
 
 ## Executive Summary
 
-ShadowrunMatrixClient v1.1 extends an existing, fully-shipped Matrix client (React 19 + TypeScript + Zustand + matrix-js-sdk 41) with three feature clusters: media (image/file upload, message editing and deletion), runner dossier profiles (display name, avatar, custom in-world fields), and an admin dashboard backed by the Synapse Admin API. The project already has a solid architectural foundation — CSS Modules, Zustand stores as the single source of truth, a lib layer abstracting all SDK calls, and a real-time event bridge in `useRoomTimeline`. V1.1 is additive; no existing patterns are replaced, only extended.
+ShadowrunMatrixClient v1.2 is a fully feature-complete Matrix-based chat app for a private 8-person tabletop RPG group, including character sheets, dice rolling, and WebRTC voice. The v1.3 milestone is exclusively infrastructure: moving the app from a local dev setup to a production Hetzner CX22 VPS with HTTPS, a properly containerized Synapse homeserver, TLS termination via Let's Encrypt, and a documented first-deploy procedure. No application code changes are needed. All four research files converge on the same small, well-understood stack: nginx reverse proxy handling TLS and Matrix API routing, Synapse in docker-compose, certbot for certificate lifecycle, and file-based compose secrets to replace the broken Swarm-style `external: true` pattern in the current compose file.
 
-The recommended approach is to build the shared media upload primitive (`lib/matrix/media.ts`) first, since it is required by both inline image display in chat and avatar upload in profiles. Message editing and deletion follow as the next logical cluster because they share the same timeline event handling surface already modified in the media phase. Runner profiles come third — they depend on the media upload primitive for avatars. The admin dashboard is fully independent and can be built in parallel, but requires `react-router@^7` (one new package) and a verified CORS configuration on the `/_synapse/admin/` path before any UI work begins.
+The recommended approach is deliberate and sequential: fix the compose secrets bug first (blocking), add Synapse to compose second, then layer in nginx TLS configuration and cert bootstrap. The certbot chicken-and-egg problem (nginx needs certs to start; certbot needs nginx to issue certs) is the trickiest sequencing challenge and must be solved with a two-phase nginx config or self-signed bootstrap cert. The frontend React SPA bakes `VITE_HOMESERVER_URL` at build time, so the production image must be built against the final domain — this is well-understood and just requires documentation.
 
-The critical risk area is the Matrix authenticated media requirement (Synapse 1.146+ enforces it as of January 2026). Every call to `client.mxcUrlToHttp()` must pass `useAuthentication: true` — omitting it produces broken image links with no obvious error. The second major risk is the `m.replace` (edit) relation event handling: the existing `useRoomTimeline` sender filter will silently block own edits, and `loadInitialTimeline` will render orphan `"* edited text"` messages unless both are extended to detect and route relation events correctly before any editing feature ships.
+The single meaningful risk is the SQLite vs PostgreSQL decision, where STACK.md, FEATURES.md, and ARCHITECTURE.md recommend SQLite as acceptable for 8 users, while PITFALLS.md argues PostgreSQL is mandatory from day one due to concurrent write contention. This conflict is surfaced explicitly below with a recommendation. All other pitfalls are well-documented with clear prevention steps and verified against official Synapse documentation.
 
 ---
 
@@ -19,210 +19,154 @@ The critical risk area is the Matrix authenticated media requirement (Synapse 1.
 
 ### Recommended Stack
 
-The existing stack requires exactly one new NPM package: `react-router@^7` for the `/admin` route. All other v1.1 features — media upload, message editing, profiles, and the Synapse Admin API — are implemented using matrix-js-sdk 41 (already installed), native browser `File`/`Image` APIs, and direct `fetch()` calls. No file upload library, form library, or admin UI framework should be added; they would conflict with the custom cyberpunk CSS Modules aesthetic and add unnecessary surface area for an 8-person private deployment.
+The existing stack (React/Vite frontend, matrix-js-sdk, CouchDB, Node/Express sheet-service, docker-compose.yml with nginx) is already built and validated. v1.3 adds exactly four things: Synapse as a compose service, nginx reconfigured for TLS + Matrix proxy, Let's Encrypt certificates via certbot, and fixed compose secrets. Docker Engine 27 on the Hetzner host replaces Podman for production (the compose file already uses Docker conventions). Synapse should be pinned to `matrixdotorg/synapse:v1.146.0` — the version already required by the app's authenticated media feature.
 
-Note on router version: STACK.md recommends `react-router@^7` (the unified package, v7.13.0 current); FEATURES.md references `react-router-dom@^6`. The correct choice is `react-router@^7`. In v7, `react-router-dom` is a thin re-export shim; the unified `react-router` package is what should be installed directly. The simple `BrowserRouter + Routes + Route` API used here is unchanged from v6.
-
-**Core technologies:**
-
-- `matrix-js-sdk@^41.0.0-rc.0`: All required APIs present — `uploadContent`, `sendImageMessage`, `redactEvent`, `setDisplayName`, `setAvatarUrl`, `setAccountData`, `mxcUrlToHttp`. No upgrade needed.
-- `react-router@^7.0.0`: Client-side routing for `/admin` route with auth guard redirect. Only new dependency.
-- Native `fetch()`: For Synapse Admin API calls (not `client.http.authedRequest` — that prepends the wrong path prefix) and for writing custom account data (bypasses SDK TypeScript generic constraints on `setAccountData`).
-
-**New files required (no new packages beyond react-router):**
-
-- `src/lib/matrix/media.ts` — `uploadMedia()` + `mxcToHttp()` shared primitive
-- `src/lib/matrix/profile.ts` — Matrix profile + account data read/write
-- `src/lib/synapse/admin.ts` — Synapse Admin API wrapper (raw fetch)
-- `src/stores/profile-store.ts` — own profile + per-user avatar cache
-- `src/types/profile.d.ts` — `RunnerProfile` type
-
----
+**Core technologies added for v1.3:**
+- `matrixdotorg/synapse:v1.146.0` — Matrix homeserver, added to docker-compose.yml (was dev-only via Podman)
+- `nginx:1.27-alpine` (existing, modified) — extended for TLS termination, HTTP→HTTPS redirect, and `/_matrix`/`/_synapse` proxy_pass to Synapse on internal port 8008
+- `certbot/certbot` (new) — Let's Encrypt certificate issuance and 12-hour renewal loop via shared Docker volumes
+- Docker Compose v2 file-based secrets — replaces broken `external: true` Swarm-only pattern in current compose file
+- Hetzner Cloud Firewall — preferred over UFW because Docker bypasses UFW iptables chains; allow only ports 22, 80, 443
 
 ### Expected Features
 
-**Must have for v1.1 launch (P1):**
+All items below are infrastructure/operational features. User-visible product features are already complete in v1.2.
 
-Media:
-- Inline image display (`m.image` events rendered as `<img>`) — every active chat client expects this; raw URLs register as broken
-- File attachments with download link (`m.file` events) — RPG groups share character sheets and maps
-- Paste-to-upload (Ctrl+V image) — dominant workflow users expect; missing it feels archaic
-- Upload progress indicator — prevents double-sends; terminal-style `[UPLOADING... 73%]` fits the aesthetic
+**Must have — blocking launch (P1):**
+- HTTPS on port 443 with TLS 1.2/1.3; HTTP→HTTPS redirect on port 80
+- nginx `location ~ ^(/_matrix|/_synapse)` proxy block to Synapse on internal port 8008 (no trailing slash)
+- `client_max_body_size 50M` in nginx (default 1M blocks all image/file uploads)
+- `X-Forwarded-For`, `X-Forwarded-Proto`, `Host` headers passed to Synapse
+- `proxy_http_version 1.1` with WebSocket upgrade headers for Matrix long-poll sync
+- Synapse service in docker-compose.yml with persistent named volume `synapse_data`
+- `enable_registration: false` in homeserver.yaml (private server, accounts pre-provisioned)
+- `public_baseurl: https://your-domain.tld` in homeserver.yaml (set before first start — permanent)
+- `x_forwarded: true` in homeserver.yaml listener (without this, all clients appear as the nginx container IP, breaking per-user rate limiting)
+- `rc_message` rate limits raised (`per_second: 100, burst_count: 500`) — WebRTC ICE candidate bursts break voice at defaults
+- `max_upload_size: 50M` in homeserver.yaml, matching nginx
+- `/.well-known/matrix/client` and `/.well-known/matrix/server` served by nginx
+- Let's Encrypt cert issuance (bootstrap) and automated renewal with nginx reload deploy-hook
+- `DEPLOY.md` — step-by-step guide from fresh CX22 to running app; mandatory for disaster recovery
+- `.env.example` documenting all required variables
 
-Message actions:
-- Edit own messages inline with `(edited)` label — universal expectation from every major chat app
-- Delete own messages (tombstone `[message deleted]`) — unacceptable to have no recourse in a private group
-- Admin delete any message — moderation without server CLI
+**Should have — operational quality (P2):**
+- `/.well-known/matrix/client` with `"m.identity_server": {}` to suppress alternate-client warnings
+- `suppress_key_server_warning: true` in homeserver.yaml (log noise reduction)
+- Synapse healthcheck in docker-compose (`/_matrix/client/versions`)
+- Backup documentation in DEPLOY.md (Hetzner automated backups + manual snapshot before upgrades)
 
-Runner dossier:
-- Display name editing — runner callsign control
-- Avatar upload and display in `RunnerDossierPanel` modal
-- Custom handle, role, bio in `net.shadowrun.runner_dossier` account data (self-visible only in v1.1)
-- Clickable member names open dossier panel (view mode shows displayName + avatar of others)
-- Own profile edit accessible from member panel
-
-Admin dashboard:
-- `react-router@^7` + `/admin` route with auth guard
-- List users with basic details; reset user password (primary admin operation for this group)
-- List all rooms; create room with type selection; delete room with strong confirmation
-- Set `net.shadowrun.room_type` on existing rooms
-
-**Should have — ship with v1.1 if time allows (P2):**
-- Drag-and-drop file upload — paste covers 90% of use case; low risk to defer
-- Image lightbox / full-size view — users will ask once thumbnails ship
-
-**Defer to v1.x after validation:**
-- Cross-user handle/role visibility — account data is private per Matrix spec; needs a separate sharing mechanism (room state event approach documented, deferred to v1.2)
-- Avatar in message timeline — layout change; validate demand first
-- Suspend / deactivate user — rare operation at 8 users
-
-**Defer to v2+:**
-- Edit history view per message — high complexity, low value in a trusted private group
-- Media gallery view — chat timeline serves as gallery at this scale
-- Per-room display name override — conflicts with global profile pattern; unnecessary at 8 users
-
----
+**Defer to post-launch:**
+- PostgreSQL migration — only if SQLite shows locking issues under real load (see conflict note below)
+- TURN server — only when cross-network voice failures are reported
+- Prometheus/Grafana — overkill for 8 users on 4GB RAM
+- Synapse workers — not relevant below ~1000 concurrent users
 
 ### Architecture Approach
 
-V1.1 plugs three independent feature clusters into the existing architecture without breaking its invariants: `getMatrixClient()` singleton for all SDK access, Zustand stores as UI state source of truth, CSS Modules only, lib layer abstracting all API calls, and `useRoomTimeline` as the real-time event bridge. The build order is determined by a single dependency: `lib/matrix/media.ts` must precede both chat media features and profile avatar upload. The admin cluster is fully independent and can proceed in parallel once `react-router@^7` is installed.
+The target architecture has a single nginx container as the only internet-facing service, handling TLS termination on port 443 and routing all traffic to internal compose services on the `shadowrun-net` Docker network. Synapse, sheet-service, and CouchDB have no host port bindings in production — all access goes through nginx. Two shared Docker volumes connect certbot to nginx: `letsencrypt` (certbot writes certs; nginx reads them) and `acme_webroot` (certbot writes challenge files; nginx serves them on port 80). The React SPA's `VITE_HOMESERVER_URL` and `VITE_SHEET_SERVICE_URL` both resolve to the same production domain — nginx routes `/_matrix/*` and `/_synapse/*` to Synapse, and `/sheets/*` to sheet-service.
 
-**New components and their responsibilities:**
-
-| Component | File | Responsibility |
-|-----------|------|---------------|
-| `lib/matrix/media.ts` | Lib | `uploadMedia()`, `mxcToHttp()` — shared primitive for chat and profiles |
-| `lib/matrix/profile.ts` | Lib | Display name, avatar, runner dossier account data read/write |
-| `lib/synapse/admin.ts` | Lib | Synapse Admin API — raw fetch wrapper, all admin operations |
-| `profile-store.ts` | Store | Own profile data, per-user avatar cache, isSaving flag |
-| `RunnerDossierPanel` | Component | Edit own profile / view another runner's public info (modal overlay) |
-| `AvatarDisplay` | Component | MXC-to-HTTP resolution + initials fallback, reusable |
-| `MediaMessage` | Component | Inline image or file download link rendering in chat |
-| `MessageActions` | Component | Hover-revealed edit/delete buttons (shared by both actions) |
-| `AdminLayout` | Component | Admin route shell with auth guard (redirects to `/` if not admin) |
-| `RoomsPanel` | Component | Room table + create/delete/type UI |
-| `UsersPanel` | Component | User table + deactivate/reset password UI |
-
-**Key patterns to follow:**
-- Store MXC URIs in state; resolve to HTTP via `mxcToHttp()` at render time (null-guard the `string | null` return)
-- Optimistic updates in stores for edit/delete/profile save; revert on failure
-- Separate `lib/matrix/` (SDK-based) from `lib/synapse/` (raw fetch) — clear replacement target if homeserver changes
-- All admin API calls live exclusively inside `components/admin/` behind the auth guard
-
----
+**Major components and changes:**
+1. **nginx (MODIFIED)** — full nginx.conf rewrite: HTTP-only bootstrap config then full TLS + proxy config; ports 80 and 443; Matrix proxy location; sheet-service proxy; `client_max_body_size 50M`; WebSocket headers; `.well-known` endpoints
+2. **synapse (NEW to compose)** — `matrixdotorg/synapse:v1.146.0`; persistent `synapse_data` volume; no host port binding; healthcheck on `/_matrix/client/versions`
+3. **certbot (NEW)** — `certbot/certbot` with shared volumes; 12-hour renewal loop; initial cert issuance is a manual one-shot command
+4. **docker-compose.yml (MODIFIED)** — secrets changed from `external: true` to `file:`; sheet-service and CouchDB ports removed from host; frontend gets port 443; new volumes added; `SYNAPSE_INTERNAL_URL` env var added to sheet-service
+5. **homeserver.yaml.template (NEW)** — production config template committed to repo; actual homeserver.yaml lives in the `synapse_data` volume (not the repo) to avoid UID 991 permission issues
+6. **DEPLOY.md (NEW)** — DNS setup, firewall config, two-phase cert bootstrap sequence, secrets creation, compose up order, verification checklist
+7. **sheet-service, CouchDB, React src** — no code changes
 
 ### Critical Pitfalls
 
-1. **Authenticated media: `mxcUrlToHttp()` without `useAuthentication: true`** — Synapse 1.146+ (January 2026) enforces authenticated media and returns 404 for old unauthenticated endpoints. Every `mxcUrlToHttp()` call must pass `true` as the final argument. Create a single `getMxcUrl()` utility in `lib/matrix/media.ts` that always passes the flag — prevent this from being a per-callsite decision. This is the highest-impact pitfall: broken images produce no obvious error.
+1. **nginx proxy_pass trailing slash** — `proxy_pass http://synapse:8008;` with no slash, no path, ever. A trailing slash causes nginx to rewrite the URI, breaking Matrix federation signature verification and the admin API path. Official Synapse docs are explicit about this.
 
-2. **`m.replace` edit events appended as new messages** — The existing `useRoomTimeline` handler does not check `m.relates_to.rel_type`. Edit events pass through and get appended with their backward-compat `"* edited text"` body as phantom messages. Must check `rel_type === 'm.replace'` and route to `applyEdit()` instead of `addMessage()`. The same filter must be added to `loadInitialTimeline` to prevent orphan messages on room load.
+2. **nginx location block must cover all of `/_synapse`** — use `location ~ ^(/_matrix|/_synapse)`, not the minimal `/_synapse/client` from Synapse's example. The app's admin dashboard calls `/_synapse/admin/v1/*` which is silently 404'd by the minimal pattern.
 
-3. **Sender filter in `useRoomTimeline` blocks own edits** — The existing `if (event.getSender() === userId) return` guard correctly suppresses new message echo but also silently drops `m.replace` and redaction events sent by the local user. Fix: check `m.relates_to.rel_type` before applying the sender filter — allow relation events through even if they are from the local user.
+3. **Let's Encrypt bootstrap deadlock** — nginx will not start if cert files are missing; certbot cannot issue certs without nginx serving port 80. Resolution: two-phase deploy — HTTP-only nginx first, issue cert, then switch to full TLS config. This sequence must be the centerpiece of DEPLOY.md.
 
-4. **`RoomEvent.Redaction` not subscribed — deleted messages stay visible** — `RoomEvent.Redaction` is a separate event from `RoomEvent.Timeline`. The existing hook only subscribes to `RoomEvent.Timeline`. Add a `RoomEvent.Redaction` listener in the same hook effect with cleanup. The store action should set `isRedacted: true` and replace body with `[message deleted]` (tombstone, not removal — preserves message grouping).
+4. **`external: true` Docker secrets require Swarm mode** — the current compose file will fail with "secret not found" on plain `docker compose up`. Replace with `file: ./secrets/name.txt`. This is a blocking bug, not a nicety.
 
-5. **Admin API CORS blocked for browser fetch on `/_synapse/admin/` path** — Synapse's built-in CORS covers `/_matrix/*` but not `/_synapse/*`. Verify browser access to `/_synapse/admin/v1/server_version` before any admin UI work begins. If blocked, add CORS headers for `/_synapse/` in the proxy config.
+5. **`server_name` in homeserver.yaml is permanent** — must be set to the final production domain before the very first `docker compose up`. Changing it later requires wiping all data and reprovisioning every account. The generate command must be run with `SYNAPSE_SERVER_NAME=your-domain.com` explicitly set.
 
-Additional pitfalls to watch:
-- `setAccountData` TypeScript generic blocks custom namespaces — use raw fetch for `setRunnerDossier` writes; documented type cast pattern for reads
-- `uploadContent()` returns `{ content_uri }` — validate it starts with `mxc://` before constructing event content
-- `m.image` events need full `info` object — populate `mimetype`, `size`, `w`, `h` or some clients won't render inline
-- Admin room deletion is asynchronous — returns `delete_id` immediately; poll `delete_status` before refreshing list
-- Profile changes (`setDisplayName`) not reflected in existing `senderName` snapshots — resolve own display name live from SDK at render time
+6. **`x_forwarded: true` missing in homeserver.yaml listener** — without this, Synapse sees all clients as a single nginx IP, collapsing per-user rate limiting into a shared bucket. One user's burst locks out everyone.
+
+7. **WebRTC ICE candidate rate limiting** — default `rc_message` (0.2/s, burst 10) is too low for ICE candidate exchange during voice setup. Must explicitly include raised limits in the production homeserver.yaml template, not just in dev config.
+
+---
+
+## CONFLICT: SQLite vs PostgreSQL for Synapse
+
+**This is the only genuine disagreement across the four research files. A decision is required before writing DEPLOY.md and homeserver.yaml.template.**
+
+| Position | Sources | Argument |
+|----------|---------|----------|
+| SQLite is acceptable | STACK.md, FEATURES.md, ARCHITECTURE.md | 8 concurrent users, private server, no federation, negligible write contention. PostgreSQL adds ~250MB RAM on a 4GB machine already running Synapse + CouchDB + nginx + sheet-service. Migration path exists via `synapse_port_db` if issues appear. |
+| PostgreSQL is mandatory | PITFALLS.md | SQLite WAL locking causes "database is locked" errors under concurrent writes. Matrix generates many concurrent writes (message sends, read receipts, presence, sync polling from 8 clients simultaneously). Recovery cost from SQLite corruption is HIGH (likely data loss). |
+
+**Recommendation: Use PostgreSQL from day one.**
+
+The PITFALLS.md position is technically more correct. SQLite's WAL mode handles concurrent reads well but writes still serialize via a file lock. Matrix's event model generates more concurrent writes than a typical SQLite use case — 8 clients all long-polling sync plus sending events is meaningfully different from a low-write workload. The recovery cost if SQLite corrupts is HIGH. The setup cost of PostgreSQL is LOW (one compose service, ~15 lines of homeserver.yaml).
+
+**Critical PostgreSQL setup requirement:** The database MUST be created with `LC_COLLATE=C LC_CTYPE=C ENCODING=UTF8`. Synapse refuses to start without this. Set via `POSTGRES_INITDB_ARGS` in the postgres compose service.
+
+**If the team chooses SQLite anyway:** Monitor Synapse logs for "database is locked". Have the `synapse_port_db` migration plan ready. Take Hetzner snapshots before any Synapse upgrade. Accept the risk consciously, not by default.
 
 ---
 
 ## Implications for Roadmap
 
-Based on the dependency graph in ARCHITECTURE.md and pitfall phase mappings in PITFALLS.md, four build phases are recommended:
+Based on combined research, suggested phase structure:
 
-### Phase 1: Media Foundation
+### Phase 1: Compose Foundation Fix
+**Rationale:** The existing `docker-compose.yml` has a blocking bug (`external: true` secrets) that prevents `docker compose up` from working at all on a non-Swarm host. Fix this before anything else is attempted on the VPS.
+**Delivers:** Working compose file; `secrets/` directory structure; `.env.example`; CouchDB credentials working via file-based secrets
+**Addresses:** FEATURES.md `.env.example`; STACK.md file-based secrets
+**Avoids:** Pitfall 5 (external secrets breaking compose)
+**Research flag:** None — well-documented Docker Compose pattern, official docs confirmed.
 
-**Rationale:** `lib/matrix/media.ts` is a dependency of both chat media features and avatar upload in profiles. Building it first and establishing the authenticated MXC URL pattern prevents Pitfall 1 (the most critical) from appearing in any downstream work. This phase also extends `DisplayMessage` type and `loadInitialTimeline` — foundational changes all subsequent media work depends on.
+### Phase 2: Synapse in docker-compose + homeserver.yaml
+**Rationale:** Synapse must join compose before nginx can proxy to it. The homeserver.yaml template must be written before first deploy — `server_name` and `public_baseurl` cannot change after first start. This phase also includes the database decision (PostgreSQL or SQLite).
+**Delivers:** Synapse service in compose with persistent volume; `homeserver.yaml.template` committed to repo; `SYNAPSE_INTERNAL_URL` env var in sheet-service compose entry; Synapse healthcheck; PostgreSQL service (if chosen)
+**Addresses:** All Synapse homeserver.yaml P1 features from FEATURES.md
+**Avoids:** Pitfall 7 (wrong server_name), Pitfall 3 (x_forwarded missing), Pitfall 9 (registration enabled), Pitfall 12 (rate limits break voice), Pitfall 10 (volume permissions), Pitfall 11 (SQLite corruption — if PostgreSQL chosen)
+**Research flag:** None for compose structure. If PostgreSQL: verify `POSTGRES_INITDB_ARGS` locale requirement is in checklist (documented in PITFALLS.md).
 
-**Delivers:** Upload and display of images and files in chat; paste-to-upload; upload progress indicator; `mxcToHttp()` utility with `useAuthentication: true` baked in.
+### Phase 3: nginx TLS + Matrix Proxy Config
+**Rationale:** nginx reconfiguration depends on Synapse being in compose (Phase 2). Two nginx.conf files needed: HTTP-only for cert bootstrap, then full TLS. The Matrix proxy location block has specific requirements that are easy to get subtly wrong.
+**Delivers:** nginx.conf full rewrite (HTTP→HTTPS redirect, TLS, Matrix proxy, sheet-service proxy, `client_max_body_size 50M`, WebSocket headers, `.well-known` endpoints); two-config bootstrap pattern
+**Addresses:** All P1 nginx features from FEATURES.md; `VITE_HOMESERVER_URL` build arg documentation
+**Avoids:** Pitfall 1 (trailing slash), Pitfall 2 (admin API 404), Pitfall 8 (1M upload limit)
+**Research flag:** None — official Synapse reverse proxy docs are authoritative and explicit for every directive needed.
 
-**Features from FEATURES.md:** Inline image display (P1), file attachments (P1), paste-to-upload (P1), upload progress (P1/P2).
+### Phase 4: Let's Encrypt Bootstrap + Renewal
+**Rationale:** The cert bootstrap sequence must be executed after the HTTP-only nginx is confirmed running. This is the most operationally finicky phase — use `--staging` flag until the full sequence is confirmed working to avoid hitting Let's Encrypt rate limits (5 certs/domain/week).
+**Delivers:** Let's Encrypt cert issued and stored in `letsencrypt` volume; certbot renewal loop in compose; nginx reload deploy-hook; renewal verified with `--dry-run`
+**Addresses:** FEATURES.md cert issuance (MEDIUM complexity) and automated renewal
+**Avoids:** Pitfall 4 (bootstrap deadlock), performance trap (Let's Encrypt rate limit via staging flag)
+**Research flag:** None — two-phase bootstrap pattern is consistent across multiple community sources (MEDIUM confidence is sufficient).
 
-**Pitfalls to address:**
-- Pitfall 1 (unauthenticated MXC URLs) — established at foundation before any MXC URI is rendered
-- Pitfall 2 (wrong `uploadContent` return property) — validated in `uploadMedia()` with `mxc://` guard
-- Pitfall 3 (missing `info` fields on `m.image`) — enforced as part of `sendImageMessage()` flow
-
-**Research flag:** Standard pattern — SDK APIs verified against installed type definitions. No additional research needed.
-
----
-
-### Phase 2: Message Editing and Deletion
-
-**Rationale:** Editing and deletion both modify the same timeline event handling surface touched in Phase 1. They share the `MessageActions` hover component. The `m.replace` pitfalls (Pitfalls 4, 5, 6 in PITFALLS.md) must all be resolved together — `loadInitialTimeline`, the `useRoomTimeline` sender filter, the global unread listener, and the store's `applyEdit`/`applyRedaction` actions are tightly coupled. Doing them in a single phase prevents a broken intermediate state where edits are partially handled.
-
-**Delivers:** Inline edit mode with `(edited)` label; message tombstone (`[message deleted]`); admin delete on any message; corrected `loadInitialTimeline` that filters `m.replace` events; corrected sender filter that allows own relation events through; `RoomEvent.Redaction` listener added to `useRoomTimeline`.
-
-**Features from FEATURES.md:** Edit own messages (P1), delete own messages (P1), admin delete any message (P1), `(edited)` label (table stakes).
-
-**Pitfalls to address:**
-- Pitfall 4 (edited messages not updating store) — `applyEdit` action and `m.replace` routing in `useRoomTimeline`
-- Pitfall 5 (own edits blocked by sender filter) — `m.relates_to` check before sender guard
-- Pitfall 6 (orphan `"* "` messages on load) — `m.replace` filter in `loadInitialTimeline`
-- Pitfall 7 (redacted messages not removed from store) — `RoomEvent.Redaction` listener added
-- Pitfall 8 (MessageList grouping breaks on tombstones) — tombstone handling in group logic
-- Pitfall 9 (phantom unread from edit events) — `m.replace` filter in global unread listener in `ChatView`
-
-**Research flag:** Well-documented Matrix spec (MSC2676). SDK type definitions verified. No additional research needed.
-
----
-
-### Phase 3: Runner Dossier (Profiles)
-
-**Rationale:** Profiles depend on `uploadMedia()` from Phase 1 for avatar upload. This cluster is independent of Phase 2 — it can overlap with editing if two tracks are open. The account data TypeScript typing workaround (Pitfall 15) and namespace conventions (Pitfall 13) must be established at the start of this phase to avoid SDK internal state corruption.
-
-**Delivers:** `RunnerDossierPanel` modal with own-profile edit (display name, avatar, handle, role, bio); clickable member names showing other runners' public profiles (display name + avatar only in v1.1 per account data privacy constraint); `AvatarDisplay` reusable component; `profile-store` Zustand store.
-
-**Features from FEATURES.md:** Display name editing (table stakes), avatar upload/display (table stakes), custom handle/role/bio in account data (differentiator), profile view for any member (table stakes), own profile edit form (table stakes).
-
-**Pitfalls to address:**
-- Pitfall 12 (profile changes not reflected in store) — `RoomMemberEvent.Name` listener + live display name resolution for own messages
-- Pitfall 13 (account data namespace collision) — `net.shadowrun.runner_dossier` namespace established upfront
-- Pitfall 15 (setAccountData TypeScript typing) — raw fetch for writes, documented type cast pattern for reads
-
-**Research flag:** Well-documented Matrix profile API and account data patterns. The cross-user visibility limitation (account data is private per spec) is a known, accepted constraint for v1.1. No further research needed on this.
-
----
-
-### Phase 4: Admin Dashboard
-
-**Rationale:** Fully independent of Phases 1-3 (no shared dependencies). Can be built in parallel after Phase 1 if bandwidth allows, but sequencing it last is safe. Must begin with two pre-flight checks before any UI work: (a) install `react-router@^7` and wire up the `/admin` route with auth guard, and (b) verify browser CORS access to `/_synapse/admin/v1/server_version`. Both blockers must be resolved before any admin component is built.
-
-**Delivers:** `/admin` route with auth guard; `AdminLayout` tab shell (Rooms | Users); `RoomsPanel` (list, create, delete, type assignment); `UsersPanel` (list, password reset).
-
-**Features from FEATURES.md:** Separate `/admin` route (table stakes), admin auth guard (table stakes), list/reset users (table stakes), list/create/delete/type rooms (table stakes).
-
-**Pitfalls to address:**
-- Pitfall 10 (Admin API 403 on regular token) — admin status check at `AdminLayout` mount; redirect to `/` if not admin
-- Pitfall 11 (async room deletion) — poll `delete_status` before refreshing room list and showing success
-- Pitfall 14 (Admin API CORS blocked) — verify browser CORS access to `/_synapse/admin/` before any UI work
-
-**Research flag:** Confirm which room delete endpoint to use (v1 synchronous vs v2 async) against the actual running Synapse version on the dev Podman container. Also validate that `/_synapse/admin/` is accessible from the browser before building any admin UI.
-
----
+### Phase 5: DEPLOY.md + Verification Checklist
+**Rationale:** The deploy guide documents the exact sequence all prior phases must follow on a fresh VPS. It is the deliverable that makes the deployment reproducible and recoverable. The "looks done but isn't" verification checklist from PITFALLS.md should be incorporated directly.
+**Delivers:** DEPLOY.md with DNS setup, Hetzner Cloud Firewall rules (ports 22/80/443), two-phase cert bootstrap sequence, secrets creation steps, compose up order, full verification checklist; Hetzner automated backups enabled
+**Addresses:** FEATURES.md DEPLOY.md (P1), backup documentation (P2)
+**Avoids:** All pitfalls — the checklist directly verifies each one
+**Research flag:** None — content is synthesis of prior phases.
 
 ### Phase Ordering Rationale
 
-- **Media first** because it is the only cross-cluster dependency (`uploadMedia` is required by avatar upload in profiles)
-- **Editing + deletion together** because the pitfalls are tightly coupled across `loadInitialTimeline`, `useRoomTimeline`, the sender filter, and the store — fixing them piecemeal creates temporary broken states
-- **Profiles third** because they depend on Phase 1 media but are otherwise independent; can overlap with Phase 2 if two tracks are open
-- **Admin fourth (or parallel)** because it is fully independent; parallel execution is possible after Phase 1
+- Phase 1 before everything: the secrets bug is blocking; nothing can run until it is fixed
+- Phase 2 before Phase 3: nginx needs a working proxy target; writing homeserver.yaml.template early prevents the permanent server_name trap
+- Phase 3 before Phase 4: certbot bootstrap needs the nginx ACME challenge location block to exist in the HTTP-only config
+- Phase 4 before Phase 5: DEPLOY.md must document the bootstrap sequence after it is confirmed working
+- All phases before first real `docker compose up` on prod: `public_baseurl` and `server_name` are permanent
 
 ### Research Flags
 
-Phases likely needing deeper research during planning:
-- **Phase 4 (Admin):** Confirm the room delete endpoint (v1 synchronous vs v2 async) against the actual installed Synapse version. Validate browser CORS for `/_synapse/admin/` before implementation begins.
+No phase in this roadmap requires a `/gsd:research-phase` invocation. Every component has authoritative official documentation and the domain is well-understood infrastructure deployment.
 
-Phases with standard patterns (skip research-phase):
-- **Phase 1 (Media):** SDK methods verified against installed type definitions. Authenticated media pattern is a known, documented requirement with a clear fix.
-- **Phase 2 (Editing/Deletion):** MSC2676 is a stable, implemented spec. All pitfalls are identified with concrete fixes.
-- **Phase 3 (Profiles):** Matrix profile API and account data are stable, well-documented patterns. TypeScript typing workaround is identified and documented.
+- **Phase 1** — Docker official docs, established pattern, no gaps
+- **Phase 2** — Synapse Docker Hub docs + dev-server.sh provides working reference; verify `SYNAPSE_INTERNAL_URL` env var name against `sheet-service/src/index.js`
+- **Phase 3** — Official Synapse reverse proxy docs are authoritative and explicit
+- **Phase 4** — Community certbot pattern is MEDIUM confidence but consistent; no further research needed
+- **Phase 5** — Documentation synthesis, no research needed
 
 ---
 
@@ -230,50 +174,45 @@ Phases with standard patterns (skip research-phase):
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All SDK method signatures verified against installed `matrix-js-sdk@41.0.0-rc.0` type definitions; react-router v7 version confirmed via npm; no speculation |
-| Features | HIGH | Matrix spec stable; Synapse Admin API well-documented; codebase fully inspected to identify all extension points; feature categorization based on known user workflows |
-| Architecture | HIGH | Existing codebase directly inspected (February 2026); all stores, hooks, components, and lib files read; integration points are concrete, not speculative |
-| Pitfalls | MEDIUM-HIGH | Authenticated media enforcement verified via official Matrix blog + Synapse changelog; SDK `m.replace` handling from direct codebase analysis; Synapse CORS from community docs (MEDIUM); room delete async behavior from official Synapse docs (HIGH) |
+| Stack | HIGH | All additions are well-documented official tools; Synapse version pinned from GitHub releases; Docker Compose secrets from official docs |
+| Features | HIGH | Matrix spec and Synapse docs are authoritative; feature list derived from app's existing code requirements; nginx patterns well-established |
+| Architecture | HIGH | nginx proxy config verified against official Synapse reverse proxy docs; direct codebase inspection confirmed current state; VITE build-time constraint from Vite official docs |
+| Pitfalls | HIGH | Most pitfalls sourced from official Synapse docs and confirmed GitHub issues; certbot community patterns are MEDIUM confidence but consistent across multiple sources |
 
 **Overall confidence: HIGH**
 
 ### Gaps to Address
 
-- **React-router version inconsistency between research files:** STACK.md recommends `react-router@^7`; FEATURES.md references `react-router-dom@^6`. Resolution: use `react-router@^7`. The FEATURES.md note about breaking API changes in v7 applies to file-based routing and data APIs — neither of which this project uses. The simple routing pattern required here is unchanged.
-
-- **Cross-user profile field visibility (v1.2):** Runner handle, role, and bio are stored in account data which is private per Matrix spec. Other users can only see `displayName` and `avatarUrl` in v1.1. The v1.2 sharing mechanism (room state event `net.shadowrun.runner_dossier.<userId>`) is documented but the canonical room selection and UX design are unresolved. Flag this for a dedicated research task when v1.2 is planned.
-
-- **Synapse version on dev server:** Admin API CORS behavior and the specific room delete endpoint to use depend on the installed Synapse version. The dev environment uses `matrixdotorg/synapse:latest` in a Podman container. Confirm the running version before beginning Phase 4.
-
-- **Authenticated media and blob URLs:** For strict Synapse authenticated media implementations, `<img src>` with an HTTP URL generated by `mxcUrlToHttp(..., true)` may still fail if the media endpoint requires an Authorization header that the browser `<img>` tag cannot send. For a LAN-hosted Synapse with same-origin or permissive CORS config this is unlikely to be an issue. Validate that images load correctly in the actual dev environment before adding blob URL proxy complexity.
+- **SQLite vs PostgreSQL:** Explicit team decision required before writing homeserver.yaml.template. Recommendation is PostgreSQL; see conflict section. This is the only architectural decision with meaningful trade-offs.
+- **`sheet-service` `SYNAPSE_INTERNAL_URL` env var name:** ARCHITECTURE.md flags MEDIUM confidence — verify against `sheet-service/src/index.js` before writing the compose file. The name is inferred from dev-server.sh.
+- **Synapse UID 991 volume permissions:** Named volumes handle this automatically in most cases, but the DEPLOY.md first-deploy sequence should include a verification step after the generate command.
+- **`public_baseurl` permanence:** Must be the first checklist item in DEPLOY.md. If the domain changes before any user data is created, wipe and regenerate is the only path.
+- **Let's Encrypt rate limits:** Use `--staging` for all DEPLOY.md testing. Only run production cert issuance when the full sequence is confirmed working (5 certs/domain/week hard limit).
 
 ---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- `node_modules/matrix-js-sdk/lib/client.d.ts` (v41.0.0-rc.0) — all SDK method signatures verified
-- `node_modules/matrix-js-sdk/lib/http-api/interface.d.ts` — `UploadOpts`, `UploadResponse`, `FileType`
-- `node_modules/matrix-js-sdk/lib/@types/events.d.ts` — `ReplacementEvent`, `RoomMessageEventContent`, `RelationType`
-- `node_modules/matrix-js-sdk/lib/@types/media.d.ts` — `ImageInfo`, `FileContent`, `ImageContent`
-- Matrix spec MSC2676 (message editing): https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/2676-message-editing.md
-- MSC3916 (authenticated media): https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/3916-authentication-for-media.md
-- Synapse User Admin API: https://matrix-org.github.io/synapse/latest/admin_api/user_admin_api.html
-- Synapse Room Admin API: https://matrix-org.github.io/synapse/latest/admin_api/rooms.html
-- Codebase direct inspection — all files in `src/` (February 2026)
+- Synapse reverse proxy documentation (official) — nginx proxy_pass pattern, trailing slash warning, `x_forwarded` setting, `client_max_body_size` requirement
+- Synapse configuration manual (official) — homeserver.yaml settings, rate limits, `enable_registration`, `public_baseurl`, `max_upload_size`
+- Docker Compose secrets documentation (official) — file-based secrets, `/run/secrets/` mount behavior, non-Swarm pattern
+- Synapse Docker Hub README — container volumes, UID 991, generate command, environment variables
+- Vite env variables and modes (official) — build-time baking of `VITE_*` variables, no runtime override
+- Hetzner Cloud documentation — CX22 specs (2 vCPU, 4GB RAM, 40GB disk), firewall, automated backups, snapshot pricing
+- element-hq/synapse GitHub releases — v1.146.0 confirmed as latest stable March 2026
 
 ### Secondary (MEDIUM confidence)
-- Synapse Admin API overview: https://matrix-org.github.io/synapse/latest/usage/administration/admin_api/
-- react-router npm registry: npmjs.com/package/react-router — v7.13.0 current, React 19 compatible
-- Matrix v1.11 authenticated media announcement: https://matrix.org/blog/2024/06/20/matrix-v1.11-release/
-- Synapse admin-status-change-requires-restart issue #18783: https://github.com/element-hq/synapse/issues/18783
-- Synapse Admin CORS (synapse-admin project docs): https://github.com/etkecc/synapse-admin/blob/main/docs/cors-credentials.md
-- `uploadContent` regression in matrix-js-sdk v21: https://github.com/matrix-org/matrix-react-sdk/pull/9549
-- MSC2676 message editing spec: https://github.com/matrix-org/matrix-spec-proposals/blob/main/proposals/2676-message-editing.md
+- Synapse GitHub issue #3294 — trailing slash in proxy_pass causes signature verification errors
+- Synapse GitHub issue #12064 — admin API 404 with minimal location block (`/_synapse/client` only)
+- Synapse GitHub issue #15202 — volume permission denied (UID 991)
+- certbot webroot + Docker Compose community patterns (multiple 2024-2025 guides, consistent across sources)
+- Docker UFW bypass (Docker GitHub issues + multiple corroborating sources)
+- certbot vs acme.sh comparison 2026 — certbot better integrated on Ubuntu
 
 ### Tertiary (LOW confidence)
-- Synapse 1.146 enforces authenticated media (third-party issue report) — monitor official Synapse changelog for explicit confirmation
+- SQLite acceptability for 8 users — Synapse docs say "not for production" generally; scale-based exception is inference, not official guidance. This is why PostgreSQL is recommended over the STACK/FEATURES/ARCHITECTURE consensus.
 
 ---
-*Research completed: 2026-02-23*
+*Research completed: 2026-03-09*
 *Ready for roadmap: yes*
