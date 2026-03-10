@@ -18,7 +18,7 @@
 - [x] **SYN-02**: PostgreSQL added to `docker-compose.yml` with `POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"` (Synapse refuses to start without correct locale)
 - [x] **SYN-03**: `homeserver.yaml.template` committed to repo with production settings: `server_name` placeholder, `public_baseurl` placeholder, `enable_registration: false`, `x_forwarded: true`, `registration_shared_secret` placeholder, `rc_message` rate limits raised (100/s burst 500), `max_upload_size: 50M`, PostgreSQL database config block
 - [x] **SYN-04**: Synapse healthcheck configured in compose (`/_matrix/client/versions` endpoint)
-- [ ] **SYN-05**: `SYNAPSE_INTERNAL_URL` env var wired to sheet-service in compose (for backend Matrix token validation)
+- [x] **SYN-05**: `SYNAPSE_INTERNAL_URL` env var wired to sheet-service in compose (for backend Matrix token validation)
 
 ### User Provisioning
 
@@ -67,7 +67,7 @@
 | SYN-02 | Phase 17 | Complete |
 | SYN-03 | Phase 17 | Complete |
 | SYN-04 | Phase 17 | Complete |
-| SYN-05 | Phase 17 | Pending |
+| SYN-05 | Phase 17 | Complete |
 | USER-01 | Phase 20 | Pending |
 | PROXY-01 | Phase 18 | Pending |
 | PROXY-02 | Phase 18 | Pending |
