@@ -8,6 +8,10 @@ services:
         VITE_SHEET_SERVICE_URL: ${VITE_SHEET_SERVICE_URL}
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme_webroot:/var/www/certbot:ro
     restart: unless-stopped
     depends_on:
       - sheet-service
@@ -87,10 +91,27 @@ services:
       retries: 5
       start_period: 60s
 
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme_webroot:/var/www/certbot
+    entrypoint: >
+      /bin/sh -c 'trap exit TERM;
+      while :; do
+        certbot renew;
+        sleep 12h & wait $${!};
+      done'
+    depends_on:
+      - frontend
+
 volumes:
   couchdb_data:
   synapse_data:
   postgres_data:
+  letsencrypt:
+  acme_webroot:
 
 networks:
   default:

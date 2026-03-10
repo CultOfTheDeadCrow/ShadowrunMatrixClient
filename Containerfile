@@ -25,7 +25,9 @@ FROM docker.io/nginx:alpine AS serve
 
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY scripts/99-autoreload.sh /docker-entrypoint.d/99-autoreload.sh
+RUN chmod +x /docker-entrypoint.d/99-autoreload.sh
 
-EXPOSE 80
+EXPOSE 80 443
 
 CMD ["nginx", "-g", "daemon off;"]
