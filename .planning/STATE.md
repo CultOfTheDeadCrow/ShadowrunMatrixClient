@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Production Ready
 status: Roadmap created, awaiting plan-phase
-stopped_at: Completed 16-compose-foundation-fix-01-PLAN.md
-last_updated: "2026-03-10T05:27:07.432Z"
+stopped_at: Completed 17-01-PLAN.md
+last_updated: "2026-03-10T09:04:12.963Z"
 last_activity: 2026-03-09 — v1.3 roadmap created
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 4
+  completed_plans: 3
   percent: 0
 ---
 
@@ -67,6 +67,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 15-v1.2-cleanup P01 | 136 sec  | 3     | 5     |
 | Phase 16-compose-foundation-fix P02 | 31 | 1 tasks | 1 files |
 | Phase 16-compose-foundation-fix P01 | 99 | 2 tasks | 6 files |
+| Phase 17 P01 | 86 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,8 @@ Recent decisions affecting current work:
 - [Phase 16-compose-foundation-fix]: File-based secrets (file: ./secrets/name.txt) replace external: true — works on plain Podman host without secret store pre-registration
 - [Phase 16-compose-foundation-fix]: Custom CouchDB entrypoint script bridges file-based secrets to env vars since CouchDB 3.x lacks native _FILE convention support
 - [Phase 16-compose-foundation-fix]: pg_password secret pre-provisioned in Phase 16 so Phase 17 PostgreSQL wiring requires no further compose-level secrets changes
+- [Phase 17]: No host port bindings on synapse or postgres — internal only; nginx proxies in Phase 18
+- [Phase 17]: Static homeserver.yaml.template with YOUR_* placeholders — deployer fills once before first start; no runtime substitution complexity
 
 ### v1.3 Phase Ordering Rationale
 
@@ -117,8 +120,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-10T05:24:39.959Z
-Stopped at: Completed 16-compose-foundation-fix-01-PLAN.md
+Last session: 2026-03-10T09:04:12.962Z
+Stopped at: Completed 17-01-PLAN.md
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 

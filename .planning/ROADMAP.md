@@ -77,7 +77,10 @@ Plans:
   2. `homeserver.yaml.template` in repo contains `server_name`, `public_baseurl`, `enable_registration: false`, `x_forwarded: true`, PostgreSQL database config, raised `rc_message` rate limits, and `max_upload_size: 50M`
   3. PostgreSQL is created with correct `LC_COLLATE=C LC_CTYPE=C ENCODING=UTF8` — Synapse starts without locale errors
   4. Sheet-service container has `SYNAPSE_INTERNAL_URL` env var pointing to the Synapse service, enabling backend Matrix token validation
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [ ] 17-01-PLAN.md — Add postgres + synapse services to docker-compose.yml, create synapse/homeserver.yaml.template
+- [ ] 17-02-PLAN.md — Wire SYNAPSE_INTERNAL_URL to sheet-service
 
 ### Phase 18: nginx TLS + Matrix Proxy Config
 **Goal**: nginx correctly routes all traffic — Matrix API to Synapse, sheet API to sheet-service, React app from static files — with proper upload size and WebSocket support
@@ -122,4 +125,4 @@ Plans:
 
 ---
 *Roadmap created: 2026-02-21*
-*Last updated: 2026-03-10 — Phase 16 planned (2 plans)*
+*Last updated: 2026-03-10 — Phase 17 planned (2 plans)*

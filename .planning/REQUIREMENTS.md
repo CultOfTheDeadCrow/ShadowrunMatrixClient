@@ -14,10 +14,10 @@
 
 ### Synapse & Database
 
-- [ ] **SYN-01**: Synapse added to `docker-compose.yml` (`matrixdotorg/synapse:v1.146.0`) with persistent `synapse_data` named volume and no host port binding
-- [ ] **SYN-02**: PostgreSQL added to `docker-compose.yml` with `POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"` (Synapse refuses to start without correct locale)
-- [ ] **SYN-03**: `homeserver.yaml.template` committed to repo with production settings: `server_name` placeholder, `public_baseurl` placeholder, `enable_registration: false`, `x_forwarded: true`, `registration_shared_secret` placeholder, `rc_message` rate limits raised (100/s burst 500), `max_upload_size: 50M`, PostgreSQL database config block
-- [ ] **SYN-04**: Synapse healthcheck configured in compose (`/_matrix/client/versions` endpoint)
+- [x] **SYN-01**: Synapse added to `docker-compose.yml` (`matrixdotorg/synapse:v1.146.0`) with persistent `synapse_data` named volume and no host port binding
+- [x] **SYN-02**: PostgreSQL added to `docker-compose.yml` with `POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"` (Synapse refuses to start without correct locale)
+- [x] **SYN-03**: `homeserver.yaml.template` committed to repo with production settings: `server_name` placeholder, `public_baseurl` placeholder, `enable_registration: false`, `x_forwarded: true`, `registration_shared_secret` placeholder, `rc_message` rate limits raised (100/s burst 500), `max_upload_size: 50M`, PostgreSQL database config block
+- [x] **SYN-04**: Synapse healthcheck configured in compose (`/_matrix/client/versions` endpoint)
 - [ ] **SYN-05**: `SYNAPSE_INTERNAL_URL` env var wired to sheet-service in compose (for backend Matrix token validation)
 
 ### User Provisioning
@@ -63,10 +63,10 @@
 | STACK-01 | Phase 16 | Complete |
 | STACK-02 | Phase 16 | Complete |
 | STACK-03 | Phase 16 | Complete |
-| SYN-01 | Phase 17 | Pending |
-| SYN-02 | Phase 17 | Pending |
-| SYN-03 | Phase 17 | Pending |
-| SYN-04 | Phase 17 | Pending |
+| SYN-01 | Phase 17 | Complete |
+| SYN-02 | Phase 17 | Complete |
+| SYN-03 | Phase 17 | Complete |
+| SYN-04 | Phase 17 | Complete |
 | SYN-05 | Phase 17 | Pending |
 | USER-01 | Phase 20 | Pending |
 | PROXY-01 | Phase 18 | Pending |
