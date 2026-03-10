@@ -19,8 +19,13 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      COUCHDB_URL: http://${COUCHDB_USER:-admin}:${COUCHDB_PASSWORD:-changeme}@couchdb:5984
+      COUCHDB_USER_FILE: /run/secrets/couch_user
+      COUCHDB_PASSWORD_FILE: /run/secrets/couch_pw
+      COUCHDB_URL: http://couchdb:5984
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost}
+    secrets:
+      - couch_user
+      - couch_pw
     restart: unless-stopped
     depends_on:
       couchdb:
@@ -30,11 +35,13 @@ services:
     image: couchdb:3
     ports:
       - "127.0.0.1:5984:5984"
-    environment:
-      COUCHDB_USER: ${COUCHDB_USER:-admin}
-      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:-changeme}
+    entrypoint: ["/usr/local/bin/couchdb-entrypoint.sh"]
     volumes:
       - couchdb_data:/opt/couchdb/data:Z
+      - ./scripts/couchdb-entrypoint.sh:/usr/local/bin/couchdb-entrypoint.sh:ro,Z
+    secrets:
+      - couch_user
+      - couch_pw
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5984/"]
@@ -48,3 +55,11 @@ volumes:
 networks:
   default:
     name: shadowrun-net
+
+secrets:
+  couch_user:
+    file: ./secrets/couch_user.txt
+  couch_pw:
+    file: ./secrets/couch_pw.txt
+  pg_password:
+    file: ./secrets/pg_password.txt
