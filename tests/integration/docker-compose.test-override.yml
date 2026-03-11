@@ -1,0 +1,29 @@
+# Integration test override — scopes the stack to CouchDB + PostgreSQL + sheet-service only.
+#
+# Usage:
+#   podman compose -f docker-compose.yml -f tests/integration/docker-compose.test-override.yml \
+#     --project-name shadowrun-test up -d
+#
+# Services disabled: frontend, synapse, certbot (given the "production" profile which is never
+# activated during test runs, so they are silently skipped by compose).
+
+services:
+  frontend:
+    profiles: [production]
+
+  synapse:
+    profiles: [production]
+
+  certbot:
+    profiles: [production]
+
+  sheet-service:
+    environment:
+      # Point at an unreachable stub — sheet-service will attempt token validation and get a
+      # connection error, which maps to 401 M_UNKNOWN_TOKEN (same behaviour as a real token
+      # failure against Synapse). Service starts successfully without Synapse running.
+      SYNAPSE_INTERNAL_URL: http://localhost:1
+      ALLOWED_ORIGIN: http://localhost
+    depends_on:
+      couchdb:
+        condition: service_healthy
