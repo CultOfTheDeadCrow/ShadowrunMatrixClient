@@ -144,13 +144,14 @@ None.
 | 3 | full test suite for all components | 2026-03-10 | 2bee5e2 | [3-i-want-a-full-test-suite-for-all-compone](./quick/3-i-want-a-full-test-suite-for-all-compone/) |
 | 4 | fix both gaps — podman in provision-users.sh, nginx.conf path in DEPLOY.md, .env.example placeholder, homeserver.yaml gitignored | 2026-03-10 | a9df71b | [4-fix-both-gaps](./quick/4-fix-both-gaps/) |
 | 5 | create compose stack integration test — CouchDB + PostgreSQL + sheet-service, 6 assertions, trap cleanup | 2026-03-11 | 7dbd754 | [5-create-a-full-integration-test-which-sta](./quick/5-create-a-full-integration-test-which-sta/) |
+| 6 | certbot dry-run integration test — verifies volume wiring and entrypoint, 2 assertions, no real cert issued | 2026-03-12 | 1f4c038 | [6-create-a-test-which-checks-if-the-certbo](./quick/6-create-a-test-which-checks-if-the-certbo/) |
 
 ## Session Continuity
 
-Last session: 2026-03-11T21:24:00Z
-Stopped at: Completed quick-5 (compose stack integration test — 2 files created, 6 assertions)
+Last session: 2026-03-12T19:30:00Z
+Stopped at: Completed quick-6 (certbot dry-run integration test — 2 files created, 2 assertions)
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
 ---
-*Last updated: 2026-03-11 - Completed quick task 5: compose stack integration test (tests/integration/compose-stack.test.sh + docker-compose.test-override.yml)*
+*Last updated: 2026-03-12 - Completed quick task 6: certbot dry-run integration test (tests/integration/certbot.test.sh + docker-compose.certbot-test-override.yml)*
