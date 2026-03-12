@@ -1,3 +1,5 @@
+name: shadowrun-matrix
+
 services:
   frontend:
     build:
@@ -77,16 +79,17 @@ services:
 
   synapse:
     image: matrixdotorg/synapse:v1.146.0
+    container_name: synapse
     restart: unless-stopped
     environment:
       SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
     volumes:
-      - synapse_data:/data
+      - ./synapse:/data:Z
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fSs", "http://localhost:8008/_matrix/client/versions"]
+      test: [ "CMD", "curl", "-fSs", "http://localhost:8008/_matrix/client/versions" ]
       interval: 30s
       timeout: 10s
       retries: 5
