@@ -1,0 +1,37 @@
+# certbot dry-run test override
+# Usage: see certbot.test.sh
+#
+# Overrides certbot entrypoint to run "certbot renew --dry-run" once and exit.
+# frontend is replaced with a minimal nginx:alpine stub that serves the ACME
+# challenge webroot — no TLS config, no build, no other services started.
+
+services:
+  couchdb:
+    profiles: [production]
+  postgres:
+    profiles: [production]
+  synapse:
+    profiles: [production]
+  sheet-service:
+    profiles: [production]
+
+  frontend:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme_webroot:/var/www/certbot
+    depends_on: []
+    command:
+      - /bin/sh
+      - -c
+      - "mkdir -p /var/www/certbot/.well-known/acme-challenge && sleep infinity"
+
+  certbot:
+    entrypoint: ["certbot"]
+    command: ["renew", "--dry-run"]
+
+volumes:
+  letsencrypt:
+  acme_webroot:
