@@ -2,6 +2,7 @@ name: shadowrun-matrix
 
 services:
   frontend:
+    container_name: frontend
     build:
       context: .
       dockerfile: Containerfile
@@ -19,6 +20,7 @@ services:
       - sheet-service
 
   sheet-service:
+    container_name: sheet-service
     build:
       context: ./sheet-service
       dockerfile: Containerfile
@@ -41,6 +43,7 @@ services:
         condition: service_healthy
 
   couchdb:
+    container_name: couchdb
     image: couchdb:3
     ports:
       - "127.0.0.1:5984:5984"
@@ -60,6 +63,7 @@ services:
       retries: 5
 
   postgres:
+    container_name: postgres
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -96,6 +100,7 @@ services:
       start_period: 60s
 
   certbot:
+    container_name: certbot
     image: certbot/certbot:latest
     restart: unless-stopped
     volumes:
