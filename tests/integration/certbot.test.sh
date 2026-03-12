@@ -143,7 +143,7 @@ $COMPOSE \
   -f "$PROJECT_ROOT/docker-compose.yml" \
   -f "$OVERRIDE_FILE" \
   --project-name shadowrun-certbot-test \
-  up -d
+  up -d --no-deps frontend certbot
 
 # ──────────────────────────────────────────
 # Wait for certbot container to finish (up to 120s)

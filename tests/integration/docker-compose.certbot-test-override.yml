@@ -6,15 +6,6 @@
 # challenge webroot — no TLS config, no build, no other services started.
 
 services:
-  couchdb:
-    profiles: [production]
-  postgres:
-    profiles: [production]
-  synapse:
-    profiles: [production]
-  sheet-service:
-    profiles: [production]
-
   frontend:
     image: nginx:alpine
     ports:
