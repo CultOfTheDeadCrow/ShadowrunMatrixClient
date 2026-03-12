@@ -12,7 +12,7 @@ export async function synapseAdminFetch(
   const { accessToken: token, homeserverUrl: baseUrl } = useAuthStore.getState()
   if (!token || !baseUrl) throw new Error('Not authenticated')
 
-  return fetch(`${baseUrl}${path}`, {
+  return fetch(`${baseUrl.replace(/\/$/, '')}${path}`, {
     ...options,
     headers: {
       Authorization: `Bearer ${token}`,
