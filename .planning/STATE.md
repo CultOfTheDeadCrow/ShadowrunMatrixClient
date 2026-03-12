@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-03-09)
 Phase: 16 (not yet planned)
 Plan: —
 Status: Roadmap created, awaiting plan-phase
-Last activity: 2026-03-09 — v1.3 roadmap created
+Last activity: 2026-03-12 - Completed quick task 6: create a test which checks if the certbot is working correctly, but make sure no real cert is created
 
 Progress: [░░░░░░░░░░] 0% (v1.3)
 
