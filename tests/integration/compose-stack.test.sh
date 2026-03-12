@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# compose-stack.test.sh — Integration test for the podman compose stack.
+# compose-stack.test.sh — Integration test for the compose stack.
 #
 # Starts CouchDB, PostgreSQL, and sheet-service using example credentials, runs health
 # assertions against live containers, then tears down cleanly.
 #
 # Requirements:
-#   - podman and podman-compose must be installed
+#   - podman (preferred) or docker must be installed
 #   - Run from any directory (script locates PROJECT_ROOT automatically)
 #
 # Usage:
@@ -24,11 +24,23 @@ set -euo pipefail
 PROJECT_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OVERRIDE_FILE="$PROJECT_ROOT/tests/integration/docker-compose.test-override.yml"
 
+# Detect compose command: prefer podman compose, fall back to docker compose
+if command -v podman &> /dev/null && podman compose version &> /dev/null; then
+  COMPOSE="podman compose"
+  EXEC="podman exec"
+elif command -v docker &> /dev/null; then
+  COMPOSE="docker compose"
+  EXEC="docker exec"
+else
+  echo "[ERROR] Neither podman nor docker found. Please install one to run this test."
+  exit 1
+fi
+
 PASS=0
 FAIL=0
 
-pass() { echo "[PASS] $1"; ((PASS++)); }
-fail() { echo "[FAIL] $1"; ((FAIL++)); }
+pass() { echo "[PASS] $1"; ((++PASS)); }
+fail() { echo "[FAIL] $1"; ((++FAIL)); }
 
 # ──────────────────────────────────────────
 # Cleanup tracking — record what this test creates so it can be removed on exit
@@ -40,7 +52,7 @@ CREATED_ENV=false
 cleanup() {
   echo ""
   echo "[CLEANUP] Tearing down containers..."
-  podman compose \
+  $COMPOSE \
     -f "$PROJECT_ROOT/docker-compose.yml" \
     -f "$OVERRIDE_FILE" \
     --project-name shadowrun-test \
@@ -115,7 +127,7 @@ fi
 
 echo ""
 echo "[SETUP] Starting containers..."
-podman compose \
+$COMPOSE \
   -f "$PROJECT_ROOT/docker-compose.yml" \
   -f "$OVERRIDE_FILE" \
   --project-name shadowrun-test \
@@ -182,9 +194,11 @@ else
   fail "A1: CouchDB root returned $STATUS (expected 200)"
 fi
 
-# A2 — CouchDB _users system database exists
+# A2 — CouchDB _users system database exists (requires admin auth in CouchDB 3.x)
 echo "[A2] CouchDB _users system database exists..."
-STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5984/_users 2>/dev/null || echo "000")
+COUCH_USER_A2=$(grep -v '^#' "$PROJECT_ROOT/secrets/couch_user.txt" | tr -d '[:space:]')
+COUCH_PW_A2=$(grep -v '^#' "$PROJECT_ROOT/secrets/couch_pw.txt" | tr -d '[:space:]')
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" -u "$COUCH_USER_A2:$COUCH_PW_A2" http://localhost:5984/_users 2>/dev/null || echo "000")
 if [ "$STATUS" = "200" ]; then
   pass "A2: CouchDB _users database returns 200"
 else
@@ -204,7 +218,7 @@ fi
 
 # A4 — PostgreSQL is ready
 echo "[A4] PostgreSQL is ready..."
-PG_OUT=$(podman exec shadowrun-test-postgres-1 pg_isready -U synapse 2>&1 || echo "exec-failed")
+PG_OUT=$($EXEC shadowrun-test-postgres-1 pg_isready -U synapse 2>&1 || echo "exec-failed")
 if echo "$PG_OUT" | grep -q "accepting connections"; then
   pass "A4: PostgreSQL pg_isready reports accepting connections"
 else
