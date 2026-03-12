@@ -152,7 +152,7 @@ $COMPOSE \
 echo ""
 echo "[WAIT] Waiting for certbot container to exit (up to 120s)..."
 
-CONTAINER_NAME="shadowrun-certbot-test-certbot-1"
+CONTAINER_NAME="certbot"
 EXIT_CODE="pending"
 
 for i in $(seq 1 24); do
