@@ -20,6 +20,7 @@ services:
       - "mkdir -p /var/www/certbot/.well-known/acme-challenge && sleep infinity"
 
   certbot:
+    restart: "no"
     entrypoint: ["certbot"]
     command: ["renew", "--dry-run"]
 
