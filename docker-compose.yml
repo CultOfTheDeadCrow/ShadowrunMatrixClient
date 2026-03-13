@@ -99,6 +99,12 @@ services:
       retries: 5
       start_period: 60s
 
+  synapse-admin:
+    image: awesometechnologies/synapse-admin:latest
+    ports:
+      - "127.0.0.1:8081:80"
+    restart: unless-stopped
+
   certbot:
     container_name: certbot
     image: certbot/certbot:latest

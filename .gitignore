@@ -34,3 +34,6 @@ scripts/users.txt
 
 # Synapse config — filled from template with plaintext credentials; must not be committed
 synapse/homeserver.yaml
+
+# Local guides / notes — not for the repo
+CICD.md
