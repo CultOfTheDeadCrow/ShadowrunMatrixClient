@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-03-09)
 Phase: 16 (not yet planned)
 Plan: —
 Status: Roadmap created, awaiting plan-phase
-Last activity: 2026-03-12 - Completed quick task 6: create a test which checks if the certbot is working correctly, but make sure no real cert is created
+Last activity: 2026-03-13 - Completed quick task 7: fix synapse-admin nginx routing (prefix location, 301 redirect, depends_on)
 
 Progress: [░░░░░░░░░░] 0% (v1.3)
 
@@ -145,13 +145,14 @@ None.
 | 4 | fix both gaps — podman in provision-users.sh, nginx.conf path in DEPLOY.md, .env.example placeholder, homeserver.yaml gitignored | 2026-03-10 | a9df71b | [4-fix-both-gaps](./quick/4-fix-both-gaps/) |
 | 5 | create compose stack integration test — CouchDB + PostgreSQL + sheet-service, 6 assertions, trap cleanup | 2026-03-11 | 7dbd754 | [5-create-a-full-integration-test-which-sta](./quick/5-create-a-full-integration-test-which-sta/) |
 | 6 | certbot dry-run integration test — verifies volume wiring and entrypoint, 2 assertions, no real cert issued | 2026-03-12 | 1f4c038 | [6-create-a-test-which-checks-if-the-certbo](./quick/6-create-a-test-which-checks-if-the-certbo/) |
+| 7 | fix synapse-admin nginx routing — prefix location /admin/, 301 redirect, trailing-slash proxy_pass, depends_on synapse | 2026-03-13 | 502e2ee | [7-i-added-synapse-admin-to-the-docker-comp](./quick/7-i-added-synapse-admin-to-the-docker-comp/) |
 
 ## Session Continuity
 
-Last session: 2026-03-12T19:30:00Z
-Stopped at: Completed quick-6 (certbot dry-run integration test — 2 files created, 2 assertions)
+Last session: 2026-03-13T12:30:49Z
+Stopped at: Completed quick-7 (synapse-admin nginx routing fix — nginx.conf + docker-compose.yml)
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
 ---
-*Last updated: 2026-03-12 - Completed quick task 6: certbot dry-run integration test (tests/integration/certbot.test.sh + docker-compose.certbot-test-override.yml)*
+*Last updated: 2026-03-13 - Completed quick task 7: synapse-admin nginx routing fix (nginx.conf + docker-compose.yml)*
