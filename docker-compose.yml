@@ -44,7 +44,7 @@ services:
 
   couchdb:
     container_name: couchdb
-    image: couchdb:3
+    image: docker.io/library/couchdb:3
     ports:
       - "127.0.0.1:5984:5984"
     entrypoint: ["/usr/local/bin/couchdb-entrypoint.sh"]
@@ -64,7 +64,7 @@ services:
 
   postgres:
     container_name: postgres
-    image: postgres:16-alpine
+    image: docker.io/library/postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: synapse
@@ -82,8 +82,8 @@ services:
       retries: 10
 
   synapse:
-    image: matrixdotorg/synapse:v1.146.0
     container_name: synapse
+    image: docker.io/matrixdotorg/synapse:v1.146.0
     restart: unless-stopped
     environment:
       SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
@@ -93,21 +93,22 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: [ "CMD", "curl", "-fSs", "http://localhost:8008/_matrix/client/versions" ]
+      test: ["CMD", "curl", "-fSs", "http://localhost:8008/_matrix/client/versions"]
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 60s
 
   synapse-admin:
-    image: awesometechnologies/synapse-admin:latest
+    container_name: synapse-admin
+    image: docker.io/awesometechnologies/synapse-admin:0.10.3
     ports:
       - "127.0.0.1:8081:80"
     restart: unless-stopped
 
   certbot:
     container_name: certbot
-    image: certbot/certbot:latest
+    image: docker.io/certbot/certbot:v3.2.0
     restart: unless-stopped
     volumes:
       - letsencrypt:/etc/letsencrypt
