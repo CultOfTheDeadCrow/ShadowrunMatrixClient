@@ -20,6 +20,7 @@ jobs:
     name: Deploy to Hetzner
     needs: test
     runs-on: ubuntu-latest
+    environment: Hetzner Prod
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - name: Deploy via SSH
