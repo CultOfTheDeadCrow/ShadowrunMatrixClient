@@ -33,16 +33,11 @@ jobs:
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.HETZNER_HOST }}
-          username: root
+          username: deadshot
           key: ${{ secrets.HETZNER_SSH_KEY }}
           script: |
             set -e
-            cd /root/shadowrun
-
+            cd /home/deadshot/matrix-server/ShadowrunMatrixClient
             git pull --ff-only
-
-            podman compose build \
-              --build-arg VITE_HOMESERVER_URL=${{ secrets.VITE_HOMESERVER_URL }} \
-              --build-arg VITE_SHEET_SERVICE_URL=${{ secrets.VITE_SHEET_SERVICE_URL }}
-
+            podman compose build
             podman compose up -d --remove-orphans
