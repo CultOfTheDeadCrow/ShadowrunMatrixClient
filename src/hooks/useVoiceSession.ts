@@ -20,6 +20,36 @@ import {
 import type { VoiceSignal } from '@/lib/voice/signaling'
 import { createSpeakingDetector } from '@/lib/voice/speaking'
 
+// Cached TURN credentials — valid for turn_user_lifetime (24h) so safe to cache per session
+let cachedIceServers: RTCIceServer[] | null = null
+
+async function fetchTurnCredentials(): Promise<RTCIceServer[] | null> {
+  const client = getMatrixClient()
+  if (!client) return null
+
+  try {
+    const response = await client.turnServer()
+    if (!response || !response.uris || response.uris.length === 0) {
+      console.warn('[voice] TURN credentials returned empty — falling back to STUN-only')
+      return null
+    }
+    const servers: RTCIceServer[] = [
+      // Google STUN first — fastest resolution on open NATs
+      { urls: 'stun:stun.l.google.com:19302' },
+      {
+        urls: response.uris,
+        username: response.username,
+        credential: response.password,
+      },
+    ]
+    cachedIceServers = servers
+    return servers
+  } catch (err) {
+    console.warn('[voice] Failed to fetch TURN credentials — falling back to STUN-only:', err)
+    return null
+  }
+}
+
 export function useVoiceSession() {
   const { activeRoomId, rooms } = useRoomStore()
   const { userId: localUserId } = useAuthStore()
@@ -111,6 +141,7 @@ export function useVoiceSession() {
           const cleanup = speakingCleanups.current.get(userId)
           if (cleanup) { cleanup(); speakingCleanups.current.delete(userId) }
         },
+        cachedIceServers ?? undefined,
       )
     } else if (signal.type === 'disconnect') {
       useVoiceStore.getState().removePeer(signal.from)
@@ -156,6 +187,7 @@ export function useVoiceSession() {
             const cleanup = speakingCleanups.current.get(userId)
             if (cleanup) { cleanup(); speakingCleanups.current.delete(userId) }
           },
+          cachedIceServers ?? undefined,
         )
         // Now handle the incoming signal
         const newHandler = (pc as RTCPeerConnection & { handleSignal: (s: VoiceSignal) => Promise<void> }).handleSignal
@@ -183,6 +215,10 @@ export function useVoiceSession() {
       setLocalStream(stream)
       voiceRoomIdRef.current = roomId
       useVoiceStore.getState().startSession(roomId)
+
+      // Fetch TURN credentials from Synapse before creating any peer connections
+      // Credentials are cached in cachedIceServers for the session duration
+      await fetchTurnCredentials()
 
       // Create shared AudioContext inside the user gesture — it starts in 'running'
       // state here, and all subsequent detectors (including remote streams) reuse it.

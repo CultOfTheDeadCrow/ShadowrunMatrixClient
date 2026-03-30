@@ -4,7 +4,7 @@ import type { VoiceSignal } from './signaling'
 const peerConnections = new Map<string, RTCPeerConnection>()
 let localStream: MediaStream | null = null
 
-const ICE_SERVERS = [
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
 ]
 
@@ -32,8 +32,9 @@ export function createPeer(
   onSignal: (signal: Omit<VoiceSignal, 'from'>) => void,
   onTrack: (userId: string, stream: MediaStream) => void,
   onConnectionFailed: (userId: string) => void,
+  iceServers?: RTCIceServer[],
 ): RTCPeerConnection {
-  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
+  const pc = new RTCPeerConnection({ iceServers: iceServers ?? FALLBACK_ICE_SERVERS })
 
   // Add local audio tracks
   if (localStream) {
