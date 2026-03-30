@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.3
-milestone_name: Production Ready
+milestone: v1.0
+milestone_name: milestone
 status: Roadmap created, awaiting plan-phase
-stopped_at: Completed quick-4 (fix both gaps — 4 audit findings closed, v1.3 at 19/19)
-last_updated: "2026-03-10T10:48:16.514Z"
-last_activity: 2026-03-09 — v1.3 roadmap created
+stopped_at: Completed quick-260330-i5u (fix voice chat by adding coturn TURN server)
+last_updated: "2026-03-30T11:16:56.897Z"
+last_activity: "2026-03-13 - Completed quick task 7: fix synapse-admin nginx routing (prefix location, 301 redirect, depends_on)"
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 8
-  completed_plans: 8
+  total_phases: 10
+  completed_phases: 10
+  total_plans: 38
+  completed_plans: 38
   percent: 0
 ---
 
@@ -35,6 +35,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 ## Performance Metrics
 
 **Velocity (v1.0 baseline):**
+
 - Total plans completed: 23
 - Average duration: 141 sec
 - Total execution time: 0.59 hours
@@ -73,6 +74,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 19-lets-encrypt-bootstrap-renewal P01 | 101 | 2 tasks | 4 files |
 | Phase 20-user-provisioning-deploy-md P01 | 38 | 1 tasks | 3 files |
 | Phase 20-user-provisioning-deploy-md P02 | 180 | 1 tasks | 1 files |
+| Phase quick P260330-i5u | 298 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -109,6 +111,8 @@ Recent decisions affecting current work:
 - [Phase 20-user-provisioning-deploy-md]: No ssl_stapling in nginx — Let's Encrypt discontinued OCSP in 2025; directive produces warnings with no benefit
 - [Phase 20-user-provisioning-deploy-md]: [Phase 20-02]: staging flag mandatory for test cert runs — 5 real certs/domain/week LE limit documented as WARNING in DEPLOY.md
 - [Phase 20-user-provisioning-deploy-md]: [Phase 20-02]: homeserver.yaml copy-to-volume includes docker volume create before copy — ensures volume exists before first start
+- [Phase quick-260330-i5u]: coturn uses network_mode: host — Docker bridge NATs relay addresses; host mode required for correct relay binding
+- [Phase quick-260330-i5u]: TURN credentials cached in cachedIceServers module variable — valid for turn_user_lifetime (24h); re-fetched on next joinVoice
 
 ### v1.3 Phase Ordering Rationale
 
@@ -146,11 +150,12 @@ None.
 | 5 | create compose stack integration test — CouchDB + PostgreSQL + sheet-service, 6 assertions, trap cleanup | 2026-03-11 | 7dbd754 | [5-create-a-full-integration-test-which-sta](./quick/5-create-a-full-integration-test-which-sta/) |
 | 6 | certbot dry-run integration test — verifies volume wiring and entrypoint, 2 assertions, no real cert issued | 2026-03-12 | 1f4c038 | [6-create-a-test-which-checks-if-the-certbo](./quick/6-create-a-test-which-checks-if-the-certbo/) |
 | 7 | fix synapse-admin nginx routing — prefix location /admin/, 301 redirect, trailing-slash proxy_pass, depends_on synapse | 2026-03-13 | 502e2ee | [7-i-added-synapse-admin-to-the-docker-comp](./quick/7-i-added-synapse-admin-to-the-docker-comp/) |
+| 260330-i5u | fix voice chat by adding coturn TURN server — coturn compose service, turnserver.conf, homeserver.yaml.template TURN config, WebRTC TURN credential fetch from Synapse | 2026-03-30 | 7d30de2 | [260330-i5u-fix-voice-chat-by-adding-coturn-turn-ser](./quick/260330-i5u-fix-voice-chat-by-adding-coturn-turn-ser/) |
 
 ## Session Continuity
 
-Last session: 2026-03-13T12:30:49Z
-Stopped at: Completed quick-7 (synapse-admin nginx routing fix — nginx.conf + docker-compose.yml)
+Last session: 2026-03-30T11:16:47.911Z
+Stopped at: Completed quick-260330-i5u (fix voice chat by adding coturn TURN server)
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
