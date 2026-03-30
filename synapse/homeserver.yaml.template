@@ -54,3 +54,12 @@ rc_message:
 max_upload_size: 50M
 
 report_stats: false
+
+# TURN server for WebRTC NAT traversal (voice chat)
+# The shared secret MUST match static-auth-secret in infrastructure/turnserver.conf
+turn_uris:
+  - "turn:YOUR_DOMAIN:3478?transport=udp"
+  - "turn:YOUR_DOMAIN:3478?transport=tcp"
+turn_shared_secret: "YOUR_TURN_SECRET"
+turn_user_lifetime: 86400000
+turn_allow_guests: false

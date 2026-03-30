@@ -109,6 +109,17 @@ services:
       synapse:
         condition: service_healthy
 
+  coturn:
+    container_name: coturn
+    image: docker.io/coturn/coturn:4
+    network_mode: host
+    volumes:
+      - ./infrastructure/turnserver.conf:/etc/turnserver.conf:ro,Z
+    restart: unless-stopped
+    depends_on:
+      synapse:
+        condition: service_healthy
+
   certbot:
     container_name: certbot
     image: docker.io/certbot/certbot:v3.2.0
