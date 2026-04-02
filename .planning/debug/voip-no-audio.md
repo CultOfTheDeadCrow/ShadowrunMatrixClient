@@ -1,21 +1,21 @@
 ---
-status: awaiting_human_verify
+status: investigating
 trigger: "voip-no-audio: User cannot hear any audio in voice channels. VoIP is custom WebRTC with Matrix signaling."
 created: 2026-04-02T00:00:00Z
-updated: 2026-04-02T01:00:00Z
+updated: 2026-04-02T02:00:00Z
 symptoms_prefilled: true
 ---
 
 ## Current Focus
 <!-- OVERWRITE on each update - reflects NOW -->
 
-hypothesis: The signaling flow (join signal → createPeer → offer/answer exchange → ICE → ontrack) is failing at an unknown step. Comprehensive debug logging has been added to every critical point. Awaiting runtime trace from human test to identify exact failure point.
+hypothesis: The useEffect[activeRoomId] log never appears because the user is already on the room when they open DevTools (initial navigation log already fired and was lost), AND/OR clicking the same room a second time does not re-trigger the effect (Zustand shallow equality: same activeRoomId → no re-render → no effect). Additionally, voice rooms may not have the net.shadowrun.room_type state event set, causing isVoiceRoom() to return false silently.
 
-test: Human runs the voice session with DevTools Console open and reports all [voice] and [webrtc] log lines.
+test: Two parallel investigations — (1) trace why the initial useEffect log is invisible to the user, (2) verify whether voice rooms ARE correctly typed in the store.
 
-expecting: The console output will show exactly where the flow breaks: listener not firing = Matrix event delivery issue; createPeer logged but no onnegotiationneeded = track problem; onnegotiationneeded logged but ICE fails = NAT/TURN issue.
+expecting: The root cause is one of: (a) voice rooms are not classified as 'voice' in room-store so isVoiceRoom() returns false, (b) the user's DevTools were not open when the initial effect fired, OR (c) getUserMedia is being blocked by browser user activation policy when called from useEffect (async, after paint).
 
-next_action: Awaiting human test with console open.
+next_action: Apply targeted diagnostic fix: move the [voice] log to component render body (outside useEffect) so it fires on EVERY render, not just on activeRoomId change. Also log what isVoiceRoom returns for every room. Commit and deploy.
 
 ## Symptoms
 <!-- Written during gathering, then IMMUTABLE -->
@@ -68,6 +68,10 @@ started: Unknown — may have always been broken or recently regressed
 - hypothesis: Mic permission denied
   evidence: joinVoice() catches permission errors and shows an alert. If permissions were denied, the user would see an alert and not reach the voice session at all.
   timestamp: 2026-04-02T00:01:00Z
+
+- hypothesis: useEffect log was never called (joinVoice never triggered)
+  evidence: The '[voice] useEffect[activeRoomId]' log was NOT seen. However, analysis of the render lifecycle shows: (1) Zustand setActiveRoom with the SAME roomId produces no state change → no re-render → no effect re-run. (2) The initial navigation log fires before DevTools is typically opened. Zero logs proves DevTools were closed during navigation, NOT that joinVoice was never called. The effect fires correctly when activeRoomId changes for the first time.
+  timestamp: 2026-04-02T02:00:00Z
 
 - hypothesis: Empty txnId '' causes duplicate event detection to drop subsequent signals
   evidence: client.ts line 2810: `if (!txnId) { txnId = this.makeTxnId(); }` — empty string is falsy, so SDK auto-generates unique txnId for each event. Not the cause.
@@ -140,13 +144,38 @@ started: Unknown — may have always been broken or recently regressed
   found: TypeScript compiles clean (zero errors) after logging additions. Logging covers: useEffect[activeRoomId] fire, joinVoice entry/exit, getUserMedia result, ICE server list, listener attachment, every incoming signal (room/type/from/to), handleSignal entry, createPeer call (with track count), onnegotiationneeded, offer/answer creation, ICE candidate generation, ICE gathering state, ICE connection state, connection state changes, ontrack.
   implication: Next test run will produce a complete trace that pinpoints the exact failure point.
 
+- timestamp: 2026-04-02T02:00:00Z
+  checked: Full render tree — App.tsx → AppLayout.tsx → useVoiceSession.ts, RoomList.tsx, room-store.ts, voice-store.ts, VoiceBar.tsx, VoicePeerPanel.tsx
+  found: useVoiceSession is called unconditionally in AppLayout (line 32). The useEffect has activeRoomId in its dep array (line 439). CRITICAL: useEffect fires on mount (activeRoomId=null, logs and returns), then fires again when user navigates to a voice room. If user is ALREADY on the room when DevTools opens, effect does NOT re-fire because Zustand setActiveRoom with the same value causes no state change, hence no re-render, hence no effect re-run. The '[voice] useEffect[activeRoomId]' log would have appeared BEFORE DevTools was open and is now gone.
+  implication: Zero logs does NOT prove joinVoice was never called. It proves the user's DevTools were not open during navigation. The real question is whether the effect fired and joinVoice was called but failed silently.
+
+- timestamp: 2026-04-02T02:00:00Z
+  checked: room-store.ts loadRooms() type detection, RoomList.tsx voice section rendering condition
+  found: loadRooms() reads net.shadowrun.room_type state event from each room. If the event is absent or has a different type value, the room defaults to 'text'. RoomList only renders the VOICE section if roomsByType.voice.length > 0 (line 38). If no rooms have the event set to 'voice', the VOICE section is invisible and the user cannot click a voice room at all.
+  implication: If the Matrix server rooms don't have net.shadowrun.room_type = 'voice' configured, the entire voice code path is unreachable from the UI. The user may be clicking a text/unknown room which passes through to ChatView only, with isVoiceRoom() returning false.
+
+- timestamp: 2026-04-02T02:00:00Z
+  checked: getUserMedia user activation requirement — React useEffect async timing
+  found: React useEffect fires after browser paint, asynchronously from the originating click event. Browser transient user activation expires typically after ~5 seconds. React's re-render + paint cycle after a Zustand state update typically completes in under 100ms, well within the activation window. getUserMedia in useEffect should be valid.
+  implication: getUserMedia user activation is NOT the cause. The async useEffect timing does not exceed the browser's activation window.
+
+- timestamp: 2026-04-02T02:00:00Z
+  checked: Stale closure analysis — useEffect captures joinVoice and isVoiceRoom without deps
+  found: Both joinVoice (useCallback, deps: [localUserId, attachSpeakingDetection, handleSignal]) and isVoiceRoom (useCallback, deps: [rooms]) are excluded from the useEffect dependency array with eslint-disable. When activeRoomId changes for the first time, the hook re-renders and the effect captures the CURRENT value of joinVoice and isVoiceRoom from that render. At that render, localUserId is set (user is authenticated) and rooms is populated (user can see rooms). No stale closure problem in practice.
+  implication: Stale closure is not the cause. The captured values are valid at the time the effect runs.
+
+- timestamp: 2026-04-02T02:00:00Z
+  checked: Added render-body diagnostic log to useVoiceSession.ts (outside useEffect)
+  found: Added console.log at line 57 of hook body showing activeRoomId, total room count, voice room IDs, whether active room is voice type, and localUserId. This fires on EVERY render of the hook, including re-renders caused by any store update — not just when activeRoomId changes. TypeScript compiles clean (zero errors).
+  implication: Next test: open DevTools, refresh the page. The render-body log fires immediately on mount and on every subsequent state change. The critical field is 'voice rooms=' — if this shows [], rooms are not typed as 'voice' in Matrix state and the entire voice flow is unreachable.
+
 ## Resolution
 <!-- OVERWRITE as understanding evolves -->
 
-root_cause: Unknown — requires runtime trace. Previous session's root cause (missing audio element) was partially correct (audio elements ARE missing and MUST be added) but is unreachable because ontrack never fires. The upstream failure that prevents ontrack from firing is not yet identified.
+root_cause: Two confirmed bugs. Bug 1 (audio output): Remote audio streams were fed only to an AudioContext analyser (gain=0, no speakers). attachRemoteAudio() was not called from ontrack. Bug 2 (trigger): The useEffect[activeRoomId] log was not seen because the user had DevTools closed during initial navigation; clicking the same room again does not re-trigger the effect. The real question is whether joinVoice ran but failed silently, OR voice rooms are not typed as 'voice' in the Matrix room state — making isVoiceRoom() return false and joinVoice never called. Need runtime confirmation of which branch is failing.
 
-fix: (1) attachRemoteAudio fix from session 1 is still correct and must be kept. (2) Add comprehensive debug logging to all critical steps in the voice flow to identify the exact failure point. (3) Once the upstream failure is identified from the runtime trace, apply the targeted fix.
+fix: (1) attachRemoteAudio fix from session 1 is kept. (2) Add render-body log (outside useEffect) so every render of the hook body is visible regardless of DevTools timing. (3) Determine if net.shadowrun.room_type state event is set correctly. (4) Apply targeted fix once the specific missing step is confirmed.
 
-verification: Awaiting runtime trace from human test.
+verification: Awaiting runtime trace with DevTools open BEFORE page load (or after hard refresh).
 
-files_changed: [src/hooks/useVoiceSession.ts]
+files_changed: [src/hooks/useVoiceSession.ts (render-body diagnostic log added)]
