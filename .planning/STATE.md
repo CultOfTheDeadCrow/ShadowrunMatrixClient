@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: Roadmap created, awaiting plan-phase
-stopped_at: Completed quick-260402-c7k (dependency updates — all packages current, 150 tests green)
-last_updated: "2026-04-02T07:35:38Z"
-last_activity: "2026-04-02 - Completed quick task 260402-c7k: dependency updates (11 packages, 4 majors including vite 8, TypeScript 6, jsdom 29, @vitejs/plugin-react 6)"
+stopped_at: Completed quick-260402-dn8 (fixed 9 Dependabot security alerts via npm overrides — flatted, undici, picomatch)
+last_updated: "2026-04-02T07:52:01.469Z"
+last_activity: "2026-03-13 - Completed quick task 7: fix synapse-admin nginx routing (prefix location, 301 redirect, depends_on)"
 progress:
   total_phases: 10
   completed_phases: 10
@@ -75,6 +75,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 | Phase 20-user-provisioning-deploy-md P01 | 38 | 1 tasks | 3 files |
 | Phase 20-user-provisioning-deploy-md P02 | 180 | 1 tasks | 1 files |
 | Phase quick P260330-i5u | 298 | 2 tasks | 6 files |
+| Phase quick-260402-dn8 P01 | 37 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -155,8 +156,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-04-02T07:35:38Z
-Stopped at: Completed quick-260402-c7k (dependency updates — all packages current, 150 tests green)
+Last session: 2026-04-02T07:52:01.467Z
+Stopped at: Completed quick-260402-dn8 (fixed 9 Dependabot security alerts via npm overrides — flatted, undici, picomatch)
 Resume file: None
 Next action: `/gsd:plan-phase 16`
 
