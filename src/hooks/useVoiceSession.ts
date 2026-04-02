@@ -448,5 +448,22 @@ export function useVoiceSession() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRoomId])
 
+  // Auto-join when rooms first load while already on a voice room.
+  // Handles the case where the user is already on a voice room when the
+  // app loads — at that point activeRoomId is set but rooms is still [].
+  // When loadRooms() populates rooms (rooms.length goes 0 → N), this effect
+  // fires, sees that the active room is now classified as 'voice', and joins.
+  useEffect(() => {
+    if (rooms.length === 0) return  // rooms not loaded yet
+    const store = useVoiceStore.getState()
+    if (!activeRoomId) return
+    if (!isVoiceRoom(activeRoomId)) return
+    if (store.isInSession) return  // already in a session
+
+    console.log('[voice] useEffect[rooms.length]: rooms loaded, active room is voice — auto-joining', activeRoomId)
+    joinVoice(activeRoomId)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rooms.length])
+
   return { disconnectVoice, toggleMute }
 }
