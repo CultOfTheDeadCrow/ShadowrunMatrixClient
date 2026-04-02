@@ -32,7 +32,7 @@
     "@testing-library/user-event": "^14.6.1",
     "@types/node": "^25.5.0",
     "@vitest/ui": "^4.1.2",
-    "jsdom": "^28.1.0",
+    "jsdom": "^29.0.1",
     "vitest": "^4.1.2"
   }
 }
