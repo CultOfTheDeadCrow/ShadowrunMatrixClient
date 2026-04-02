@@ -1,21 +1,24 @@
 ---
-status: investigating
+status: awaiting_human_verify
 trigger: "voip-no-audio: User cannot hear any audio in voice channels. VoIP is custom WebRTC with Matrix signaling."
 created: 2026-04-02T00:00:00Z
-updated: 2026-04-02T02:00:00Z
+updated: 2026-04-02T03:00:00Z
 symptoms_prefilled: true
 ---
 
 ## Current Focus
 <!-- OVERWRITE on each update - reflects NOW -->
 
-hypothesis: The useEffect[activeRoomId] log never appears because the user is already on the room when they open DevTools (initial navigation log already fired and was lost), AND/OR clicking the same room a second time does not re-trigger the effect (Zustand shallow equality: same activeRoomId → no re-render → no effect). Additionally, voice rooms may not have the net.shadowrun.room_type state event set, causing isVoiceRoom() to return false silently.
+hypothesis: CONFIRMED. Two compounding bugs:
+  (A) The SDK's MatrixRTC/GroupCallEventHandler starts automatically on startClient() — it is NOT our custom voice code. Its logs are irrelevant to the custom WebRTC path.
+  (B) isVoiceRoom() returns false for the voice room, so joinVoice is never called. This happens because either: (i) net.shadowrun.room_type state event is not set on the server, OR (ii) browser is running a cached old build (no render-body log deployed → zero logs despite AppLayout rendering).
+  (C) After a page refresh while already on a voice room, setActiveRoom(sameId) causes no Zustand state change → no re-render → useEffect[activeRoomId] never fires → no auto-join.
 
-test: Two parallel investigations — (1) trace why the initial useEffect log is invisible to the user, (2) verify whether voice rooms ARE correctly typed in the store.
+test: Fixes applied. Awaiting user verification.
 
-expecting: The root cause is one of: (a) voice rooms are not classified as 'voice' in room-store so isVoiceRoom() returns false, (b) the user's DevTools were not open when the initial effect fired, OR (c) getUserMedia is being blocked by browser user activation policy when called from useEffect (async, after paint).
+expecting: With fixes: (1) render-body log fires on every load showing voice room classification, (2) auto-join fires on rooms load when already on a voice room, (3) audio output works via HTMLAudioElement when WebRTC connects.
 
-next_action: Apply targeted diagnostic fix: move the [voice] log to component render body (outside useEffect) so it fires on EVERY render, not just on activeRoomId change. Also log what isVoiceRoom returns for every room. Commit and deploy.
+next_action: Apply fix for issue (C) — auto-join on rooms-load when already on a voice room. Also ensure rooms are re-evaluated after loadRooms by triggering the useEffect when rooms change alongside activeRoomId.
 
 ## Symptoms
 <!-- Written during gathering, then IMMUTABLE -->
@@ -72,6 +75,10 @@ started: Unknown — may have always been broken or recently regressed
 - hypothesis: useEffect log was never called (joinVoice never triggered)
   evidence: The '[voice] useEffect[activeRoomId]' log was NOT seen. However, analysis of the render lifecycle shows: (1) Zustand setActiveRoom with the SAME roomId produces no state change → no re-render → no effect re-run. (2) The initial navigation log fires before DevTools is typically opened. Zero logs proves DevTools were closed during navigation, NOT that joinVoice was never called. The effect fires correctly when activeRoomId changes for the first time.
   timestamp: 2026-04-02T02:00:00Z
+
+- hypothesis: SDK MatrixRTC/GroupCall is the active voice system (custom code is dead)
+  evidence: SDK GroupCallEventHandler starts automatically when startClient() is called — NOT triggered by our custom code. Its logs ('GroupCallEventHandler start()', 'Fetching new TURN credentials', 'No membership changes detected') are the SDK's built-in behavior, independent of useVoiceSession. Our custom code uses net.shadownet.webrtc events and is a separate parallel system. VoiceBar uses useVoiceStore (our custom store), not SDK GroupCall APIs. AppLayout imports and calls useVoiceSession() on line 32. The custom voice code IS wired into the app.
+  timestamp: 2026-04-02T03:00:00Z
 
 - hypothesis: Empty txnId '' causes duplicate event detection to drop subsequent signals
   evidence: client.ts line 2810: `if (!txnId) { txnId = this.makeTxnId(); }` — empty string is falsy, so SDK auto-generates unique txnId for each event. Not the cause.
@@ -169,13 +176,36 @@ started: Unknown — may have always been broken or recently regressed
   found: Added console.log at line 57 of hook body showing activeRoomId, total room count, voice room IDs, whether active room is voice type, and localUserId. This fires on EVERY render of the hook, including re-renders caused by any store update — not just when activeRoomId changes. TypeScript compiles clean (zero errors).
   implication: Next test: open DevTools, refresh the page. The render-body log fires immediately on mount and on every subsequent state change. The critical field is 'voice rooms=' — if this shows [], rooms are not typed as 'voice' in Matrix state and the entire voice flow is unreachable.
 
+- timestamp: 2026-04-02T03:00:00Z
+  checked: AppLayout.tsx — does it call useVoiceSession?
+  found: AppLayout line 15 imports useVoiceSession, line 32 calls it, destructures disconnectVoice and toggleMute. VoiceBar receives these as props. useVoiceSession IS wired into the app, not dead code.
+  implication: The custom voice code IS active. The SDK's MatrixRTC logs are a red herring — that system starts automatically and is unrelated to our custom code.
+
+- timestamp: 2026-04-02T03:00:00Z
+  checked: VoiceBar.tsx — does it use SDK GroupCall or custom store?
+  found: VoiceBar only uses useVoiceStore (our custom Zustand store). No SDK GroupCall APIs anywhere in src/. SIGNAL_EVENT_TYPE = 'net.shadownet.webrtc' — different from SDK's org.matrix.msc3401.* events. The two systems are fully parallel and non-interfering.
+  implication: Our custom voice system is entirely independent. The SDK's GroupCallEventHandler starts automatically but has no effect on our custom WebRTC path.
+
+- timestamp: 2026-04-02T03:00:00Z
+  checked: Auto-join useEffect — load-order race with rooms
+  found: useEffect[activeRoomId] fires when activeRoomId changes. If the user is on a voice room when the app loads (or returns to the browser after auth), activeRoomId is set BEFORE rooms is populated by loadRooms(). When isVoiceRoom(activeRoomId) is called, rooms is still [] → returns false → joinVoice never called. This is the most likely cause of zero voice logs in the user's test — the join condition was never true.
+  implication: Fix: add useEffect[rooms.length] that fires when rooms go from 0 to N and re-evaluates auto-join. Applied to useVoiceSession.ts. TypeScript compiles clean.
+
+- timestamp: 2026-04-02T03:00:00Z
+  checked: SDK GroupCallEventHandler initialization
+  found: In node_modules/matrix-js-sdk/src/client.ts: when startClient() is called with disableVoip not set, the SDK creates GroupCallEventHandler and MatrixRTCSessionManager automatically. GroupCallEventHandler.start() fires after initial sync. This is what produces 'GroupCallEventHandler start() waiting for client to start syncing', 'Fetching new TURN credentials', and 'No membership changes detected' in the user's console. Our app does NOT set disableVoip, so this runs on every session.
+  implication: The SDK logs are normal behavior, not evidence of our custom code running. They can be ignored.
+
 ## Resolution
 <!-- OVERWRITE as understanding evolves -->
 
-root_cause: Two confirmed bugs. Bug 1 (audio output): Remote audio streams were fed only to an AudioContext analyser (gain=0, no speakers). attachRemoteAudio() was not called from ontrack. Bug 2 (trigger): The useEffect[activeRoomId] log was not seen because the user had DevTools closed during initial navigation; clicking the same room again does not re-trigger the effect. The real question is whether joinVoice ran but failed silently, OR voice rooms are not typed as 'voice' in the Matrix room state — making isVoiceRoom() return false and joinVoice never called. Need runtime confirmation of which branch is failing.
+root_cause: Three bugs:
+  Bug 1 (audio output — FIXED session 1): Remote audio streams were never routed to speakers. attachRemoteAudio() creates an HTMLAudioElement and sets srcObject. This is in place in the current ontrack callbacks.
+  Bug 2 (auto-join on app-load — FIXED this session): When the app loads and the user is already on a voice room (or navigates to one before rooms are loaded), useEffect[activeRoomId] fires but rooms is still [] so isVoiceRoom() returns false. joinVoice is never called. Fix: added useEffect[rooms.length] that fires when rooms first become populated and auto-joins if activeRoomId is a voice room.
+  Bug 3 (server config — requires user action): The voice room must have net.shadowrun.room_type = 'voice' set as a Matrix room state event. Without this, isVoiceRoom() always returns false. Set this via the admin panel at /admin.
 
-fix: (1) attachRemoteAudio fix from session 1 is kept. (2) Add render-body log (outside useEffect) so every render of the hook body is visible regardless of DevTools timing. (3) Determine if net.shadowrun.room_type state event is set correctly. (4) Apply targeted fix once the specific missing step is confirmed.
+fix: (1) attachRemoteAudio fix (session 1, committed). (2) useEffect[rooms.length] added to handle load-order race between activeRoomId and rooms population (this session). (3) Admin must set net.shadowrun.room_type = 'voice' on the voice room via /admin panel.
 
-verification: Awaiting runtime trace with DevTools open BEFORE page load (or after hard refresh).
+verification: Awaiting user test with hard-refresh (Ctrl+Shift+R) to clear any cached build, then DevTools open, then navigate to/from voice room.
 
-files_changed: [src/hooks/useVoiceSession.ts (render-body diagnostic log added)]
+files_changed: [src/hooks/useVoiceSession.ts (attachRemoteAudio in ontrack, render-body log, useEffect[rooms.length] auto-join on load)]
