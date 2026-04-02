@@ -53,18 +53,13 @@ async function sheetFetch(path: string, options: RequestInit = {}): Promise<Resp
 
 /**
  * Fetch a character sheet for the given Matrix user ID.
- * Returns null if no sheet exists (404) or on auth expiry (401, triggers logout).
- * Throws on any other non-OK response.
+ * Returns null if no sheet exists (404).
+ * Throws on any non-OK response.
  */
 export async function fetchSheet(userId: string): Promise<CharacterSheet | null> {
   const res = await sheetFetch('/sheets/' + encodeURIComponent(userId))
 
   if (res.status === 404) return null
-
-  if (res.status === 401) {
-    useAuthStore.getState().clearAuth()
-    return null
-  }
 
   if (!res.ok) {
     throw new Error(`Sheet fetch failed: ${res.status}`)
@@ -75,7 +70,6 @@ export async function fetchSheet(userId: string): Promise<CharacterSheet | null>
 
 /**
  * Save (upsert) a character sheet for the given Matrix user ID via PUT.
- * Triggers logout on 401 (same pattern as Matrix session expiry).
  * Throws on validation errors (400) or other failures.
  */
 export async function saveSheet(userId: string, sheet: CharacterSheet): Promise<void> {
@@ -83,11 +77,6 @@ export async function saveSheet(userId: string, sheet: CharacterSheet): Promise<
     method: 'PUT',
     body: JSON.stringify(sheet),
   })
-
-  if (res.status === 401) {
-    useAuthStore.getState().clearAuth()
-    return
-  }
 
   if (res.status === 400) {
     throw new Error(`Sheet validation failed: ${await res.text()}`)

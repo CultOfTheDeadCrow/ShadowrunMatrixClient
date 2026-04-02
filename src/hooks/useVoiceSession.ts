@@ -57,6 +57,9 @@ export function useVoiceSession() {
   // Map of userId -> speaking detector cleanup functions
   const speakingCleanups = useRef<Map<string, () => void>>(new Map())
 
+  // Map of userId -> <audio> elements used to play remote streams
+  const audioElements = useRef<Map<string, HTMLAudioElement>>(new Map())
+
   // Single AudioContext created during the user gesture in joinVoice.
   // Shared across all speaking detectors so remote-stream detectors reuse
   // the already-running context rather than creating new suspended ones.
@@ -87,6 +90,32 @@ export function useVoiceSession() {
       : null
 
     return { displayName, avatarUrl }
+  }, [])
+
+  // Attach a remote stream to an <audio> element so the user can hear the peer.
+  // Creates the element on first call for a given userId; reuses it on renegotiation.
+  const attachRemoteAudio = useCallback((userId: string, stream: MediaStream) => {
+    let el = audioElements.current.get(userId)
+    if (!el) {
+      el = document.createElement('audio')
+      el.autoplay = true
+      // Keep element out of the visual layout
+      el.style.display = 'none'
+      document.body.appendChild(el)
+      audioElements.current.set(userId, el)
+    }
+    el.srcObject = stream
+  }, [])
+
+  // Remove and clean up the <audio> element for a peer on disconnect.
+  const detachRemoteAudio = useCallback((userId: string) => {
+    const el = audioElements.current.get(userId)
+    if (el) {
+      el.pause()
+      el.srcObject = null
+      el.remove()
+      audioElements.current.delete(userId)
+    }
   }, [])
 
   // Attach speaking detection to a stream (local or remote peer)
@@ -132,12 +161,14 @@ export function useVoiceSession() {
           })
         },
         (userId, remoteStream) => {
+          attachRemoteAudio(userId, remoteStream)
           attachSpeakingDetection(userId, remoteStream)
         },
         (userId) => {
           // Connection failed — remove peer
           useVoiceStore.getState().removePeer(userId)
           closePeer(userId)
+          detachRemoteAudio(userId)
           const cleanup = speakingCleanups.current.get(userId)
           if (cleanup) { cleanup(); speakingCleanups.current.delete(userId) }
         },
@@ -146,6 +177,7 @@ export function useVoiceSession() {
     } else if (signal.type === 'disconnect') {
       useVoiceStore.getState().removePeer(signal.from)
       closePeer(signal.from)
+      detachRemoteAudio(signal.from)
       const cleanup = speakingCleanups.current.get(signal.from)
       if (cleanup) { cleanup(); speakingCleanups.current.delete(signal.from) }
     } else if (signal.type === 'mute') {
@@ -179,11 +211,13 @@ export function useVoiceSession() {
             })
           },
           (userId, remoteStream) => {
+            attachRemoteAudio(userId, remoteStream)
             attachSpeakingDetection(userId, remoteStream)
           },
           (userId) => {
             useVoiceStore.getState().removePeer(userId)
             closePeer(userId)
+            detachRemoteAudio(userId)
             const cleanup = speakingCleanups.current.get(userId)
             if (cleanup) { cleanup(); speakingCleanups.current.delete(userId) }
           },
@@ -194,7 +228,7 @@ export function useVoiceSession() {
         if (newHandler) await newHandler(signal)
       }
     }
-  }, [localUserId, getPeerInfo, attachSpeakingDetection])
+  }, [localUserId, getPeerInfo, attachRemoteAudio, detachRemoteAudio, attachSpeakingDetection])
 
   // Join voice session
   const joinVoice = useCallback(async (roomId: string) => {
@@ -302,6 +336,11 @@ export function useVoiceSession() {
     }
     speakingCleanups.current.clear()
 
+    // Tear down all remote audio elements
+    for (const [userId] of audioElements.current) {
+      detachRemoteAudio(userId)
+    }
+
     // Close all peer connections and release microphone
     closeAllPeers()
     releaseLocalStream()
@@ -314,7 +353,7 @@ export function useVoiceSession() {
 
     voiceRoomIdRef.current = null
     useVoiceStore.getState().endSession()
-  }, [localUserId])
+  }, [localUserId, detachRemoteAudio])
 
   // Toggle mute
   const toggleMute = useCallback(async () => {
