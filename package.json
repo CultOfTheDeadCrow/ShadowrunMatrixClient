@@ -14,25 +14,30 @@
   "dependencies": {
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^5.1.4",
+    "@vitejs/plugin-react": "^6.0.1",
     "date-fns": "^4.1.0",
-    "matrix-js-sdk": "^41.0.0-rc.0",
+    "matrix-js-sdk": "^41.2.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-markdown": "^10.1.0",
-    "react-router": "^7.13.1",
+    "react-router": "^7.13.2",
     "react-type-animation": "^3.2.0",
-    "typescript": "^5.9.3",
-    "vite": "^7.3.1",
-    "zustand": "^5.0.11"
+    "typescript": "^6.0.2",
+    "vite": "^8.0.3",
+    "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/node": "^25.3.0",
-    "@vitest/ui": "^4.0.18",
-    "jsdom": "^28.1.0",
-    "vitest": "^4.0.18"
+    "@types/node": "^25.5.0",
+    "@vitest/ui": "^4.1.2",
+    "jsdom": "^29.0.1",
+    "vitest": "^4.1.2"
+  },
+  "overrides": {
+    "flatted": ">=3.4.2",
+    "undici": ">=7.24.0",
+    "picomatch": ">=4.0.4"
   }
 }
