@@ -53,10 +53,14 @@ export function createPeer(
   const pendingCandidates: RTCIceCandidateInit[] = []
   let remoteDescriptionSet = false
 
+  console.log('[webrtc] createPeer:', remoteUserId, '(local:', localUserId, ') polite:', polite, 'localStream tracks:', localStream?.getTracks().length ?? 0)
+
   pc.onnegotiationneeded = async () => {
+    console.log('[webrtc] onnegotiationneeded for', remoteUserId, '— signalingState:', pc.signalingState)
     try {
       makingOffer = true
       await pc.setLocalDescription()
+      console.log('[webrtc] offer created for', remoteUserId)
       onSignal({ type: 'offer', to: remoteUserId, description: pc.localDescription! })
     } catch (err) {
       console.error('[webrtc] negotiation error:', err)
@@ -67,17 +71,30 @@ export function createPeer(
 
   pc.onicecandidate = ({ candidate }) => {
     if (candidate) {
+      console.log('[webrtc] ICE candidate for', remoteUserId, candidate.candidate.substring(0, 60))
       onSignal({ type: 'ice-candidate', to: remoteUserId, candidate: candidate.toJSON() })
+    } else {
+      console.log('[webrtc] ICE gathering complete for', remoteUserId)
     }
   }
 
+  pc.onicegatheringstatechange = () => {
+    console.log('[webrtc] ICE gathering state for', remoteUserId, ':', pc.iceGatheringState)
+  }
+
+  pc.oniceconnectionstatechange = () => {
+    console.log('[webrtc] ICE connection state for', remoteUserId, ':', pc.iceConnectionState)
+  }
+
   pc.ontrack = ({ streams }) => {
+    console.log('[webrtc] ontrack for', remoteUserId, '— streams:', streams.length, 'tracks:', streams[0]?.getTracks().length ?? 0)
     if (streams[0]) {
       onTrack(remoteUserId, streams[0])
     }
   }
 
   pc.onconnectionstatechange = () => {
+    console.log('[webrtc] connection state for', remoteUserId, ':', pc.connectionState)
     if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
       onConnectionFailed(remoteUserId)
     }
@@ -88,6 +105,7 @@ export function createPeer(
     async (signal: VoiceSignal) => {
       if (signal.type === 'ice-candidate' && signal.candidate) {
         if (!remoteDescriptionSet) {
+          console.log('[webrtc] buffering ICE candidate for', remoteUserId, '(no remote desc yet)')
           pendingCandidates.push(signal.candidate)
           return
         }
@@ -97,16 +115,21 @@ export function createPeer(
           if (!ignoreOffer) console.error('[webrtc] addIceCandidate error:', err)
         }
       } else if (signal.description) {
+        console.log('[webrtc] handling', signal.description.type, 'from', remoteUserId, '— signalingState:', pc.signalingState, 'makingOffer:', makingOffer)
         const readyForOffer =
           !makingOffer && (pc.signalingState === 'stable' || isSettingRemoteAnswerPending)
         const offerCollision = signal.description.type === 'offer' && !readyForOffer
         ignoreOffer = !polite && offerCollision
-        if (ignoreOffer) return
+        if (ignoreOffer) {
+          console.log('[webrtc] ignoring offer from', remoteUserId, '(impolite peer collision)')
+          return
+        }
 
         isSettingRemoteAnswerPending = signal.description.type === 'answer'
         await pc.setRemoteDescription(signal.description)
         isSettingRemoteAnswerPending = false
         remoteDescriptionSet = true
+        console.log('[webrtc] setRemoteDescription complete for', remoteUserId, '— flushing', pendingCandidates.length, 'buffered candidates')
 
         // Flush buffered ICE candidates
         for (const candidate of pendingCandidates) {
@@ -120,6 +143,7 @@ export function createPeer(
 
         if (signal.description.type === 'offer') {
           await pc.setLocalDescription()
+          console.log('[webrtc] answer created for', remoteUserId)
           onSignal({ type: 'answer', to: remoteUserId, description: pc.localDescription! })
         }
       }

@@ -2,17 +2,20 @@
 status: awaiting_human_verify
 trigger: "voip-no-audio: User cannot hear any audio in voice channels. VoIP is custom WebRTC with Matrix signaling."
 created: 2026-04-02T00:00:00Z
-updated: 2026-04-02T00:02:00Z
+updated: 2026-04-02T01:00:00Z
 symptoms_prefilled: true
 ---
 
 ## Current Focus
 <!-- OVERWRITE on each update - reflects NOW -->
 
-hypothesis: CONFIRMED — Remote audio tracks arrive via WebRTC but were never attached to any audio output element. onTrack callback only called attachSpeakingDetection() (silent AudioContext analysis). Fix applied: added attachRemoteAudio() which creates hidden <audio autoplay> elements per peer and assigns remoteStream to srcObject.
-test: Fix applied and TypeScript check passed with zero errors.
-expecting: Human to confirm audio is now heard in a live voice session.
-next_action: Awaiting human verification.
+hypothesis: The signaling flow (join signal → createPeer → offer/answer exchange → ICE → ontrack) is failing at an unknown step. Comprehensive debug logging has been added to every critical point. Awaiting runtime trace from human test to identify exact failure point.
+
+test: Human runs the voice session with DevTools Console open and reports all [voice] and [webrtc] log lines.
+
+expecting: The console output will show exactly where the flow breaks: listener not firing = Matrix event delivery issue; createPeer logged but no onnegotiationneeded = track problem; onnegotiationneeded logged but ICE fails = NAT/TURN issue.
+
+next_action: Awaiting human test with console open.
 
 ## Symptoms
 <!-- Written during gathering, then IMMUTABLE -->
@@ -38,9 +41,9 @@ started: Unknown — may have always been broken or recently regressed
   evidence: Cannot rule out network-level issues, but the signaling code path is complete: onnegotiationneeded fires → offer sent via sendVoiceSignal → handleSignal routes answer back → setRemoteDescription called → ICE flushed. Perfect negotiation pattern is correctly implemented.
   timestamp: 2026-04-02T00:01:00Z
 
-- hypothesis: onTrack not firing
-  evidence: The ontrack handler in webrtc.ts (line 74) correctly calls onTrack(remoteUserId, streams[0]) when streams[0] exists. This is standard WebRTC behavior. The problem is not that onTrack never fires, but that the callback provided to it does nothing with the audio stream.
-  timestamp: 2026-04-02T00:01:00Z
+- hypothesis: onTrack not firing (assumed — first session)
+  evidence: DISPROVEN by human test: document.querySelectorAll('audio') returns NodeList[] (length 0). This means attachRemoteAudio was NEVER called, which means ontrack never fired on any RTCPeerConnection. The previous session's conclusion that "the remote stream arrives but isn't routed to audio" was WRONG — the WebRTC connection is not completing at all.
+  timestamp: 2026-04-02T01:00:00Z
 
 - hypothesis: ICE candidate buffering broken
   evidence: webrtc.ts has correct buffering: pendingCandidates array, remoteDescriptionSet flag, flush after setRemoteDescription. This is properly implemented.
@@ -65,6 +68,14 @@ started: Unknown — may have always been broken or recently regressed
 - hypothesis: Mic permission denied
   evidence: joinVoice() catches permission errors and shows an alert. If permissions were denied, the user would see an alert and not reach the voice session at all.
   timestamp: 2026-04-02T00:01:00Z
+
+- hypothesis: Empty txnId '' causes duplicate event detection to drop subsequent signals
+  evidence: client.ts line 2810: `if (!txnId) { txnId = this.makeTxnId(); }` — empty string is falsy, so SDK auto-generates unique txnId for each event. Not the cause.
+  timestamp: 2026-04-02T01:00:00Z
+
+- hypothesis: RoomEvent.Timeline not fired for custom event types
+  evidence: sync.ts sets up client.reEmitter.reEmit(room, [RoomEvent.Timeline, ...]) for all rooms. event-timeline-set.ts addLiveEvent checks for a filter — but the UnfilteredTimelineSet (which Room re-emits) has no filter. Custom events pass through.
+  timestamp: 2026-04-02T01:00:00Z
 
 ## Evidence
 <!-- APPEND only - facts discovered -->
@@ -99,13 +110,43 @@ started: Unknown — may have always been broken or recently regressed
   found: Zero errors (tsc --noEmit exited clean)
   implication: Fix is type-safe and does not introduce any new issues.
 
+- timestamp: 2026-04-02T01:00:00Z
+  checked: Human verification result — document.querySelectorAll('audio') in DevTools
+  found: NodeList [] — zero audio elements exist
+  implication: attachRemoteAudio() was never called, which means pc.ontrack never fired on any RTCPeerConnection. The WebRTC connection is not completing OR createPeer is never being called.
+
+- timestamp: 2026-04-02T01:00:00Z
+  checked: joinVoice sequence — order of operations
+  found: (1) getUserMedia, (2) setLocalStream, (3) voiceRoomIdRef set, (4) startSession, (5) await fetchTurnCredentials, (6) AudioContext, (7) attachSpeakingDetection('local'), (8) client.on(RoomEvent.Timeline, listener), (9) sendVoiceSignal join. Listener is attached BEFORE join signal is sent.
+  implication: The local listener is in place before any peers can respond. No race condition on listener attachment.
+
+- timestamp: 2026-04-02T01:00:00Z
+  checked: handleSignal join path — does createPeer get called when join received?
+  found: handleSignal for type='join' calls createPeer(signal.from, localUserId, ...) with onTrack callback = attachRemoteAudio + attachSpeakingDetection. Correct.
+  implication: IF the listener fires AND the join signal is received, createPeer IS called and ontrack IS set up. The failure must be upstream: either the listener never fires, or the join signal never arrives, or ICE negotiation fails.
+
+- timestamp: 2026-04-02T01:00:00Z
+  checked: useEffect auto-join deps — [activeRoomId] only, isVoiceRoom and joinVoice missing
+  found: The useEffect captures isVoiceRoom and joinVoice from the render that caused activeRoomId to change. At that point rooms is populated so isVoiceRoom works. joinVoice has correct localUserId in its closure. No stale closure problem in practice.
+  implication: The auto-join fires correctly when user clicks a voice room.
+
+- timestamp: 2026-04-02T01:00:00Z
+  checked: Complete absence of debug logging in voice flow
+  found: Zero console.log statements for the happy path. Only console.error for exceptions. No way to tell from a test run whether joinVoice was called, whether the listener fired, or whether createPeer was called.
+  implication: Cannot diagnose the failure without adding debug logging. This is the blocking issue for diagnosis.
+
+- timestamp: 2026-04-02T01:30:00Z
+  checked: Added comprehensive debug logging to useVoiceSession.ts and webrtc.ts
+  found: TypeScript compiles clean (zero errors) after logging additions. Logging covers: useEffect[activeRoomId] fire, joinVoice entry/exit, getUserMedia result, ICE server list, listener attachment, every incoming signal (room/type/from/to), handleSignal entry, createPeer call (with track count), onnegotiationneeded, offer/answer creation, ICE candidate generation, ICE gathering state, ICE connection state, connection state changes, ontrack.
+  implication: Next test run will produce a complete trace that pinpoints the exact failure point.
+
 ## Resolution
 <!-- OVERWRITE as understanding evolves -->
 
-root_cause: In useVoiceSession.ts, the onTrack callback provided to createPeer() only called attachSpeakingDetection(). The remote MediaStream was routed into a gain=0 AudioContext node for speaking level analysis but was never assigned to an HTMLAudioElement.srcObject. Consequently, remote audio arrived in the browser and was silently discarded — never reaching the user's speakers.
+root_cause: Unknown — requires runtime trace. Previous session's root cause (missing audio element) was partially correct (audio elements ARE missing and MUST be added) but is unreachable because ontrack never fires. The upstream failure that prevents ontrack from firing is not yet identified.
 
-fix: Added attachRemoteAudio(userId, stream) and detachRemoteAudio(userId) callbacks in useVoiceSession.ts. attachRemoteAudio creates a hidden <audio autoplay> DOM element (display:none, appended to document.body), sets srcObject = stream, and stores it in an audioElements ref Map. Both onTrack call sites (join path and signal fallback path) now call attachRemoteAudio first, then attachSpeakingDetection. detachRemoteAudio is called on peer disconnect, connection failure, and full session teardown (disconnectVoice).
+fix: (1) attachRemoteAudio fix from session 1 is still correct and must be kept. (2) Add comprehensive debug logging to all critical steps in the voice flow to identify the exact failure point. (3) Once the upstream failure is identified from the runtime trace, apply the targeted fix.
 
-verification: TypeScript check passes (zero errors). Awaiting live session test.
+verification: Awaiting runtime trace from human test.
 
 files_changed: [src/hooks/useVoiceSession.ts]

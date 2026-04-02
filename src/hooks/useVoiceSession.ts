@@ -133,12 +133,18 @@ export function useVoiceSession() {
   // Handle incoming signaling message
   const handleSignal = useCallback(async (signal: VoiceSignal) => {
     const client = getMatrixClient()
-    if (!client || !localUserId) return
+    if (!client || !localUserId) {
+      console.warn('[voice] handleSignal: bailing — client or localUserId missing', { hasClient: !!client, localUserId })
+      return
+    }
+
+    console.log('[voice] handleSignal:', signal.type, 'from:', signal.from, 'to:', signal.to)
 
     const store = useVoiceStore.getState()
 
     if (signal.type === 'join') {
       // A new peer joined — create a connection to them
+      console.log('[voice] join: creating peer to', signal.from)
       if (!store.peers.has(signal.from)) {
         const peerInfo = getPeerInfo(signal.from)
         store.addPeer({
@@ -154,18 +160,24 @@ export function useVoiceSession() {
         signal.from,
         localUserId,
         async (outSignal) => {
-          if (!voiceRoomIdRef.current) return
+          console.log('[voice] sending signal to peer:', outSignal.type, '→', signal.from)
+          if (!voiceRoomIdRef.current) {
+            console.warn('[voice] onSignal: voiceRoomIdRef.current is null — signal dropped')
+            return
+          }
           await sendVoiceSignal(client, voiceRoomIdRef.current, {
             ...outSignal,
             from: localUserId,
           })
         },
         (userId, remoteStream) => {
+          console.log('[voice] ontrack fired for', userId, '— tracks:', remoteStream.getTracks().length)
           attachRemoteAudio(userId, remoteStream)
           attachSpeakingDetection(userId, remoteStream)
         },
         (userId) => {
           // Connection failed — remove peer
+          console.warn('[voice] peer connection failed/disconnected:', userId)
           useVoiceStore.getState().removePeer(userId)
           closePeer(userId)
           detachRemoteAudio(userId)
@@ -175,6 +187,7 @@ export function useVoiceSession() {
         cachedIceServers ?? undefined,
       )
     } else if (signal.type === 'disconnect') {
+      console.log('[voice] peer disconnected:', signal.from)
       useVoiceStore.getState().removePeer(signal.from)
       closePeer(signal.from)
       detachRemoteAudio(signal.from)
@@ -186,9 +199,11 @@ export function useVoiceSession() {
       // WebRTC signaling: offer, answer, ice-candidate — route to the peer's handler
       const handler = getPeerSignalHandler(signal.from)
       if (handler) {
+        console.log('[voice] routing', signal.type, 'to existing peer handler for', signal.from)
         await handler(signal)
       } else {
         // Peer doesn't exist yet — create connection first
+        console.log('[voice] no peer for', signal.from, '— creating peer on incoming', signal.type)
         const peerInfo = getPeerInfo(signal.from)
         const store2 = useVoiceStore.getState()
         if (!store2.peers.has(signal.from)) {
@@ -204,17 +219,23 @@ export function useVoiceSession() {
           signal.from,
           localUserId,
           async (outSignal) => {
-            if (!voiceRoomIdRef.current) return
+            console.log('[voice] sending signal to peer (fallback path):', outSignal.type, '→', signal.from)
+            if (!voiceRoomIdRef.current) {
+              console.warn('[voice] onSignal (fallback): voiceRoomIdRef.current is null — signal dropped')
+              return
+            }
             await sendVoiceSignal(client, voiceRoomIdRef.current, {
               ...outSignal,
               from: localUserId,
             })
           },
           (userId, remoteStream) => {
+            console.log('[voice] ontrack fired (fallback path) for', userId, '— tracks:', remoteStream.getTracks().length)
             attachRemoteAudio(userId, remoteStream)
             attachSpeakingDetection(userId, remoteStream)
           },
           (userId) => {
+            console.warn('[voice] peer connection failed/disconnected (fallback path):', userId)
             useVoiceStore.getState().removePeer(userId)
             closePeer(userId)
             detachRemoteAudio(userId)
@@ -233,7 +254,12 @@ export function useVoiceSession() {
   // Join voice session
   const joinVoice = useCallback(async (roomId: string) => {
     const client = getMatrixClient()
-    if (!client || !localUserId) return
+    if (!client || !localUserId) {
+      console.warn('[voice] joinVoice: bailing — client or localUserId missing', { hasClient: !!client, localUserId })
+      return
+    }
+
+    console.log('[voice] joinVoice: starting for room', roomId, 'as', localUserId)
 
     try {
       // Capture microphone — inside user gesture context (sidebar click triggered this)
@@ -246,6 +272,8 @@ export function useVoiceSession() {
         video: false,
       })
 
+      console.log('[voice] getUserMedia: success, tracks:', stream.getTracks().map(t => t.kind + '/' + t.readyState))
+
       setLocalStream(stream)
       voiceRoomIdRef.current = roomId
       useVoiceStore.getState().startSession(roomId)
@@ -253,6 +281,7 @@ export function useVoiceSession() {
       // Fetch TURN credentials from Synapse before creating any peer connections
       // Credentials are cached in cachedIceServers for the session duration
       await fetchTurnCredentials()
+      console.log('[voice] ICE servers:', cachedIceServers ? JSON.stringify(cachedIceServers.map(s => s.urls)) : 'STUN-only fallback')
 
       // Create shared AudioContext inside the user gesture — it starts in 'running'
       // state here, and all subsequent detectors (including remote streams) reuse it.
@@ -269,11 +298,16 @@ export function useVoiceSession() {
         const r = room as { roomId?: string } | null
         if (r?.roomId !== roomId) return
         if (e.getType() !== SIGNAL_EVENT_TYPE) return
-        if (e.getSender() === localUserId) return  // skip own signals
+        const sender = e.getSender()
+        if (sender === localUserId) return  // skip own signals
 
         const signal = e.getContent() as VoiceSignal
+        console.log('[voice] listener: received', signal.type, 'from', sender, 'to', signal.to, '(room:', r?.roomId, ')')
         // Handle broadcast signals (to === '*') OR signals addressed directly to us
-        if (signal.to !== '*' && signal.to !== localUserId) return
+        if (signal.to !== '*' && signal.to !== localUserId) {
+          console.log('[voice] listener: ignoring — signal addressed to', signal.to, 'not us (', localUserId, ')')
+          return
+        }
 
         handleSignal(signal).catch((err) =>
           console.error('[voice] signal handling error:', err)
@@ -282,13 +316,16 @@ export function useVoiceSession() {
 
       signalingListenerRef.current = listener as (...args: unknown[]) => void
       client.on(RoomEvent.Timeline, signalingListenerRef.current as Parameters<typeof client.on>[1])
+      console.log('[voice] signaling listener attached to room', roomId)
 
       // Broadcast join signal to all room members
+      console.log('[voice] sending join broadcast...')
       await sendVoiceSignal(client, roomId, {
         type: 'join',
         from: localUserId,
         to: '*',  // broadcast — all peers should respond with their own join signal
       })
+      console.log('[voice] join broadcast sent')
 
     } catch (err) {
       console.error('[voice] join failed:', err)
@@ -392,6 +429,7 @@ export function useVoiceSession() {
   // Auto-join when activeRoomId changes to a voice room
   useEffect(() => {
     const store = useVoiceStore.getState()
+    console.log('[voice] useEffect[activeRoomId]:', activeRoomId, 'isVoiceRoom:', isVoiceRoom(activeRoomId ?? ''), 'isInSession:', store.isInSession)
     if (!activeRoomId) return
     if (!isVoiceRoom(activeRoomId)) return
     if (store.isInSession) return  // already in a session
