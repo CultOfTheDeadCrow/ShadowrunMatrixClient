@@ -153,6 +153,7 @@ None.
 | 7 | fix synapse-admin nginx routing — prefix location /admin/, 301 redirect, trailing-slash proxy_pass, depends_on synapse | 2026-03-13 | 502e2ee | [7-i-added-synapse-admin-to-the-docker-comp](./quick/7-i-added-synapse-admin-to-the-docker-comp/) |
 | 260330-i5u | fix voice chat by adding coturn TURN server — coturn compose service, turnserver.conf, homeserver.yaml.template TURN config, WebRTC TURN credential fetch from Synapse | 2026-03-30 | 7d30de2 | [260330-i5u-fix-voice-chat-by-adding-coturn-turn-ser](./quick/260330-i5u-fix-voice-chat-by-adding-coturn-turn-ser/) |
 | 260402-c7k | dependency updates — 11 packages updated atomically (4 major: vite 8, TypeScript 6, jsdom 29, @vitejs/plugin-react 6); all 150 tests green | 2026-04-02 | 514a02f | [260402-c7k-dependency-updates-step-by-step-with-tes](./quick/260402-c7k-dependency-updates-step-by-step-with-tes/) |
+| 260402-dn8 | fix 9 Dependabot security alerts via npm overrides — flatted 3.4.2, undici 7.24.7, picomatch 4.0.4; 0 vulnerabilities, 150 tests green | 2026-04-02 | 55eca70 | [260402-dn8-fix-dependabot-security-alerts-via-npm-o](./quick/260402-dn8-fix-dependabot-security-alerts-via-npm-o/) |
 
 ## Session Continuity
 
@@ -162,4 +163,4 @@ Resume file: None
 Next action: `/gsd:plan-phase 16`
 
 ---
-*Last updated: 2026-03-13 - Completed quick task 7: synapse-admin nginx routing fix (nginx.conf + docker-compose.yml)*
+*Last updated: 2026-04-02 - Completed quick task 260402-dn8: fix 9 Dependabot security alerts via npm overrides (flatted, undici, picomatch)*
