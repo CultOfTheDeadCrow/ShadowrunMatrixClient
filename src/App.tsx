@@ -65,7 +65,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/admin/*" element={<AdminLayout />} />
+        <Route path="/sysop/*" element={<AdminLayout />} />
         <Route path="/*" element={<AppRoot />} />
       </Routes>
     </BrowserRouter>

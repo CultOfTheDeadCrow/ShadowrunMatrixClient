@@ -32,7 +32,7 @@ export function StatusBar() {
       </div>
       <div className="status-bar-right">
         {isAdmin && (
-          <a href="/admin" className="admin-nav-link" title="System console">
+          <a href="/sysop" className="admin-nav-link" title="System console">
             [SYSOP]
           </a>
         )}
