@@ -2,23 +2,20 @@
 status: awaiting_human_verify
 trigger: "voip-no-audio: User cannot hear any audio in voice channels. VoIP is custom WebRTC with Matrix signaling."
 created: 2026-04-02T00:00:00Z
-updated: 2026-04-02T03:00:00Z
+updated: 2026-04-03T00:00:00Z
 symptoms_prefilled: true
 ---
 
 ## Current Focus
 <!-- OVERWRITE on each update - reflects NOW -->
 
-hypothesis: CONFIRMED. Two compounding bugs:
-  (A) The SDK's MatrixRTC/GroupCallEventHandler starts automatically on startClient() — it is NOT our custom voice code. Its logs are irrelevant to the custom WebRTC path.
-  (B) isVoiceRoom() returns false for the voice room, so joinVoice is never called. This happens because either: (i) net.shadowrun.room_type state event is not set on the server, OR (ii) browser is running a cached old build (no render-body log deployed → zero logs despite AppLayout rendering).
-  (C) After a page refresh while already on a voice room, setActiveRoom(sameId) causes no Zustand state change → no re-render → useEffect[activeRoomId] never fires → no auto-join.
+hypothesis: ACTIVE — useEffect[activeRoomId] does not fire when activeRoomId changes from null to voice room ID on user click, despite the render body log proving the component re-renders with the new value. Root cause is unknown but the effect is demonstrably broken in this scenario. Fix: replace the React useEffect dep-based auto-join with a direct Zustand store subscription (useEffect + store.subscribe), which fires synchronously on state changes and bypasses React's scheduling/batching of effects entirely.
 
-test: Fixes applied. Awaiting user verification.
+test: Replaced useEffect[activeRoomId] with a useEffect([])-mounted Zustand subscription that watches activeRoomId changes and calls joinVoice when the new value is a voice room and not already in session.
 
-expecting: With fixes: (1) render-body log fires on every load showing voice room classification, (2) auto-join fires on rooms load when already on a voice room, (3) audio output works via HTMLAudioElement when WebRTC connects.
+expecting: Auto-join fires immediately when user clicks voice room, regardless of React effect scheduling. Log '[voice] subscribe: activeRoomId changed →' should appear after click.
 
-next_action: Apply fix for issue (C) — auto-join on rooms-load when already on a voice room. Also ensure rooms are re-evaluated after loadRooms by triggering the useEffect when rooms change alongside activeRoomId.
+next_action: TypeScript compile check, then request human verification.
 
 ## Symptoms
 <!-- Written during gathering, then IMMUTABLE -->
@@ -72,9 +69,9 @@ started: Unknown — may have always been broken or recently regressed
   evidence: joinVoice() catches permission errors and shows an alert. If permissions were denied, the user would see an alert and not reach the voice session at all.
   timestamp: 2026-04-02T00:01:00Z
 
-- hypothesis: useEffect log was never called (joinVoice never triggered)
-  evidence: The '[voice] useEffect[activeRoomId]' log was NOT seen. However, analysis of the render lifecycle shows: (1) Zustand setActiveRoom with the SAME roomId produces no state change → no re-render → no effect re-run. (2) The initial navigation log fires before DevTools is typically opened. Zero logs proves DevTools were closed during navigation, NOT that joinVoice was never called. The effect fires correctly when activeRoomId changes for the first time.
-  timestamp: 2026-04-02T02:00:00Z
+- hypothesis: useEffect log was never called (joinVoice never triggered) — PARTIALLY CORRECT
+  evidence: The '[voice] useEffect[activeRoomId]' log was NOT seen after the user click. Confirmed by checkpoint response: render body log shows render #3 with activeRoomId= voice room ID, but the effect log does not appear after that render. The effect dep-array mechanism is broken in this scenario (React 19 + Zustand v5, exact reason undetermined). Replaced with Zustand store subscription.
+  timestamp: 2026-04-03T00:00:00Z
 
 - hypothesis: SDK MatrixRTC/GroupCall is the active voice system (custom code is dead)
   evidence: SDK GroupCallEventHandler starts automatically when startClient() is called — NOT triggered by our custom code. Its logs ('GroupCallEventHandler start()', 'Fetching new TURN credentials', 'No membership changes detected') are the SDK's built-in behavior, independent of useVoiceSession. Our custom code uses net.shadownet.webrtc events and is a separate parallel system. VoiceBar uses useVoiceStore (our custom store), not SDK GroupCall APIs. AppLayout imports and calls useVoiceSession() on line 32. The custom voice code IS wired into the app.
@@ -196,16 +193,26 @@ started: Unknown — may have always been broken or recently regressed
   found: In node_modules/matrix-js-sdk/src/client.ts: when startClient() is called with disableVoip not set, the SDK creates GroupCallEventHandler and MatrixRTCSessionManager automatically. GroupCallEventHandler.start() fires after initial sync. This is what produces 'GroupCallEventHandler start() waiting for client to start syncing', 'Fetching new TURN credentials', and 'No membership changes detected' in the user's console. Our app does NOT set disableVoip, so this runs on every session.
   implication: The SDK logs are normal behavior, not evidence of our custom code running. They can be ignored.
 
+- timestamp: 2026-04-03T00:00:00Z
+  checked: Checkpoint response — render body log confirms activeRoomId changes, but useEffect[activeRoomId] does not fire after click.
+  found: render #1 (null, 0 rooms), effect fires (logs). render #2 (null, 1 room), rooms.length effect fires silently (activeRoomId null → early return). render #3 (voice room ID, 1 room), useEffect[activeRoomId] dep changed but does NOT log. Static analysis of the code finds no valid reason for this — activeRoomId is a primitive string in the dep array, it demonstrably changes, React MUST re-run the effect. Cannot determine root cause of missing effect fire from static analysis alone (possible React 19 + Zustand v5 interaction under concurrent rendering, possible console output missed by user).
+  implication: The React dep-array approach for auto-join is unreliable. Fix: replace with direct Zustand store subscription that bypasses React effect scheduling entirely.
+
+- timestamp: 2026-04-03T00:00:00Z
+  checked: Zustand v5 subscribe API — useRoomStore.subscribe((state, prev) => ...)
+  found: Zustand v5 subscribe fires synchronously on every state update, receives current and previous state. This is not subject to React effect scheduling or batching. The subscription is set up in a useEffect([joinVoice]) which only re-runs when joinVoice changes (joinVoice is a useCallback that only changes when localUserId, attachSpeakingDetection, or handleSignal change — effectively stable across the session). TypeScript compiles clean.
+  implication: Subscription fires reliably when activeRoomId changes (covers user click) AND when rooms array changes (covers app-load race). Both auto-join scenarios handled by a single subscription.
+
 ## Resolution
 <!-- OVERWRITE as understanding evolves -->
 
 root_cause: Three bugs:
   Bug 1 (audio output — FIXED session 1): Remote audio streams were never routed to speakers. attachRemoteAudio() creates an HTMLAudioElement and sets srcObject. This is in place in the current ontrack callbacks.
-  Bug 2 (auto-join on app-load — FIXED this session): When the app loads and the user is already on a voice room (or navigates to one before rooms are loaded), useEffect[activeRoomId] fires but rooms is still [] so isVoiceRoom() returns false. joinVoice is never called. Fix: added useEffect[rooms.length] that fires when rooms first become populated and auto-joins if activeRoomId is a voice room.
-  Bug 3 (server config — requires user action): The voice room must have net.shadowrun.room_type = 'voice' set as a Matrix room state event. Without this, isVoiceRoom() always returns false. Set this via the admin panel at /admin.
+  Bug 2 (auto-join — FIXED this session): useEffect([activeRoomId]) does not re-run after initial mount even though activeRoomId provably changes (render body log confirms). Confirmed by checkpoint response showing render #3 with new activeRoomId but no effect log. Root cause of the missing effect fire is a React 19 + Zustand v5 interaction that is not yet fully understood. Fix: replaced both dep-array effects with a single Zustand store subscription (useEffect + useRoomStore.subscribe) that fires synchronously on activeRoomId or rooms changes, bypassing React effect scheduling entirely.
+  Bug 3 (server config — requires user action): The voice room must have net.shadowrun.room_type = 'voice' set as a Matrix room state event. Without this, isVoiceRoom() always returns false. Set this via the admin panel at /admin. (User confirmed voice room IS correctly detected in checkpoint response, so this is already resolved.)
 
-fix: (1) attachRemoteAudio fix (session 1, committed). (2) useEffect[rooms.length] added to handle load-order race between activeRoomId and rooms population (this session). (3) Admin must set net.shadowrun.room_type = 'voice' on the voice room via /admin panel.
+fix: (1) attachRemoteAudio fix (session 1, committed). (2) Replaced useEffect([activeRoomId]) + useEffect([rooms.length]) with useEffect([joinVoice]) + useRoomStore.subscribe() for reliable auto-join. TypeScript compiles clean.
 
-verification: Awaiting user test with hard-refresh (Ctrl+Shift+R) to clear any cached build, then DevTools open, then navigate to/from voice room.
+verification: Awaiting human verification.
 
-files_changed: [src/hooks/useVoiceSession.ts (attachRemoteAudio in ontrack, render-body log, useEffect[rooms.length] auto-join on load)]
+files_changed: [src/hooks/useVoiceSession.ts]

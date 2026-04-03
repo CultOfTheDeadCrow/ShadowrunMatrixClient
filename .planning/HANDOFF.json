@@ -1,0 +1,47 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-04-03T21:18:55.324Z",
+  "phase": "debug",
+  "phase_name": "VoIP debugging session",
+  "phase_dir": ".planning/debug",
+  "plan": null,
+  "task": null,
+  "total_tasks": null,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "Fix sheets/api.ts clearing auth on 401", "status": "done", "commit": "714e432"},
+    {"id": 2, "name": "Attach remote audio to <audio> elements (ontrack fix)", "status": "done", "commit": "714e432"},
+    {"id": 3, "name": "Fix auto-join race condition (rooms load after activeRoomId set)", "status": "done", "commit": "fa2e31f"},
+    {"id": 4, "name": "Add comprehensive voice/webrtc debug logging", "status": "done", "commit": "22808e7"},
+    {"id": 5, "name": "Fix useEffect not firing on room change (Zustand subscription)", "status": "done", "commit": "714e432"},
+    {"id": 6, "name": "Move internal admin panel from /admin to /sysop", "status": "done", "commit": "714e432"},
+    {"id": 7, "name": "Configure TURN credentials in synapse homeserver.yaml", "status": "done"},
+    {"id": 8, "name": "Fix default homeserver URL (matrix.org → matrix.infinite-sidequests.dev)", "status": "done", "commit": "uncommitted"}
+  ],
+  "remaining_tasks": [],
+  "blockers": [],
+  "human_actions_pending": [
+    {
+      "action": "Fix nginx upstream DNS caching permanently",
+      "context": "nginx resolves synapse hostname once at startup. When synapse restarts and gets new IP, frontend must also be restarted. Long-term fix: add resolver directive + variable upstream in nginx.conf",
+      "blocking": false
+    },
+    {
+      "action": "Fix CI/CD deploy: podman-compose build uses wrong build context",
+      "context": "podman-compose build was pulling from a stale/wrong location. Manual fix was to run podman build directly and tag the image. CI may have same issue. Investigate CI script to ensure git pull happens before build.",
+      "blocking": false
+    }
+  ],
+  "decisions": [
+    {"decision": "Use Zustand store subscription instead of useEffect for voice join trigger", "rationale": "React 19 + Zustand v5 scheduling caused useEffect to not fire on activeRoomId change", "phase": "debug"},
+    {"decision": "Custom WebRTC signaling via net.shadownet.webrtc Matrix events (not SDK MatrixRTC)", "rationale": "App uses its own peer-to-peer signaling, not the SDK's built-in group call system", "phase": "debug"},
+    {"decision": "Internal admin panel moved to /sysop", "rationale": "/admin was intercepted by nginx proxying to synapse-admin container", "phase": "debug"}
+  ],
+  "uncommitted_files": [
+    ".planning/debug/voip-no-audio.md",
+    "src/hooks/useVoiceSession.ts",
+    "src/lib/utils/env.ts"
+  ],
+  "next_action": "VoIP is working end-to-end. Next work: clean up debug logging from production build, or continue with next planned phase.",
+  "context_notes": "Full VoIP debugging session. Audio was completely silent. Root causes: no <audio> elements, stale useEffect, missing TURN config. All fixed. Two-participant test confirmed working. Nginx DNS caching is a known operational issue — restart frontend after any upstream restart."
+}

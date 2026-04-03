@@ -436,34 +436,44 @@ export function useVoiceSession() {
     }
   }, [localUserId])
 
-  // Auto-join when activeRoomId changes to a voice room
+  // Auto-join when activeRoomId or rooms changes to a voice room.
+  //
+  // WHY useEffect + store.subscribe instead of useEffect([activeRoomId]):
+  // In testing, useEffect([activeRoomId]) does not re-run after the initial
+  // mount even though the render body confirms activeRoomId changes. This may
+  // be a React 19 / Zustand v5 batching or scheduling interaction. Using a
+  // Zustand subscription bypasses React's effect scheduling entirely — it fires
+  // synchronously in the same microtask as the state update.
+  //
+  // The subscription covers BOTH triggers:
+  //   1. User clicks a voice room (activeRoomId changes, rooms already loaded)
+  //   2. App loads with rooms not yet populated (rooms populate after activeRoomId set)
   useEffect(() => {
-    const store = useVoiceStore.getState()
-    console.log('[voice] useEffect[activeRoomId]:', activeRoomId, 'isVoiceRoom:', isVoiceRoom(activeRoomId ?? ''), 'isInSession:', store.isInSession)
-    if (!activeRoomId) return
-    if (!isVoiceRoom(activeRoomId)) return
-    if (store.isInSession) return  // already in a session
+    const tryJoin = (roomId: string | null, roomList: typeof rooms) => {
+      if (!roomId) return
+      const voiceRoom = roomList.find((r) => r.roomId === roomId && r.roomType === 'voice')
+      if (!voiceRoom) return
+      const store = useVoiceStore.getState()
+      if (store.isInSession) return
+      console.log('[voice] subscribe: activeRoomId changed →', roomId, '(voice room confirmed) — joining')
+      joinVoice(roomId)
+    }
 
-    joinVoice(activeRoomId)
+    // Run immediately on mount / re-mount to catch the case where
+    // activeRoomId and rooms are already both set (e.g. on hot-reload).
+    tryJoin(useRoomStore.getState().activeRoomId, useRoomStore.getState().rooms)
+
+    const unsub = useRoomStore.subscribe((state, prev) => {
+      const roomChanged = state.activeRoomId !== prev.activeRoomId
+      const roomsChanged = state.rooms !== prev.rooms
+      if (!roomChanged && !roomsChanged) return
+      console.log('[voice] subscribe: state changed — activeRoomId:', state.activeRoomId, 'roomsChanged:', roomsChanged)
+      tryJoin(state.activeRoomId, state.rooms)
+    })
+
+    return unsub
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRoomId])
-
-  // Auto-join when rooms first load while already on a voice room.
-  // Handles the case where the user is already on a voice room when the
-  // app loads — at that point activeRoomId is set but rooms is still [].
-  // When loadRooms() populates rooms (rooms.length goes 0 → N), this effect
-  // fires, sees that the active room is now classified as 'voice', and joins.
-  useEffect(() => {
-    if (rooms.length === 0) return  // rooms not loaded yet
-    const store = useVoiceStore.getState()
-    if (!activeRoomId) return
-    if (!isVoiceRoom(activeRoomId)) return
-    if (store.isInSession) return  // already in a session
-
-    console.log('[voice] useEffect[rooms.length]: rooms loaded, active room is voice — auto-joining', activeRoomId)
-    joinVoice(activeRoomId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rooms.length])
+  }, [joinVoice])
 
   return { disconnectVoice, toggleMute }
 }
