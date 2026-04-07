@@ -1,5 +1,5 @@
 # Stage 1: Build the Vite SPA
-FROM docker.io/node:20-alpine AS build
+FROM docker.io/node:22-alpine AS build
 
 WORKDIR /app
 
@@ -12,7 +12,7 @@ ENV VITE_HOMESERVER_URL=$VITE_HOMESERVER_URL
 ENV VITE_SHEET_SERVICE_URL=$VITE_SHEET_SERVICE_URL
 ENV VITE_GIT_COMMIT=$VITE_GIT_COMMIT
 
-COPY package*.json ./
+COPY package*.json .npmrc ./
 RUN npm ci
 
 COPY index.html ./
