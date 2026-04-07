@@ -26,7 +26,7 @@ export async function loginWithPassword(
     accessToken: loginResponse.access_token,
     userId: loginResponse.user_id,
     deviceId: loginResponse.device_id,
-    homeserverUrl: loginResponse.well_known?.['m.homeserver']?.base_url ?? homeserverUrl,
+    homeserverUrl: loginResponse.well_known?.['m.homeserver']?.base_url || homeserverUrl,
   }
 }
 

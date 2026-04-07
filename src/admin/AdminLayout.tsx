@@ -5,6 +5,7 @@ import { synapseAdminFetch } from './adminApi'
 import { useGlitchHover } from '@/hooks/useGlitchHover'
 import { RoomsPanel } from './RoomsPanel'
 import { UsersPanel } from './UsersPanel'
+import { env } from '@/lib/utils/env'
 import './admin.css'
 
 type AdminTab = 'rooms' | 'users'
@@ -75,6 +76,11 @@ export function AdminLayout() {
         ) : (
           <UsersPanel />
         )}
+      </div>
+
+      {/* Build info */}
+      <div style={{ padding: '0.5rem 1rem', opacity: 0.35, fontSize: '0.72rem', fontFamily: 'monospace' }}>
+        // BUILD: {env.gitCommit}
       </div>
     </div>
   )
