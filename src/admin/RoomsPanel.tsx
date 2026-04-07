@@ -23,6 +23,12 @@ interface SynapseRoomsResponse {
   next_batch?: string
 }
 
+interface AdminUser {
+  name: string
+  displayname: string | null
+  deactivated: boolean
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 async function fetchRoomType(roomId: string): Promise<RoomType> {
@@ -176,6 +182,93 @@ function CreateModal({
   )
 }
 
+// ── Add Member Modal ──────────────────────────────────────────────────────────
+
+interface AddMemberModalProps {
+  roomName: string
+  onConfirm: (userId: string) => void
+  onCancel: () => void
+  joining: boolean
+  joinError: string | null
+}
+
+function AddMemberModal({ roomName, onConfirm, onCancel, joining, joinError }: AddMemberModalProps) {
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [loadingUsers, setLoadingUsers] = useState(true)
+  const [selectedUserId, setSelectedUserId] = useState('')
+  const glitchConfirm = useGlitchHover(350)
+  const glitchCancel = useGlitchHover(350)
+
+  useEffect(() => {
+    async function fetchUsers() {
+      try {
+        const res = await synapseAdminFetch('/_synapse/admin/v2/users?from=0&limit=500&guests=false')
+        if (!res.ok) throw new Error()
+        const data = await res.json() as { users: AdminUser[] }
+        const active = data.users.filter(u => !u.deactivated)
+        setUsers(active)
+        if (active.length > 0) setSelectedUserId(active[0].name)
+      } finally {
+        setLoadingUsers(false)
+      }
+    }
+    void fetchUsers()
+  }, [])
+
+  return ReactDOM.createPortal(
+    <div className="admin-modal-overlay">
+      <div className="admin-modal">
+        <div className="admin-modal-title">// ADD MEMBER TO ROOM</div>
+        <div className="admin-modal-body">
+          <p style={{ marginBottom: '0.75rem', opacity: 0.7 }}>{roomName}</p>
+          <div className="admin-field-label">USER</div>
+          {loadingUsers ? (
+            <div style={{ opacity: 0.5 }}>// loading users...</div>
+          ) : (
+            <select
+              className="admin-select"
+              value={selectedUserId}
+              onChange={e => setSelectedUserId(e.target.value)}
+              disabled={joining}
+              style={{ width: '100%' }}
+            >
+              {users.map(u => (
+                <option key={u.name} value={u.name}>
+                  {u.displayname ? `${u.displayname} (${u.name})` : u.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {joinError && (
+            <div className="admin-modal-warning" style={{ marginTop: '0.75rem' }}>
+              {joinError}
+            </div>
+          )}
+        </div>
+        <div className="admin-modal-actions">
+          <button
+            className="admin-btn"
+            onClick={onCancel}
+            disabled={joining}
+            {...glitchCancel}
+          >
+            [CANCEL]
+          </button>
+          <button
+            className="admin-btn admin-btn--primary"
+            onClick={() => onConfirm(selectedUserId)}
+            disabled={joining || loadingUsers || !selectedUserId}
+            {...glitchConfirm}
+          >
+            {joining ? '[JOINING...]' : '[JOIN]'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
 // ── RoomsPanel ────────────────────────────────────────────────────────────────
 
 export function RoomsPanel() {
@@ -194,6 +287,11 @@ export function RoomsPanel() {
   const [createType, setCreateType] = useState<RoomType>('text')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+
+  // Add member state
+  const [addMemberTarget, setAddMemberTarget] = useState<{ roomId: string; name: string } | null>(null)
+  const [joining, setJoining] = useState(false)
+  const [joinError, setJoinError] = useState<string | null>(null)
 
   // Row-level type change errors keyed by room_id
   const [typeErrors, setTypeErrors] = useState<Record<string, string>>({})
@@ -363,6 +461,29 @@ export function RoomsPanel() {
     }
   }
 
+  async function handleAddMember(userId: string) {
+    if (!addMemberTarget) return
+    setJoining(true)
+    setJoinError(null)
+    try {
+      const res = await synapseAdminFetch(
+        `/_synapse/admin/v1/join/${encodeURIComponent(addMemberTarget.roomId)}`,
+        { method: 'POST', body: JSON.stringify({ user_id: userId }) }
+      )
+      if (!res.ok) {
+        const body = await res.text()
+        throw new Error(`Join failed (${res.status}): ${body}`)
+      }
+      // Reload to reflect updated member count
+      await loadRooms()
+      setAddMemberTarget(null)
+    } catch (err) {
+      setJoinError(err instanceof Error ? err.message : 'Join failed')
+    } finally {
+      setJoining(false)
+    }
+  }
+
   function openDeleteModal(roomId: string, name: string) {
     setDeleteTarget({ roomId, name })
     setDeleteError(null)
@@ -435,6 +556,10 @@ export function RoomsPanel() {
                 typeError={typeErrors[room.room_id] ?? null}
                 onTypeChange={handleTypeChange}
                 onDelete={() => openDeleteModal(room.room_id, room.name ?? '(unnamed)')}
+                onAddMember={() => {
+                  setJoinError(null)
+                  setAddMemberTarget({ roomId: room.room_id, name: room.name ?? '(unnamed)' })
+                }}
               />
             ))}
           </tbody>
@@ -465,6 +590,21 @@ export function RoomsPanel() {
           onCancel={closeCreateModal}
         />
       )}
+
+      {/* Add member modal */}
+      {addMemberTarget && (
+        <AddMemberModal
+          roomName={addMemberTarget.name}
+          joining={joining}
+          joinError={joinError}
+          onConfirm={userId => void handleAddMember(userId)}
+          onCancel={() => {
+            if (joining) return
+            setAddMemberTarget(null)
+            setJoinError(null)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -476,10 +616,12 @@ interface RoomRowProps {
   typeError: string | null
   onTypeChange: (roomId: string, newType: RoomType) => void
   onDelete: () => void
+  onAddMember: () => void
 }
 
-function RoomRow({ room, typeError, onTypeChange, onDelete }: RoomRowProps) {
+function RoomRow({ room, typeError, onTypeChange, onDelete, onAddMember }: RoomRowProps) {
   const glitchDelete = useGlitchHover(350)
+  const glitchAdd = useGlitchHover(350)
 
   return (
     <tr>
@@ -506,7 +648,14 @@ function RoomRow({ room, typeError, onTypeChange, onDelete }: RoomRowProps) {
         )}
       </td>
       <td>{room.num_joined_members}</td>
-      <td>
+      <td style={{ display: 'flex', gap: '0.5rem' }}>
+        <button
+          className="admin-btn admin-btn--primary"
+          onClick={onAddMember}
+          {...glitchAdd}
+        >
+          [+MEMBER]
+        </button>
         <button
           className="admin-btn admin-btn--danger"
           onClick={onDelete}
