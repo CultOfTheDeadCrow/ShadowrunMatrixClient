@@ -34,4 +34,4 @@ jobs:
             cd /home/deadshot/matrix-server/ShadowrunMatrixClient
             git pull --ff-only
             podman compose build --build-arg VITE_GIT_COMMIT=$(git rev-parse --short HEAD)
-            podman compose up -d --remove-orphans
+            podman compose up -d --remove-orphans --force-recreate
