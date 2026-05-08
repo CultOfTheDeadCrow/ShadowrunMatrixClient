@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-03-09)
 Phase: 16 (not yet planned)
 Plan: —
 Status: Roadmap created, awaiting plan-phase
-Last activity: 2026-03-13 - Completed quick task 7: fix synapse-admin nginx routing (prefix location, 301 redirect, depends_on)
+Last activity: 2026-05-08 — Completed quick task 260508-bsy: Hetzner server update + docker restart script
 
 Progress: [░░░░░░░░░░] 0% (v1.3)
 
@@ -154,6 +154,7 @@ None.
 | 260330-i5u | fix voice chat by adding coturn TURN server — coturn compose service, turnserver.conf, homeserver.yaml.template TURN config, WebRTC TURN credential fetch from Synapse | 2026-03-30 | 7d30de2 | [260330-i5u-fix-voice-chat-by-adding-coturn-turn-ser](./quick/260330-i5u-fix-voice-chat-by-adding-coturn-turn-ser/) |
 | 260402-c7k | dependency updates — 11 packages updated atomically (4 major: vite 8, TypeScript 6, jsdom 29, @vitejs/plugin-react 6); all 150 tests green | 2026-04-02 | 514a02f | [260402-c7k-dependency-updates-step-by-step-with-tes](./quick/260402-c7k-dependency-updates-step-by-step-with-tes/) |
 | 260402-dn8 | fix 9 Dependabot security alerts via npm overrides — flatted 3.4.2, undici 7.24.7, picomatch 4.0.4; 0 vulnerabilities, 150 tests green | 2026-04-02 | 55eca70 | [260402-dn8-fix-dependabot-security-alerts-via-npm-o](./quick/260402-dn8-fix-dependabot-security-alerts-via-npm-o/) |
+| 260508-bsy | Hetzner server update + docker restart script | 2026-05-08 | 14654a3 | [260508-bsy-i-need-a-script-for-my-hetzner-server-wh](./quick/260508-bsy-i-need-a-script-for-my-hetzner-server-wh/) |
 
 ## Session Continuity
 
