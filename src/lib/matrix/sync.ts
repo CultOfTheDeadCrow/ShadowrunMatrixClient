@@ -21,20 +21,25 @@ function mapSyncState(state: SyncState): SyncStatus {
   }
 }
 
+// WR-03: startSync returns the handler so callers can use targeted off() removal
+// instead of removeAllListeners(), which would strip SDK-internal listeners.
 export function startSync(
   client: MatrixClient,
   onStateChange: (state: SyncStatus) => void
-): void {
-  // Register sync state listener
-  client.on(ClientEvent.Sync, (state: SyncState) => {
+): (state: SyncState) => void {
+  const handler = (state: SyncState) => {
     const syncStatus = mapSyncState(state)
     onStateChange(syncStatus)
-  })
+  }
 
-  // Start the client
+  client.on(ClientEvent.Sync, handler)
   client.startClient({ initialSyncLimit: 10 })
+
+  return handler
 }
 
-export function stopSync(client: MatrixClient): void {
+// WR-03: Accept the handler returned by startSync for targeted removal.
+export function stopSync(client: MatrixClient, handler: (state: SyncState) => void): void {
+  client.off(ClientEvent.Sync, handler)
   client.stopClient()
 }
