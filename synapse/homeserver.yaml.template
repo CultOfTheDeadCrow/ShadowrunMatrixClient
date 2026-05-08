@@ -30,6 +30,11 @@ database:
   name: psycopg2
   args:
     user: synapse
+    # WR-12: Replace YOUR_PG_PASSWORD with the actual password when populating this file.
+    # SECURITY WARNING: The populated homeserver.yaml contains the Postgres password in
+    # plaintext inside the synapse_data Docker volume. Never commit the populated file
+    # (synapse/homeserver.yaml is in .gitignore). Ensure the Docker volume is stored on
+    # encrypted storage in production (see DEPLOY.md).
     password: "YOUR_PG_PASSWORD"
     database: synapse
     host: postgres
