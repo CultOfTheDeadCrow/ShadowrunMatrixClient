@@ -36,6 +36,11 @@ fi
 # ── Step 1: OS package update ──────────────────────────────────────────────
 section "OS Package Update"
 apt-get update -qq
+# WR-02: Run a dry-run first and log the pending changes before applying.
+# This provides an audit trail and surfaces unexpected upgrades (e.g. kernel,
+# libc) before they are applied non-interactively.
+printf 'Packages to be upgraded (dry-run):\n'
+DEBIAN_FRONTEND=noninteractive apt-get upgrade --dry-run -y 2>&1 | grep "^Inst" || true
 DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
 apt-get autoremove -y
 apt-get autoclean -y
