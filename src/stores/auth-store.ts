@@ -64,7 +64,9 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'shadowrun-auth-storage',
-      storage: createJSONStorage(() => localStorage),
+      // CR-04: Use sessionStorage so the access token is cleared when the browser
+      // tab/window is closed, rather than persisting indefinitely in localStorage.
+      storage: createJSONStorage(() => sessionStorage),
       partialize: (state) => ({
         accessToken: state.accessToken,
         userId: state.userId,
