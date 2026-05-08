@@ -49,8 +49,12 @@ export function AppLayout() {
     if (client) {
       await logoutFromMatrix(client)
     }
-    clearAuth()
+    // WR-14: Reset connection state BEFORE clearAuth so isInitialSync returns to
+    // true atomically with isAuthenticated becoming false. Without this ordering,
+    // there is a one-render window where isAuthenticated=false but isInitialSync=false,
+    // which hits the AppLayout branch in App.tsx before the auth check can prevent it.
     resetConnection()
+    clearAuth()
     resetRooms()
     resetForum()
     resetVoice()

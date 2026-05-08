@@ -174,16 +174,18 @@ export const useMessageStore = create<MessageState>((set, get) => ({
   },
 
   retryMessage: async (roomId: string, tempId: string) => {
-    const state = get()
-    const currentMessages = state.messagesByRoom[roomId] || []
-    const failedMessage = currentMessages.find((m) => m.id === tempId)
+    // WR-07: Read failedMessage body once via get() (needed before the async send),
+    // but all state mutations use the functional updater form set((state) => ...)
+    // so they always read the latest state rather than a stale closure snapshot.
+    const failedMessage = get().messagesByRoom[roomId]?.find((m) => m.id === tempId)
 
     if (!failedMessage) {
       throw new Error('Message not found')
     }
 
-    // Reset to sending state
+    // Reset to sending state — functional updater reads live state
     set((state) => {
+      const currentMessages = state.messagesByRoom[roomId] || []
       const updatedMessages = currentMessages.map((msg) =>
         msg.id === tempId
           ? {

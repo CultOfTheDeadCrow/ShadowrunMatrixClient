@@ -24,8 +24,14 @@ function isThreadRoot(event: MatrixEvent): boolean {
   if (!relatesTo) return true
 
   const relType = relatesTo.rel_type
-  // Exclude thread replies and in-reply-to events
-  if (relType === 'm.thread' || relType === 'm.in_reply_to') return false
+  // CR-07: Exclude thread replies, in-reply-to events, AND edits (m.replace).
+  // Without excluding m.replace, an edit to a root message creates a duplicate
+  // thread entry in the forum view.
+  if (
+    relType === 'm.thread' ||
+    relType === 'm.in_reply_to' ||
+    relType === 'm.replace'
+  ) return false
 
   return true
 }

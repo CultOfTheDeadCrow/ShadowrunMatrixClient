@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface TabMessage {
   type: 'TAB_ACTIVE' | 'TAB_CLOSED'
@@ -8,6 +8,10 @@ interface TabMessage {
 
 export function useMultiTabDetection(userId: string | null) {
   const [isDuplicate, setIsDuplicate] = useState(false)
+  // WR-08: Track all known active duplicate tab IDs in a Set so that closing
+  // one of three tabs does not unblock the remaining two. A single boolean
+  // only tracks the last duplicate signal, not every concurrent duplicate.
+  const activeDuplicateIds = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     // Check if BroadcastChannel is available
@@ -28,22 +32,24 @@ export function useMultiTabDetection(userId: string | null) {
     const handleMessage = (event: MessageEvent<TabMessage>) => {
       const message = event.data
 
-      // Check if another tab is active with same userId but different tabId
+      // Track a new active tab for the same user
       if (
         message.type === 'TAB_ACTIVE' &&
         message.userId === userId &&
         message.tabId !== tabId
       ) {
+        activeDuplicateIds.current.add(message.tabId)
         setIsDuplicate(true)
       }
 
-      // If the other tab closed, we're no longer duplicate
+      // Remove the closed tab; only clear duplicate state when NO other tabs remain
       if (
         message.type === 'TAB_CLOSED' &&
         message.userId === userId &&
         message.tabId !== tabId
       ) {
-        setIsDuplicate(false)
+        activeDuplicateIds.current.delete(message.tabId)
+        setIsDuplicate(activeDuplicateIds.current.size > 0)
       }
     }
 
@@ -65,6 +71,8 @@ export function useMultiTabDetection(userId: string | null) {
       } as TabMessage)
       channel.removeEventListener('message', handleMessage)
       channel.close()
+      // Clear the ref so a re-mount starts fresh
+      activeDuplicateIds.current.clear()
     }
   }, [userId])
 

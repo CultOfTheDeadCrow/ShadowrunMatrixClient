@@ -179,11 +179,17 @@ export function closePeer(userId: string): void {
 
 /**
  * Close all peer connections. Call on disconnect or logout.
+ * WR-09: Snapshot entries and clear the map BEFORE calling pc.close() on each.
+ * pc.close() can fire onconnectionstatechange synchronously in some browsers,
+ * which calls onConnectionFailed -> closePeer -> peerConnections.delete() again.
+ * Clearing first prevents those re-entrant calls from triggering redundant
+ * store mutations and makes iteration safe regardless of browser timing.
  */
 export function closeAllPeers(): void {
-  for (const [userId, pc] of peerConnections) {
+  const entries = Array.from(peerConnections.entries())
+  peerConnections.clear()
+  for (const [, pc] of entries) {
     pc.close()
-    peerConnections.delete(userId)
   }
 }
 

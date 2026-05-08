@@ -2,7 +2,9 @@
 set -euo pipefail
 
 BASE_URL="${SHEET_SERVICE_URL:-http://localhost:8080}"
-COUCH_URL="${COUCHDB_URL:-http://admin:shadowrun-dev-couch@localhost:5984}"
+# CR-01: No hardcoded default with embedded credentials.
+# Set COUCHDB_URL in your environment before running: export COUCHDB_URL=http://admin:pw@localhost:5984
+COUCH_URL="${COUCHDB_URL:?COUCHDB_URL must be set (e.g. export COUCHDB_URL=http://admin:pw@localhost:5984)}"
 PASS=0
 FAIL=0
 

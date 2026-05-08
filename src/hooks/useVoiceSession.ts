@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react'
+import { useRef, useCallback } from 'react'
 import { RoomEvent } from 'matrix-js-sdk'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { useVoiceStore } from '@/stores/voice-store'
@@ -51,7 +51,7 @@ async function fetchTurnCredentials(): Promise<RTCIceServer[] | null> {
 }
 
 export function useVoiceSession() {
-  const { activeRoomId, rooms } = useRoomStore()
+  const { rooms } = useRoomStore()
   const { userId: localUserId } = useAuthStore()
 
   // Render-body diagnostic — fires on every render regardless of DevTools open/close timing.
@@ -304,7 +304,11 @@ export function useVoiceSession() {
 
       // Start Matrix signaling listener
       const listener = (event: unknown, room: unknown) => {
-        const e = event as { getType: () => string; getSender: () => string; getContent: () => VoiceSignal }
+        const e = event as {
+          getType: () => string
+          getSender: () => string | null
+          getContent: () => VoiceSignal
+        }
         const r = room as { roomId?: string } | null
         if (r?.roomId !== roomId) return
         if (e.getType() !== SIGNAL_EVENT_TYPE) return
@@ -313,6 +317,13 @@ export function useVoiceSession() {
 
         const signal = e.getContent() as VoiceSignal
         console.log('[voice] listener: received', signal.type, 'from', sender, 'to', signal.to, '(room:', r?.roomId, ')')
+
+        // CR-06: Reject signals where the claimed sender in the payload does not
+        // match the Matrix event's actual sender. Without this check, any room
+        // member could spoof signal.from to hijack another user's peer connection.
+        if (signal.from !== e.getSender()) return
+
+
         // Handle broadcast signals (to === '*') OR signals addressed directly to us
         if (signal.to !== '*' && signal.to !== localUserId) {
           console.log('[voice] listener: ignoring — signal addressed to', signal.to, 'not us (', localUserId, ')')
@@ -437,17 +448,9 @@ export function useVoiceSession() {
   }, [localUserId])
 
   // Auto-join when activeRoomId or rooms changes to a voice room.
-  //
-  // WHY useEffect + store.subscribe instead of useEffect([activeRoomId]):
-  // In testing, useEffect([activeRoomId]) does not re-run after the initial
-  // mount even though the render body confirms activeRoomId changes. This may
-  // be a React 19 / Zustand v5 batching or scheduling interaction. Using a
-  // Zustand subscription bypasses React's effect scheduling entirely — it fires
-  // synchronously in the same microtask as the state update.
-  //
-  // The subscription covers BOTH triggers:
-  //   1. User clicks a voice room (activeRoomId changes, rooms already loaded)
-  //   2. App loads with rooms not yet populated (rooms populate after activeRoomId set)
+  // Uses store.subscribe (not useEffect([activeRoomId])) to work around a
+  // React 19 / Zustand v5 scheduling issue where the effect did not re-run
+  // on activeRoomId changes after initial mount.
   useEffect(() => {
     const tryJoin = (roomId: string | null, roomList: typeof rooms) => {
       if (!roomId) return
@@ -459,8 +462,6 @@ export function useVoiceSession() {
       joinVoice(roomId)
     }
 
-    // Run immediately on mount / re-mount to catch the case where
-    // activeRoomId and rooms are already both set (e.g. on hot-reload).
     tryJoin(useRoomStore.getState().activeRoomId, useRoomStore.getState().rooms)
 
     const unsub = useRoomStore.subscribe((state, prev) => {
@@ -475,5 +476,5 @@ export function useVoiceSession() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joinVoice])
 
-  return { disconnectVoice, toggleMute }
+  return { joinVoice, disconnectVoice, toggleMute, isVoiceRoom }
 }

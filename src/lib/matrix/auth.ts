@@ -11,22 +11,30 @@ export async function loginWithPassword(
   // Create temporary client for authentication
   const tempClient = sdk.createClient({ baseUrl: homeserverUrl })
 
-  // Perform login
-  const loginResponse = await tempClient.loginRequest({
-    type: 'm.login.password',
-    identifier: {
-      type: 'm.id.user',
-      user: username,
-    },
-    password,
-  })
+  try {
+    // Perform login
+    const loginResponse = await tempClient.loginRequest({
+      type: 'm.login.password',
+      identifier: {
+        type: 'm.id.user',
+        user: username,
+      },
+      password,
+    })
 
-  // Extract session data
-  return {
-    accessToken: loginResponse.access_token,
-    userId: loginResponse.user_id,
-    deviceId: loginResponse.device_id,
-    homeserverUrl: loginResponse.well_known?.['m.homeserver']?.base_url || homeserverUrl,
+    // WR-13: Do not use the homeserver URL from well_known — it is server-provided
+    // and could redirect the client to an attacker-controlled homeserver. Always use
+    // the URL the user explicitly entered.
+    return {
+      accessToken: loginResponse.access_token,
+      userId: loginResponse.user_id,
+      deviceId: loginResponse.device_id,
+      homeserverUrl,
+    }
+  } finally {
+    // WR-04: Always stop the temporary client so it does not leak resources
+    // (timers, open connections) after login completes or fails.
+    tempClient.stopClient()
   }
 }
 

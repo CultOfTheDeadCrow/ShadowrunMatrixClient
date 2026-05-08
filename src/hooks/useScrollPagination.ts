@@ -1,7 +1,8 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { useMessageStore } from '@/stores/message-store'
-import type { DisplayMessage, MatrixEvent, Room } from 'matrix-js-sdk'
+import type { MatrixEvent, Room } from 'matrix-js-sdk'
+import type { DisplayMessage } from '@/types/matrix'
 
 /**
  * Hook for scroll-triggered backward pagination with position preservation

@@ -10,6 +10,7 @@
   "dependencies": {
     "cors": "^2.x",
     "express": "^5.x",
+    "lru-cache": "^11.x",
     "nano": "^11.x"
   },
   "devDependencies": {

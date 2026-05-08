@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MatrixClient } from 'matrix-js-sdk'
+import type { MatrixClient, SyncState } from 'matrix-js-sdk'
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectionStore } from '@/stores/connection-store'
 import { createMatrixClient, destroyMatrixClient } from '@/lib/matrix/client'
@@ -11,6 +11,7 @@ export function useMatrixClient() {
   const isReadyRef = useRef(false)
 
   const { accessToken, userId, deviceId, homeserverUrl } = useAuthStore()
+  // WR-03: include setSyncState in deps so the effect always uses the current reference.
   const { setSyncState } = useConnectionStore()
 
   useEffect(() => {
@@ -30,7 +31,8 @@ export function useMatrixClient() {
       homeserverUrl,
     })
 
-    startSync(matrixClient, (state) => {
+    // WR-03: startSync returns the handler for targeted removal on cleanup.
+    const syncHandler: (state: SyncState) => void = startSync(matrixClient, (state) => {
       setSyncState(state)
 
       // Mark as ready once we complete initial sync.
@@ -46,13 +48,13 @@ export function useMatrixClient() {
 
     // Cleanup on unmount or credential change
     return () => {
-      stopSync(matrixClient)
+      stopSync(matrixClient, syncHandler)
       destroyMatrixClient()
       setClient(null)
       setIsReady(false)
       isReadyRef.current = false
     }
-  }, [accessToken, userId, deviceId, homeserverUrl])
+  }, [accessToken, userId, deviceId, homeserverUrl, setSyncState])
 
   return { client, isReady }
 }
