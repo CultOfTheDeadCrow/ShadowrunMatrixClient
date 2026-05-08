@@ -158,10 +158,10 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-04-02T07:52:01.467Z
-Stopped at: Completed quick-260402-dn8 (fixed 9 Dependabot security alerts via npm overrides — flatted, undici, picomatch)
+Last session: 2026-05-08
+Stopped at: Session resumed — all milestones complete, added Hetzner update script (quick-260508-bsy)
 Resume file: None
-Next action: `/gsd:plan-phase 16`
+Next action: `/gsd-new-milestone` to start v1.4, or continue ad-hoc quick tasks
 
 ---
 *Last updated: 2026-04-02 - Completed quick task 260402-dn8: fix 9 Dependabot security alerts via npm overrides (flatted, undici, picomatch)*
