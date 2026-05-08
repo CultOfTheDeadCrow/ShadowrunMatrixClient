@@ -25,6 +25,14 @@ done
 
 cd "$PROJECT_DIR"
 
+# ── Logrotate config (idempotent install) ──────────────────────────────────
+LOGROTATE_DEST="/etc/logrotate.d/server-update"
+LOGROTATE_SRC="$SCRIPT_DIR/server-update.logrotate"
+if [ ! -f "$LOGROTATE_DEST" ] && [ -f "$LOGROTATE_SRC" ]; then
+    cp "$LOGROTATE_SRC" "$LOGROTATE_DEST"
+    printf 'Installed logrotate config at %s\n' "$LOGROTATE_DEST"
+fi
+
 # ── Step 1: OS package update ──────────────────────────────────────────────
 section "OS Package Update"
 apt-get update -qq
