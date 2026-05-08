@@ -14,7 +14,9 @@ COUCH_PORT=5984
 SHEET_NAME="shadowrun-sheet-service"
 SHEET_IMAGE="localhost/shadowrun-sheet-service:latest"
 SHEET_PORT=8080
-COUCHDB_PASSWORD="${COUCHDB_PASSWORD:-shadowrun-dev-couch}"
+# CR-01: No hardcoded default. Export COUCHDB_PASSWORD before running this script.
+# Example: export COUCHDB_PASSWORD=my-dev-password
+COUCHDB_PASSWORD="${COUCHDB_PASSWORD:?COUCHDB_PASSWORD must be set (e.g. export COUCHDB_PASSWORD=my-dev-password)}"
 
 usage() {
   echo "Usage: $0 {dev|start|stop|reset|register|logs [synapse|couchdb|sheet]|status}"
