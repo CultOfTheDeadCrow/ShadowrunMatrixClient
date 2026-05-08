@@ -17,17 +17,23 @@ export function ForumView({ roomId }: ForumViewProps) {
   const [showNewThread, setShowNewThread] = useState(false)
   const [threadTitle, setThreadTitle] = useState('')
   const [threadBody, setThreadBody] = useState('')
+  // WR-11: Guard against duplicate submissions while the first send is in flight.
+  const [posting, setPosting] = useState(false)
 
   // Ref to call ThreadList.refresh() after posting without remounting the component
   const threadListRef = useRef<ThreadListHandle>(null)
 
   const handlePostThread = async () => {
+    // WR-11: Bail out early if a post is already in flight.
+    if (posting) return
+
     const body = threadTitle.trim()
       ? `${threadTitle.trim()}\n${threadBody}`
       : threadBody
 
     if (!body.trim()) return
 
+    setPosting(true)
     try {
       await sendNewThread(roomId, body, threadTitle.trim() || undefined)
       setThreadTitle('')
@@ -38,6 +44,8 @@ export function ForumView({ roomId }: ForumViewProps) {
       await threadListRef.current?.refresh()
     } catch (err) {
       console.error('[ForumView] Failed to send new thread:', err)
+    } finally {
+      setPosting(false)
     }
   }
 
@@ -82,10 +90,14 @@ export function ForumView({ roomId }: ForumViewProps) {
             onChange={(e) => setThreadBody(e.target.value)}
           />
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button className="new-thread-submit" onClick={handlePostThread}>
-              [POST THREAD]
+            <button
+              className="new-thread-submit"
+              onClick={handlePostThread}
+              disabled={posting}
+            >
+              {posting ? '[POSTING...]' : '[POST THREAD]'}
             </button>
-            <button className="new-thread-btn" onClick={handleCancelNewThread}>
+            <button className="new-thread-btn" onClick={handleCancelNewThread} disabled={posting}>
               [CANCEL]
             </button>
           </div>
