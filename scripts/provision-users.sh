@@ -13,11 +13,13 @@ while IFS=: read -r username password; do
     ''|\#*) continue ;;
   esac
   echo "Provisioning user: $username"
-  podman compose exec synapse register_new_matrix_user \
+  # WR-01: Pass password via stdin (-p -) rather than as a CLI argument to avoid
+  # exposure in ps(1) output and shell history.
+  printf '%s' "$password" | podman compose exec -T synapse register_new_matrix_user \
     --config /data/homeserver.yaml \
     --user "$username" \
-    --password "$password" \
-    --no-admin
+    --no-admin \
+    -p -
 done < "$USERS_FILE"
 
 echo "Done."
