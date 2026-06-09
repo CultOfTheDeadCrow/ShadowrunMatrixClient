@@ -278,6 +278,7 @@ export function MessageComposer({ onSend, roomId }: MessageComposerProps) {
         <textarea
           ref={textareaRef}
           className="composer-input"
+          data-testid="composer-input"
           value={text}
           onChange={handleChange}
           onKeyDown={handleKeyDown}

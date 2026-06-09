@@ -6,6 +6,7 @@ interface LoginPromptProps {
   onSubmit: (value: string) => void
   disabled?: boolean
   defaultValue?: string
+  testId?: string
 }
 
 export function LoginPrompt({
@@ -14,6 +15,7 @@ export function LoginPrompt({
   onSubmit,
   disabled = false,
   defaultValue = '',
+  testId,
 }: LoginPromptProps) {
   const [value, setValue] = useState(defaultValue)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -37,6 +39,7 @@ export function LoginPrompt({
       <input
         ref={inputRef}
         className="terminal-input"
+        data-testid={testId}
         type={type}
         value={value}
         onChange={(e) => setValue(e.target.value)}

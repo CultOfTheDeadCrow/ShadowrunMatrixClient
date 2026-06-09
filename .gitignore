@@ -25,3 +25,10 @@ dist-ssr
 
 # Environment
 .env
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+.last-run.json

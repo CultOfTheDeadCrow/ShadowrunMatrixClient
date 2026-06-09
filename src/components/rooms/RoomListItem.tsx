@@ -65,6 +65,8 @@ export function RoomListItem({ room, isActive, onClick }: RoomListItemProps) {
   return (
     <div
       className={`room-list-item ${isActive ? 'room-list-item--active' : ''} ${hasUnread ? 'has-unread' : ''}`}
+      data-testid="room-list-item"
+      data-room-name={room.name}
       onClick={() => {
         useForumStore.getState().clearActiveThread()
         onClick()

@@ -186,7 +186,7 @@ export function LoginScreen() {
         {/* Username prompt */}
         {step === 'username' && (
           <div>
-            <LoginPrompt label="USERNAME" onSubmit={handleUsernameSubmit} />
+            <LoginPrompt label="USERNAME" onSubmit={handleUsernameSubmit} testId="login-username" />
             <div style={{ marginTop: '1rem' }}>
               <button
                 onClick={() => setShowAdvanced(!showAdvanced)}
@@ -225,7 +225,7 @@ export function LoginScreen() {
         {/* Password prompt */}
         {step === 'password' && (
           <div>
-            <LoginPrompt label="PASSWORD" type="password" onSubmit={handlePasswordSubmit} />
+            <LoginPrompt label="PASSWORD" type="password" onSubmit={handlePasswordSubmit} testId="login-password" />
             <div style={{ marginTop: '1rem' }}>
               <button
                 onClick={() => setShowAdvanced(!showAdvanced)}
