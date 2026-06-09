@@ -90,23 +90,32 @@ export async function login(
   username: string,
   password: string
 ): Promise<Session> {
-  const res = await fetch(`${CS}/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      type: 'm.login.password',
-      identifier: { type: 'm.id.user', user: username },
-      password,
-    }),
-  })
+  // Retry up to 5 times, honouring Synapse's retry_after_ms on 429.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const res = await fetch(`${CS}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'm.login.password',
+        identifier: { type: 'm.id.user', user: username },
+        password,
+      }),
+    })
 
-  if (res.status !== 200) {
+    if (res.status === 200) return toSession(await readJson(res))
+
+    if (res.status === 429) {
+      const body = await readJson(res)
+      const retryMs: number = body.retry_after_ms ?? 5000
+      await sleep(retryMs + 200)
+      continue
+    }
+
     throw new Error(
       `login failed for ${username}: ${res.status} ${await res.text()}`
     )
   }
-
-  return toSession(await readJson(res))
+  throw new Error(`login for ${username} failed after retries`)
 }
 
 function toSession(body: any): Session {
@@ -199,6 +208,43 @@ function authHeaders(session: Session): Record<string, string> {
 function cryptoRandom(): string {
   // Node 20+ exposes Web Crypto globally.
   return globalThis.crypto.randomUUID()
+}
+
+/** Set a room state event. Idempotent — sending same content twice is fine. */
+export async function setStateEvent(
+  session: Session,
+  roomId: string,
+  eventType: string,
+  content: Record<string, unknown>,
+  stateKey = ''
+): Promise<void> {
+  const res = await fetch(
+    `${CS}/rooms/${encodeURIComponent(roomId)}/state/${encodeURIComponent(eventType)}/${encodeURIComponent(stateKey)}`,
+    { method: 'PUT', headers: authHeaders(session), body: JSON.stringify(content) }
+  )
+  if (res.status !== 200) {
+    throw new Error(`setStateEvent(${eventType}) failed: ${res.status} ${await res.text()}`)
+  }
+}
+
+/** Seed a character sheet via the sheet-service PUT endpoint. */
+export async function seedCharacterSheet(
+  session: Session,
+  sheetServiceUrl: string,
+  userId: string,
+  sheet: unknown
+): Promise<void> {
+  const res = await fetch(`${sheetServiceUrl}/sheets/${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${session.accessToken}`,
+    },
+    body: JSON.stringify(sheet),
+  })
+  if (!res.ok) {
+    throw new Error(`seedCharacterSheet failed: ${res.status} ${await res.text()}`)
+  }
 }
 
 /** Poll the CS versions endpoint until the homeserver answers or the deadline passes. */

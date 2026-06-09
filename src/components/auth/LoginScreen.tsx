@@ -275,7 +275,7 @@ export function LoginScreen() {
         {/* Error state */}
         {step === 'error' && error && (
           <div style={{ marginTop: '1rem' }}>
-            <p className="terminal-error">{error}</p>
+            <p className="terminal-error" data-testid="login-error">{error}</p>
             {error.includes('Manual retry') && (
               <button
                 onClick={handleManualRetry}

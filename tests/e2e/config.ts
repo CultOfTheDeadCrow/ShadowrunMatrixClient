@@ -6,6 +6,9 @@
 export const HOMESERVER_URL =
   process.env.E2E_HOMESERVER_URL ?? 'http://localhost:8008'
 
+export const SHEET_SERVICE_URL =
+  process.env.E2E_SHEET_SERVICE_URL ?? 'http://localhost:8080'
+
 /** Synapse server_name configured by dev-server.sh (SYNAPSE_SERVER_NAME=localhost). */
 export const SERVER_NAME = process.env.E2E_SERVER_NAME ?? 'localhost'
 
@@ -26,6 +29,12 @@ export const USERS = {
   /** Room creator; gets power level 100 and acts as GM in seeded rooms. */
   gm: user('e2e-gm', 'shadowrun-e2e-pass'),
 } satisfies Record<string, TestUser>
+
+export const FORUM_ROOM = {
+  aliasLocalpart: 'e2e-forum',
+  alias: `#e2e-forum:${SERVER_NAME}`,
+  name: 'SMOKE-FORUM-CHANNEL',
+}
 
 export const SMOKE_ROOM = {
   /** Local part of the room alias (#e2e-smoke:localhost). */

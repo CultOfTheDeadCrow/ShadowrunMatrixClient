@@ -104,14 +104,14 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
       <div className="forum-view">
         <div className="forum-header">
           <span className="forum-header-title">{roomId}</span>
-          <button className="new-thread-btn" onClick={onNewThread}>
+          <button className="new-thread-btn" data-testid="new-thread-btn" onClick={onNewThread}>
             [NEW THREAD]
           </button>
         </div>
         {threads.length === 0 ? (
           <div className="thread-list-empty">// no threads yet</div>
         ) : (
-          <div className="thread-list">
+          <div className="thread-list" data-testid="thread-list">
             {threads.map((summary) => (
               <ThreadListItem
                 key={summary.threadId}
