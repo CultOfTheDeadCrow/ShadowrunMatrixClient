@@ -22,6 +22,8 @@ export function ThreadListItem({ summary, isUnread, onClick }: ThreadListItemPro
   return (
     <div
       className={`thread-list-item${isUnread ? ' thread-list-item--unread' : ''}`}
+      data-testid="thread-list-item"
+      data-thread-title={summary.title}
       onClick={onClick}
       {...glitch}
     >

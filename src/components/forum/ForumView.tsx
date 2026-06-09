@@ -67,9 +67,10 @@ export function ForumView({ roomId }: ForumViewProps) {
       />
 
       {showNewThread && (
-        <div className="new-thread-form">
+        <div className="new-thread-form" data-testid="new-thread-form">
           <input
             className="new-thread-title-input"
+            data-testid="thread-title-input"
             type="text"
             placeholder="Thread title (optional)"
             value={threadTitle}
@@ -77,12 +78,13 @@ export function ForumView({ roomId }: ForumViewProps) {
           />
           <textarea
             className="new-thread-body-input"
+            data-testid="thread-body-input"
             placeholder="Thread content..."
             value={threadBody}
             onChange={(e) => setThreadBody(e.target.value)}
           />
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button className="new-thread-submit" onClick={handlePostThread}>
+            <button className="new-thread-submit" data-testid="thread-post-btn" onClick={handlePostThread}>
               [POST THREAD]
             </button>
             <button className="new-thread-btn" onClick={handleCancelNewThread}>

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Runner Sheets & Dice
 status: Defining requirements
-stopped_at: Completed 15-v1.2-cleanup-01-PLAN.md
-last_updated: "2026-03-07T21:49:39.405Z"
+stopped_at: context exhaustion at 75% (2026-06-09)
+last_updated: "2026-06-09T14:50:33.207Z"
 last_activity: 2026-03-06 — Milestone v1.2 started
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 12
   completed_plans: 12
-  percent: 0
+  percent: 100
 ---
 
 # Project State
@@ -35,6 +35,7 @@ Progress: [░░░░░░░░░░] 0% (v1.2)
 ## Performance Metrics
 
 **Velocity (v1.0 baseline):**
+
 - Total plans completed: 23
 - Average duration: 141 sec
 - Total execution time: 0.59 hours
@@ -233,24 +234,28 @@ Recent decisions affecting current work:
 ### v1.1 Pre-Phase Context
 
 **Critical patterns for Phase 7 (Media Foundation):**
+
 - All `mxcUrlToHttp()` calls MUST pass `useAuthentication: true` — Synapse 1.146+ enforces authenticated media; omitting it silently produces broken images
 - Create `lib/matrix/media.ts` with `uploadMedia()` and `mxcToHttp()` as shared primitives before any MXC URI is rendered anywhere
 - `uploadContent()` returns `{ content_uri }` — validate it starts with `mxc://` before constructing event content
 - `m.image` events need full `info` object (mimetype, size, w, h) or some clients won't render inline
 
 **Critical patterns for Phase 8 (Message Management):**
+
 - `useRoomTimeline` sender filter (`if event.getSender() === userId return`) silently drops own `m.replace` and redaction events — check `m.relates_to.rel_type` BEFORE the sender filter
 - Edit events (`m.replace`) must be routed to `applyEdit()` not `addMessage()` — both in `useRoomTimeline` and `loadInitialTimeline`
 - `RoomEvent.Redaction` is a separate event from `RoomEvent.Timeline` — must add dedicated listener in `useRoomTimeline` effect with cleanup
 - Tombstone: set `isRedacted: true`, replace body with `[message deleted]` — do NOT remove the event (preserves message grouping)
 
 **Critical patterns for Phase 9 (Runner Dossier):**
+
 - `setAccountData` TypeScript generic blocks custom namespaces — use raw fetch for `setRunnerDossier` writes; documented type cast pattern for reads
 - Use namespace `net.shadowrun.runner_dossier` for account data — no collision risk
 - Profile changes (`setDisplayName`) not reflected in existing `senderName` snapshots — resolve own display name live from SDK at render time
 - Install `react-router@^7` (unified package) for Phase 10 — NOT `react-router-dom@^6`
 
 **Critical patterns for Phase 10 (Admin Dashboard):**
+
 - Synapse CORS covers `/_matrix/*` but NOT `/_synapse/*` — verify browser CORS access to `/_synapse/admin/v1/server_version` BEFORE any UI work
 - Admin API returns 403 if token is not server admin — check at `AdminLayout` mount and redirect to `/` if not admin
 - Room deletion is asynchronous — returns `delete_id`; poll `delete_status` before refreshing list and showing success
@@ -270,8 +275,8 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-07T21:47:24.163Z
-Stopped at: Completed 15-v1.2-cleanup-01-PLAN.md
+Last session: 2026-06-09T14:50:33.204Z
+Stopped at: context exhaustion at 75% (2026-06-09)
 Resume file: None
 
 ---

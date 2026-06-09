@@ -20,7 +20,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  timeout: 60_000,
+  // Local Synapse has tight login rate limits; cap at 2 workers to avoid 429s.
+  workers: process.env.CI ? 1 : 2,
 
   reporter: process.env.CI
     ? [['html', { open: 'never' }], ['list']]

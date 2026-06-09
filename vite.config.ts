@@ -10,4 +10,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    // Hidden source maps: .map files are generated but not referenced in the
+    // bundle, so they can be uploaded to an error tracker without being
+    // publicly accessible. Enables stack traces with original names on prod.
+    sourcemap: 'hidden',
+  },
 })

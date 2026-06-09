@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { USERS, SMOKE_ROOM, HOMESERVER_URL, type TestUser } from './config'
+import { USERS, SMOKE_ROOM, FORUM_ROOM, SHEET_SERVICE_URL, HOMESERVER_URL, type TestUser } from './config'
 import {
   login,
   createPublicRoom,
   joinRoom,
   resolveAlias,
   sendText,
+  setStateEvent,
+  seedCharacterSheet,
   waitForHomeserver,
   type Session,
 } from './helpers/matrix-api'
@@ -97,6 +99,29 @@ async function seedFixtures() {
   if (freshlyCreated) {
     await sendText(gm, roomId, SMOKE_ROOM.seedMessage)
   }
+
+  // Seed a forum room for forum.spec.ts tests.
+  let forumRoomId = await resolveAlias(FORUM_ROOM.alias)
+  if (!forumRoomId) {
+    forumRoomId = await createPublicRoom(gm, FORUM_ROOM.name, FORUM_ROOM.aliasLocalpart)
+    await setStateEvent(gm, forumRoomId, 'net.shadowrun.room_type', { type: 'forum' })
+    console.log(`[e2e] created forum room ${FORUM_ROOM.alias} -> ${forumRoomId}`)
+  }
+  await joinRoom(runner, FORUM_ROOM.alias)
+
+  // Seed a minimal character sheet for e2e-runner so dice.spec.ts can open the
+  // sheet panel and trigger a dice roll. Sheet-service validates the token against
+  // Synapse, so we use the runner's session.
+  await seedCharacterSheet(runner, SHEET_SERVICE_URL, runner.userId, {
+    attributes: {
+      BOD: 4, AGI: 5, REA: 4, STR: 3,
+      WIL: 3, LOG: 4, INT: 4, CHA: 3,
+      EDG: 2, ESS: 6,
+    },
+    skills: [{ name: 'Pistols', rating: 5, linked_attr: 'AGI' }],
+    gear: [],
+  })
+  console.log('[e2e] character sheet seeded for', runner.userId)
 
   console.log('[e2e] fixtures ready')
 }
