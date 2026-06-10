@@ -99,7 +99,7 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
 
   const modal = (
     <div className="dice-overlay" ref={overlayRef} onClick={handleOverlayClick}>
-      <div className="dice-panel" onClick={(e) => e.stopPropagation()}>
+      <div className="dice-panel" data-testid="dice-dialog" onClick={(e) => e.stopPropagation()}>
 
         {/* Header */}
         <div className="dice-header">
@@ -172,7 +172,7 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
 
         {/* Result (shown after roll) */}
         {result && (
-          <div className="dice-result">{result}</div>
+          <div className="dice-result" data-testid="dice-result">{result}</div>
         )}
 
         {/* Footer */}
@@ -206,6 +206,7 @@ export function DiceRollDialog({ skill, attrs, onClose }: DiceRollDialogProps) {
               ) : (
                 <button
                   className="dice-btn dice-btn--roll"
+                  data-testid="dice-roll-btn"
                   onClick={() => void handleRoll()}
                   disabled={rolling}
                   {...(!rolling ? glitchRoll : {})}

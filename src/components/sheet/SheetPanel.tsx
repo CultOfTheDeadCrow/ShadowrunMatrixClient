@@ -359,6 +359,8 @@ export function SheetPanel({ userId, onClose }: SheetPanelProps) {
                 <div
                   key={idx}
                   className={`sheet-skill-row${mode === 'view' ? ' sheet-skill-row--clickable' : ''}`}
+                  data-testid="skill-row"
+                  data-skill-name={skill.name}
                   onClick={mode === 'view' ? () => setDiceSkill(skill) : undefined}
                 >
                   {mode === 'edit' ? (

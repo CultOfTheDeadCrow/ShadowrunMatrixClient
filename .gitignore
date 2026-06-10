@@ -39,3 +39,10 @@ synapse/homeserver.yaml
 
 # Local guides / notes — not for the repo
 CICD.md
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+.last-run.json

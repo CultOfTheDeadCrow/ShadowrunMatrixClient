@@ -84,7 +84,7 @@ export function MessageItem({ message: msg, showSender, onRetry, localUserId, is
   }
 
   return (
-    <div className={`message-item ${msg.status === 'sending' ? 'message-sending' : ''}`}>
+    <div className={`message-item ${msg.status === 'sending' ? 'message-sending' : ''}`} data-testid="message-item">
       <MessageActions
         canEdit={canEdit}
         canDelete={canDelete}
