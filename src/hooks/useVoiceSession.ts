@@ -1,4 +1,4 @@
-import { useRef, useCallback } from 'react'
+import { useEffect, useRef, useCallback } from 'react'
 import { RoomEvent } from 'matrix-js-sdk'
 import { getMatrixClient } from '@/lib/matrix/client'
 import { useVoiceStore } from '@/stores/voice-store'
