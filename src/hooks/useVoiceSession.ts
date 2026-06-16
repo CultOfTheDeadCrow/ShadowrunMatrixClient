@@ -51,18 +51,8 @@ async function fetchTurnCredentials(): Promise<RTCIceServer[] | null> {
 }
 
 export function useVoiceSession() {
-  const { rooms } = useRoomStore()
+  const { rooms, activeRoomId } = useRoomStore()
   const { userId: localUserId } = useAuthStore()
-
-  // Render-body diagnostic — fires on every render regardless of DevTools open/close timing.
-  // Shows whether voice rooms exist and whether the active room is classified as voice.
-  console.log(
-    '[voice] render: activeRoomId=', activeRoomId,
-    '| total rooms=', rooms.length,
-    '| voice rooms=', rooms.filter(r => r.roomType === 'voice').map(r => r.roomId),
-    '| activeIsVoice=', rooms.find(r => r.roomId === activeRoomId)?.roomType === 'voice',
-    '| localUserId=', localUserId,
-  )
 
   // Map of userId -> speaking detector cleanup functions
   const speakingCleanups = useRef<Map<string, () => void>>(new Map())
