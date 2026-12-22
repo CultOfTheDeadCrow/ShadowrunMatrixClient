@@ -46,3 +46,4 @@ CICD.md
 /blob-report/
 /playwright/.cache/
 .last-run.json
+.planning/
